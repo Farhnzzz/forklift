@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Forklift GPS Tracking</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Leaflet CSS and JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        #map {
+            height: 65vh;
+            min-height: 500px;
+            z-index: 1;
+            border-radius: 0.75rem;
+        }
+
+        /* Remove Leaflet attribution */
+        .leaflet-control-attribution {
+            display: none !important;
+        }
+
+        .leaflet-control-layers {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+            border: none;
+            backdrop-filter: blur(10px);
+        }
+
+        /* Enhanced gradient backgrounds */
+        .nav-gradient {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+        }
+
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .status-gradient {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        /* Enhanced card styles */
+        .tracking-widget {
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .tracking-widget:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+        }
+
+        /* Pulse animations */
+        .status-active {
+            animation: pulse-green 2s infinite;
+        }
+
+        @keyframes pulse-green {
+            0% {
+                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 15px rgba(16, 185, 129, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+            }
+        }
+
+        .live-indicator {
+            animation: blink 1.5s infinite;
+        }
+
+        @keyframes blink {
+            0%, 50% { 
+                opacity: 1; 
+                transform: scale(1);
+            }
+            51%, 100% { 
+                opacity: 0.3; 
+                transform: scale(0.8);
+            }
+        }
+
+        /* Enhanced speed indicator */
+        .speed-bar {
+            background: linear-gradient(90deg, #10b981 0%, #34d399 50%, #fbbf24 75%, #ef4444 100%);
+            border-radius: 9999px;
+            height: 8px;
+            transition: all 0.3s ease;
+        }
+
+        /* Icon containers */
+        .icon-container {
+            background: linear-gradient(135deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.1) 100%);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        /* Map container enhancement */
+        .map-container {
+            border-radius: 1rem;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+
+        /* Stats cards */
+        .stats-card {
+            background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+            transition: all 0.3s ease;
+        }
+
+        .stats-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+
+        /* Custom scrollbar */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.3);
+            border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: rgba(255,255,255,0.5);
+        }
+
+        /* Floating elements */
+        .floating {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0% {
+                transform: translateY(0px);
+            }
+            50% {
+                transform: translateY(-10px);
+            }
+            100% {
+                transform: translateY(0px);
+            }
+        }
+
+        /* Header effects */
+        .header-gradient {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header-gradient::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grain" width="100" height="100" patternUnits="userSpaceOnUse"><circle cx="25" cy="25" r="1" fill="rgba(255,255,255,0.1)"/><circle cx="75" cy="75" r="1" fill="rgba(255,255,255,0.1)"/><circle cx="25" cy="75" r="1" fill="rgba(255,255,255,0.05)"/><circle cx="75" cy="25" r="1" fill="rgba(255,255,255,0.05)"/></pattern></defs><rect width="100" height="100" fill="url(%23grain)"/></svg>');
+            opacity: 0.3;
+        }
+
+        /* Active forklift highlight */
+        .active-forklift-marker {
+            border: 3px solid #fbbf24 !important;
+            box-shadow: 0 0 20px rgba(251, 191, 36, 0.6) !important;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-gray-50 via-blue-50 to-indigo-100 min-h-screen">
+    <!-- ...existing code... -->
+    <nav class="nav-gradient text-white shadow-2xl relative">
+        <div class="absolute inset-0 bg-black opacity-10"></div>
+        <div class="container mx-auto px-6 py-4 relative z-10">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center">
+                    <div class="icon-container p-3 rounded-xl mr-4 floating">
+                        <i class="fas fa-truck-loading text-2xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl font-bold bg-gradient-to-r from-white to-blue-100 bg-clip-text text-transparent">FTS</h1>
+                        <p class="text-blue-100 text-sm font-medium">Forklift Tracking System</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center space-x-8">
+                    <a href="{{ route('forklift.tracking') }}" class="bg-white bg-opacity-20 text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-opacity-30 hover:scale-105">
+                        <i class="fas fa-map-marker-alt mr-2"></i>
+                        <span class="font-medium">GPS Tracking</span>
+                    </a>
+                    <a href="{{ route('warehouse.areas') }}" class="hover:text-blue-200 flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-white hover:bg-opacity-10">
+                        <i class="fas fa-warehouse mr-2"></i>
+                        <span class="font-medium">Warehouse Areas</span>
+                    </a>
+                    <a href="{{ route('fleet.status') }}" class="hover:text-blue-200 flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-white hover:bg-opacity-10">
+                        <i class="fas fa-chart-bar mr-2"></i>
+                        <span class="font-medium">Fleet Status</span>
+                    </a>
+                </div>
+                
+                <div class="icon-container px-4 py-2 rounded-xl">
+                    <span class="mr-3 font-medium">Admin User</span>
+                    <i class="fas fa-user-circle text-2xl"></i>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="p-6 max-w-8xl mx-auto">
+        <!-- Enhanced Page Header -->
+        <div class="mb-8 header-gradient rounded-2xl p-8 text-white relative">
+            <div class="relative z-10">
+                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between">
+                    <div>
+                        <h1 class="text-4xl font-bold mb-2 bg-gradient-to-r from-white to-blue-100 bg-clip-text text-transparent">
+                            Forklift GPS Tracking
+                        </h1>
+                        <p class="text-lg text-blue-100 flex items-center">
+                            <span class="live-indicator bg-green-400 w-3 h-3 rounded-full mr-3"></span>
+                            Live monitoring of forklift operations - CV. Atlas Digital Cipta Teknologi
+                        </p>
+                    </div>
+                    <div class="mt-6 lg:mt-0">
+                        <div class="flex items-center space-x-6">
+                            <div class="stats-card px-4 py-3 rounded-xl">
+                                <div class="flex items-center">
+                                    <i class="fas fa-calendar mr-2 text-blue-200"></i>
+                                    <span class="font-medium">{{ date('F j, Y') }}</span>
+                                </div>
+                            </div>
+                            <div class="stats-card px-4 py-3 rounded-xl">
+                                <div class="flex items-center">
+                                    <i class="fas fa-clock mr-2 text-blue-200"></i>
+                                    <span id="current-time" class="font-medium">{{ date('H:i:s') }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Enhanced Main Dashboard Layout -->
+        <div class="grid grid-cols-1 xl:grid-cols-4 gap-8">
+            <!-- Enhanced Left Sidebar - Forklift Status Widgets -->
+            <div class="xl:col-span-1 space-y-6">
+                <!-- Currently Selected Forklift -->
+                <div class="tracking-widget bg-white bg-opacity-80 rounded-2xl shadow-xl p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xl font-bold text-gray-800">Active Forklift</h3>
+                        <div class="status-active w-4 h-4 bg-green-500 rounded-full"></div>
+                    </div>
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-600 font-medium">Unit ID</span>
+                            <span id="active-forklift-id" class="text-lg font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-lg">FL-001</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-600 font-medium">Operator</span>
+                            <span id="active-forklift-operator" class="text-lg font-semibold text-gray-800">Wetan</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-600 font-medium">Current Area</span>
+                            <span id="active-forklift-area" class="text-lg font-semibold text-green-600 bg-green-50 px-3 py-1 rounded-lg">Warehouse A</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Enhanced Journey Time Widget -->
+                <div class="tracking-widget bg-gradient-to-br from-blue-500 to-blue-600 text-white rounded-2xl shadow-xl p-6">
+                    <div class="flex items-center mb-4">
+                        <div class="icon-container p-3 rounded-xl mr-4">
+                            <i class="fas fa-clock text-xl"></i>
+                        </div>
+                        <h3 class="text-xl font-bold">Journey Time</h3>
+                    </div>
+                    <div id="journey-time" class="text-3xl font-bold mb-2">00:00:00</div>
+                    <div class="text-blue-100 font-medium">Today's active time</div>
+                </div>
+
+                <!-- Enhanced Speed Monitoring -->
+                <div class="tracking-widget bg-gradient-to-br from-green-500 to-green-600 text-white rounded-2xl shadow-xl p-6">
+                    <div class="flex items-center mb-4">
+                        <div class="icon-container p-3 rounded-xl mr-4">
+                            <i class="fas fa-tachometer-alt text-xl"></i>
+                        </div>
+                        <h3 class="text-xl font-bold">Speed Monitor</h3>
+                    </div>
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center">
+                            <span class="text-green-100 font-medium">Avg Speed</span>
+                            <span id="avg-speed" class="text-2xl font-bold">2.8 km/h</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-green-100 font-medium">Current</span>
+                            <span id="current-speed" class="text-2xl font-bold text-yellow-200">3.2 km/h</span>
+                        </div>
+                        <div class="w-full bg-white bg-opacity-30 rounded-full h-3 mt-4">
+                            <div id="speed-indicator" class="speed-bar rounded-full h-3" style="width: 20%"></div>
+                        </div>
+                        <div class="text-green-100 text-sm font-medium">Max: 15 km/h</div>
+                    </div>
+                </div>
+
+                <!-- Enhanced Stops Counter -->
+                <div class="tracking-widget bg-gradient-to-br from-orange-500 to-orange-600 text-white rounded-2xl shadow-xl p-6">
+                    <div class="flex items-center mb-4">
+                        <div class="icon-container p-3 rounded-xl mr-4">
+                            <i class="fas fa-pause text-xl"></i>
+                        </div>
+                        <h3 class="text-xl font-bold">Stops Today</h3>
+                    </div>
+                    <div id="stops-count" class="text-4xl font-bold mb-2">1</div>
+                    <div class="text-orange-100 font-medium">Total stops in areas</div>
+                </div>
+
+                <!-- Enhanced Area Information -->
+                <div class="tracking-widget bg-gradient-to-br from-purple-500 to-purple-600 text-white rounded-2xl shadow-xl p-6">
+                    <div class="flex items-center mb-4">
+                        <div class="icon-container p-3 rounded-xl mr-4">
+                            <i class="fas fa-map-marker-alt text-xl"></i>
+                        </div>
+                        <h3 class="text-xl font-bold">Current Area</h3>
+                    </div>
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center">
+                            <span class="text-purple-100 font-medium">Area</span>
+                            <span id="current-area-name" class="text-lg font-semibold">Warehouse A</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-purple-100 font-medium">Time in Area</span>
+                            <span id="time-in-area" class="text-lg font-bold text-yellow-200">00:12:45</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-purple-100 font-medium">Area Stops</span>
+                            <span id="area-stops" class="text-lg font-semibold">3</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Enhanced Main Map Area -->
+            <div class="xl:col-span-3">
+                <div class="bg-white bg-opacity-90 rounded-2xl shadow-2xl overflow-hidden backdrop-filter backdrop-blur-sm border border-white border-opacity-20">
+                    <div class="bg-gradient-to-r from-gray-50 to-gray-100 p-6 border-b border-gray-200">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center">
+                                <div class="bg-blue-100 p-3 rounded-xl mr-4">
+                                    <i class="fas fa-satellite text-blue-600 text-xl"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-2xl font-bold text-gray-900">Warehouse Map - Live Tracking</h3>
+                                    <p class="text-gray-600">Real-time forklift monitoring</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-6">
+                                <div class="flex items-center stats-card px-3 py-2 rounded-lg">
+                                    <div class="w-3 h-3 bg-green-500 rounded-full mr-2 animate-pulse"></div>
+                                    <span class="text-sm font-medium text-gray-700">Active</span>
+                                </div>
+                                <div class="flex items-center stats-card px-3 py-2 rounded-lg">
+                                    <div class="w-3 h-3 bg-yellow-500 rounded-full mr-2"></div>
+                                    <span class="text-sm font-medium text-gray-700">Idle</span>
+                                </div>
+                                <div class="flex items-center stats-card px-3 py-2 rounded-lg">
+                                    <div class="w-3 h-3 bg-red-500 rounded-full mr-2"></div>
+                                    <span class="text-sm font-medium text-gray-700">Offline</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="map-container">
+                        <div id="map"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Enhanced Bottom Status Bar -->
+        <div class="mt-8 bg-white bg-opacity-80 rounded-2xl shadow-xl p-6 backdrop-filter backdrop-blur-sm border border-white border-opacity-20">
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-6">
+                <div class="stats-card rounded-xl p-4 text-center">
+                    <div id="active-forklifts" class="text-3xl font-bold text-blue-600 mb-2">3</div>
+                    <div class="text-gray-600 font-medium">Active Forklifts</div>
+                    <div class="w-full bg-blue-100 rounded-full h-2 mt-2">
+                        <div class="bg-blue-500 h-2 rounded-full" style="width: 60%"></div>
+                    </div>
+                </div>
+                <div class="stats-card rounded-xl p-4 text-center">
+                    <div id="warehouse-areas" class="text-3xl font-bold text-green-600 mb-2">24</div>
+                    <div class="text-gray-600 font-medium">Warehouse Areas</div>
+                    <div class="w-full bg-green-100 rounded-full h-2 mt-2">
+                        <div class="bg-green-500 h-2 rounded-full" style="width: 80%"></div>
+                    </div>
+                </div>
+                <div class="stats-card rounded-xl p-4 text-center">
+                    <div id="total-stops" class="text-3xl font-bold text-orange-600 mb-2">167</div>
+                    <div class="text-gray-600 font-medium">Total Stops Today</div>
+                    <div class="w-full bg-orange-100 rounded-full h-2 mt-2">
+                        <div class="bg-orange-500 h-2 rounded-full" style="width: 45%"></div>
+                    </div>
+                </div>
+                <div class="stats-card rounded-xl p-4 text-center">
+                    <div id="operation-hours" class="text-3xl font-bold text-purple-600 mb-2">8.5h</div>
+                    <div class="text-gray-600 font-medium">Total Operation Time</div>
+                    <div class="w-full bg-purple-100 rounded-full h-2 mt-2">
+                        <div class="bg-purple-500 h-2 rounded-full" style="width: 70%"></div>
+                    </div>
+                </div>
+                <div class="stats-card rounded-xl p-4 text-center">
+                    <div id="system-uptime" class="text-3xl font-bold text-red-600 mb-2">99.2%</div>
+                    <div class="text-gray-600 font-medium">System Uptime</div>
+                    <div class="w-full bg-red-100 rounded-full h-2 mt-2">
+                        <div class="bg-red-500 h-2 rounded-full" style="width: 99%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables for forklift tracking
+        let map;
+        let forkliftMarkers = {};
+        let forkliftData = {}; // Store forklift data
+        let warehouseLayer;
+        let trackingInterval;
+        let activeForkliftId = 'FL-001'; // Default active forklift
+        const forkliftAreaCache = {};
+        
+        // Initialize the map
+        function initializeMap() {
+            // Center the map on the warehouse area
+            map = L.map('map', {
+                zoomControl: true,
+                attributionControl: false // Remove attribution control
+            }).setView([-7.6271, 112.8167], 19);
+
+            // Add satellite view for warehouse
+            L.tileLayer('https://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}', {
+                maxZoom: 20,
+                subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+            }).addTo(map);
+
+            // Custom zoom control
+            L.control.zoom({
+                position: 'topright'
+            }).addTo(map);
+
+            loadWarehouseAreas();
+            initializeForkliftTracking();
+            startRealTimeUpdates();
+            loadDashboardStats();
+        }
+
+        async function loadWarehouseAreas() {
+            try {
+                console.log("Loading warehouse areas...");
+                const response = await fetch('/warehouse-areas');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                console.log("Warehouse areas data:", data);
+
+                // Hapus layer lama jika ada
+                if (warehouseLayer) {
+                    map.removeLayer(warehouseLayer);
+                }
+
+                // Tambahkan layer baru
+                warehouseLayer = L.geoJSON(data, {
+                    style: function(feature) {
+                        // Enhanced styling for better visibility
+                        return {
+                            fillColor: feature.properties.color || '#9C27B0',
+                            weight: 3,
+                            opacity: 0.9,
+                            color: '#333',
+                            fillOpacity: 0.3,
+                            dashArray: '5, 5'
+                        };
+                    },
+                    onEachFeature: function(feature, layer) {
+                        // Enhanced popup with better styling
+                        layer.bindPopup(`
+                            <div class="p-3 min-w-48">
+                                <div class="flex items-center mb-2">
+                                    <div class="w-4 h-4 rounded-full mr-2" style="background-color: ${feature.properties.color}"></div>
+                                    <h3 class="font-bold text-lg text-gray-800">${feature.properties.name}</h3>
+                                </div>
+                                <div class="space-y-1 text-sm">
+                                    <div class="flex items-center">
+                                        <i class="fas fa-tag w-4 text-gray-500 mr-2"></i>
+                                        <span class="text-gray-600">Type: <span class="font-medium">${feature.properties.type}</span></span>
+                                    </div>
+                                </div>
+                            </div>
+                        `, {
+                            maxWidth: 250,
+                            className: 'custom-popup'
+                        });
+                        
+                        // Enhanced hover effects
+                        layer.on('mouseover', function(e) {
+                            this.setStyle({
+                                fillOpacity: 0.5,
+                                weight: 4
+                            });
+                        });
+                        
+                        layer.on('mouseout', function(e) {
+                            this.setStyle({
+                                fillOpacity: 0.3,
+                                weight: 3
+                            });
+                        });
+                        
+                        // Log untuk debugging
+                        console.log(`Added area: ${feature.properties.name}`);
+                    }
+                }).addTo(map);
+                
+                // Pastikan layer terlihat dengan bringToFront
+                warehouseLayer.bringToFront();
+                
+            } catch (error) {
+                console.error('Error loading warehouse areas:', error);
+            }
+        }
+
+        async function initializeForkliftTracking() {
+            try {
+                const response = await fetch('/forklift/positions');
+                const forklifts = await response.json();
+
+                forklifts.forEach(forklift => {
+                    forkliftData[forklift.id] = forklift; // Store forklift data
+                    addForkliftMarker(forklift);
+                });
+            } catch (error) {
+                console.error('Error loading forklift positions:', error);
+                initializeSampleForklifts();
+            }
+        }
+
+        function initializeSampleForklifts() {
+            const forklifts = [{
+                id: 'FL-001',
+                operator: 'Wetan',
+                lat: -7.6271899545691,
+                lng: 112.81674775838,
+                status: 'active',
+                speed: 3.2,
+                heading: 45,
+                area: 'Warehouse A'
+            },
+            {
+                id: 'FL-002',
+                operator: 'Syuhada',
+                lat: -7.6273731224868,
+                lng: 112.81633542984,
+                status: 'idle',
+                speed: 0,
+                heading: 0,
+                area: 'Loading Dock'
+            }];
+
+            forklifts.forEach(forklift => {
+                forkliftData[forklift.id] = forklift; // Store forklift data
+                addForkliftMarker(forklift);
+            });
+        }
+
+        function addForkliftMarker(forklift) {
+            const iconColor = forklift.status === 'active' ? 'green' :
+                forklift.status === 'idle' ? 'yellow' : 'red';
+
+            const marker = L.marker([forklift.lat, forklift.lng], {
+                icon: L.divIcon({
+                    className: 'forklift-marker',
+                    html: `
+                        <div class="relative">
+                            <div class="w-10 h-10 bg-${iconColor}-500 rounded-full flex items-center justify-center text-white text-sm font-bold shadow-xl border-3 border-white ${forklift.id === activeForkliftId ? 'active-forklift-marker' : ''}">
+                                <i class="fas fa-truck"></i>
+                            </div>
+                            <div class="absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-white px-3 py-1 rounded-lg text-xs font-bold shadow-lg whitespace-nowrap border border-gray-200">
+                                ${forklift.id}
+                            </div>
+                            ${forklift.status === 'active' ? '<div class="absolute -top-1 -right-1 w-4 h-4 bg-green-400 rounded-full animate-pulse"></div>' : ''}
+                        </div>
+                    `,
+                    iconSize: [40, 40],
+                    iconAnchor: [20, 20]
+                })
+            }).addTo(map);
+
+            updateMarkerPopup(marker, forklift);
+            
+            // Add click handler for selecting active forklift
+            marker.on('click', function() {
+                console.log(`Forklift ${forklift.id} clicked. Previous active: ${activeForkliftId}`);
+                
+                // Remove highlight from previous active forklift
+                if (forkliftMarkers[activeForkliftId]) {
+                    updateForkliftMarkerIcon(activeForkliftId, false);
+                }
+                
+                // Set new active forklift
+                activeForkliftId = forklift.id;
+                
+                // Highlight new active forklift
+                updateForkliftMarkerIcon(activeForkliftId, true);
+                
+                // Update sidebar info immediately
+                const currentForkliftData = forkliftData[forklift.id];
+                if (currentForkliftData) {
+                    updateActiveForkliftInfo(currentForkliftData);
+                    loadForkliftStats(forklift.id);
+                }
+                
+                console.log(`Active forklift changed to: ${activeForkliftId}`);
+            });
+
+            forkliftMarkers[forklift.id] = marker;
+            
+            // Update active forklift info if this is the selected one
+            if (forklift.id === activeForkliftId) {
+                updateActiveForkliftInfo(forklift);
+            }
+        }
+
+        function updateMarkerPopup(marker, forklift) {
+            const iconColor = forklift.status === 'active' ? 'green' :
+                forklift.status === 'idle' ? 'yellow' : 'red';
+                
+            const areaName = forklift.area || forkliftAreaCache[forklift.id] || 'Unknown';
+            
+            marker.setPopupContent(`
+                <div class="text-center p-3">
+                    <h3 class="font-bold text-lg mb-2">${forklift.id}</h3>
+                    <div class="space-y-2 text-sm">
+                        <div><strong>Operator:</strong> ${forklift.operator}</div>
+                        <div><strong>Status:</strong> <span class="text-${iconColor}-600 font-semibold capitalize">${forklift.status}</span></div>
+                        <div><strong>Speed:</strong> ${forklift.speed.toFixed(1)} km/h</div>
+                        <div><strong>Area:</strong> ${areaName}</div>
+                        <div><strong>Last Update:</strong> ${new Date().toLocaleTimeString()}</div>
+                    </div>
+                    <div class="mt-3">
+                        <button onclick="selectForklift('${forklift.id}')" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                            Select This Forklift
+                        </button>
+                    </div>
+                </div>
+            `);
+        }
+
+        function updateForkliftMarkerIcon(forkliftId, isActive) {
+            const marker = forkliftMarkers[forkliftId];
+            const forklift = forkliftData[forkliftId];
+            
+            if (!marker || !forklift) return;
+            
+            const iconColor = forklift.status === 'active' ? 'green' :
+                forklift.status === 'idle' ? 'yellow' : 'red';
+
+            marker.setIcon(L.divIcon({
+                className: 'forklift-marker',
+                html: `
+                    <div class="relative">
+                        <div class="w-10 h-10 bg-${iconColor}-500 rounded-full flex items-center justify-center text-white text-sm font-bold shadow-xl border-3 border-white ${isActive ? 'active-forklift-marker' : ''}">
+                            <i class="fas fa-truck"></i>
+                        </div>
+                        <div class="absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-white px-3 py-1 rounded-lg text-xs font-bold shadow-lg whitespace-nowrap border border-gray-200">
+                            ${forklift.id}
+                        </div>
+                        ${forklift.status === 'active' ? '<div class="absolute -top-1 -right-1 w-4 h-4 bg-green-400 rounded-full animate-pulse"></div>' : ''}
+                    </div>
+                `,
+                iconSize: [40, 40],
+                iconAnchor: [20, 20]
+            }));
+        }
+
+        function selectForklift(forkliftId) {
+            console.log(`Selecting forklift: ${forkliftId}`);
+            
+            // Remove highlight from previous active forklift
+            if (forkliftMarkers[activeForkliftId]) {
+                updateForkliftMarkerIcon(activeForkliftId, false);
+            }
+            
+            // Set new active forklift
+            activeForkliftId = forkliftId;
+            
+            // Highlight new active forklift
+            updateForkliftMarkerIcon(activeForkliftId, true);
+            
+            // Update sidebar info
+            const forklift = forkliftData[forkliftId];
+            if (forklift) {
+                updateActiveForkliftInfo(forklift);
+                loadForkliftStats(forkliftId);
+            }
+            
+            // Center map on selected forklift
+            if (forkliftMarkers[forkliftId]) {
+                map.setView(forkliftMarkers[forkliftId].getLatLng(), 19);
+            }
+            
+            console.log(`Active forklift changed to: ${activeForkliftId}`);
+        }
+        
+        function updateActiveForkliftInfo(forklift) {
+            console.log('Updating active forklift info:', forklift);
+            
+            const areaName = forklift.area || forkliftAreaCache[forklift.id] || 'Unknown';
+            
+            document.getElementById('active-forklift-id').textContent = forklift.id;
+            document.getElementById('active-forklift-operator').textContent = forklift.operator;
+            document.getElementById('active-forklift-area').textContent = areaName;
+            document.getElementById('current-speed').textContent = forklift.speed.toFixed(1) + ' km/h';
+            
+            // Update speed indicator
+            const speedPercentage = Math.min(100, (forklift.speed / 15) * 100);
+            document.getElementById('speed-indicator').style.width = `${speedPercentage}%`;
+        }
+
+        function startRealTimeUpdates() {
+            trackingInterval = setInterval(() => {
+                updateForkliftPositions();
+                loadDashboardStats();
+            }, 10000);
+        }
+
+        async function updateForkliftPositions() {
+            try {
+                const response = await fetch('/forklift/positions');
+                const forklifts = await response.json();
+
+                forklifts.forEach(forklift => {
+                    // Update stored forklift data
+                    forkliftData[forklift.id] = forklift;
+                    
+                    if (forkliftMarkers[forklift.id]) {
+                        const marker = forkliftMarkers[forklift.id];
+                        marker.setLatLng([forklift.lat, forklift.lng]);
+                        
+                        if (forklift.area) {
+                            forkliftAreaCache[forklift.id] = forklift.area;
+                        }
+
+                        // Update marker icon with current active state
+                        updateForkliftMarkerIcon(forklift.id, forklift.id === activeForkliftId);
+                        
+                        // Update popup content
+                        updateMarkerPopup(marker, forklift);
+                        
+                        // Update active forklift info if this is the selected one
+                        if (forklift.id === activeForkliftId) {
+                            const updatedForklift = {
+                                ...forklift,
+                                area: forklift.area || forkliftAreaCache[forklift.id] || 'Unknown'
+                            };
+                            updateActiveForkliftInfo(updatedForklift);
+                        }
+                    } else {
+                        addForkliftMarker(forklift);
+                    }
+                });
+            } catch (error) {
+                console.error('Error updating forklift positions:', error);
+            }
+        }
+
+        async function loadForkliftStats(unitId) {
+            try {
+                const response = await fetch(`/forklift/stats/${unitId}`);
+                const stats = await response.json();
+
+                document.getElementById('journey-time').textContent = stats.journey_time || '00:00:00';
+                document.getElementById('avg-speed').textContent = (stats.average_speed || 0).toFixed(1) + ' km/h';
+                document.getElementById('current-speed').textContent = (stats.current_speed || 0).toFixed(1) + ' km/h';
+                document.getElementById('stops-count').textContent = stats.stops_count || 0;
+                document.getElementById('current-area-name').textContent = stats.current_area || 'Unknown';
+                document.getElementById('time-in-area').textContent = stats.time_in_area || '00:00:00';
+                document.getElementById('area-stops').textContent = stats.area_stops || 0;
+                
+                // Update speed indicator
+                const speedPercentage = Math.min(100, ((stats.current_speed || 0) / 15) * 100);
+                document.getElementById('speed-indicator').style.width = `${speedPercentage}%`;
+                
+            } catch (error) {
+                console.error('Error loading forklift stats:', error);
+            }
+        }
+
+        async function loadDashboardStats() {
+            try {
+                // First load stats for active forklift
+                await loadForkliftStats(activeForkliftId);
+                
+                const overviewResponse = await fetch('/forklift/overview');
+                const overview = await overviewResponse.json();
+
+                document.getElementById('active-forklifts').textContent = overview.active_forklifts || '0';
+                document.getElementById('warehouse-areas').textContent = overview.warehouse_areas || '0';
+                document.getElementById('total-stops').textContent = overview.total_stops || '0';
+                document.getElementById('operation-hours').textContent = (overview.operation_hours || 0).toFixed(1) + 'h';
+                document.getElementById('system-uptime').textContent = (overview.system_uptime || 99.0).toFixed(1) + '%';
+                
+            } catch (error) {
+                console.error('Error loading dashboard stats:', error);
+            }
+        }
+
+        function updateTime() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString();
+            const timeElement = document.getElementById('current-time');
+            if (timeElement) {
+                timeElement.textContent = timeString;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeMap();
+            setInterval(updateTime, 1000);
+            updateTime();
+        });
+
+        window.addEventListener('beforeunload', function() {
+            if (trackingInterval) {
+                clearInterval(trackingInterval);
+            }
+        });
+    </script>
+</body>
+</html>
