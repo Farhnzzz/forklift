@@ -17,8 +17,8 @@
     
     <style>
         #map {
-            height: 65vh;
-            min-height: 500px;
+            height: 70vh;
+            min-height: 550px;
             z-index: 1;
             border-radius: 0.75rem;
         }
@@ -45,20 +45,16 @@
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
         }
 
-        .status-gradient {
-            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
-        }
-
         /* Enhanced card styles */
         .tracking-widget {
-            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             backdrop-filter: blur(10px);
             border: 1px solid rgba(255, 255, 255, 0.2);
         }
 
         .tracking-widget:hover {
-            transform: translateY(-8px) scale(1.02);
-            box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+            transform: translateY(-4px);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.12);
         }
 
         /* Pulse animations */
@@ -71,7 +67,7 @@
                 box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
             }
             70% {
-                box-shadow: 0 0 0 15px rgba(16, 185, 129, 0);
+                box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);
             }
             100% {
                 box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
@@ -97,7 +93,7 @@
         .speed-bar {
             background: linear-gradient(90deg, #10b981 0%, #34d399 50%, #fbbf24 75%, #ef4444 100%);
             border-radius: 9999px;
-            height: 8px;
+            height: 6px;
             transition: all 0.3s ease;
         }
 
@@ -113,7 +109,7 @@
             border-radius: 1rem;
             overflow: hidden;
             position: relative;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.25);
         }
 
         /* Stats cards */
@@ -126,23 +122,7 @@
 
         .stats-card:hover {
             transform: translateY(-2px);
-            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
-        }
-
-        /* Custom scrollbar */
-        .custom-scrollbar::-webkit-scrollbar {
-            width: 6px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-track {
-            background: rgba(255,255,255,0.1);
-            border-radius: 3px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-            background: rgba(255,255,255,0.3);
-            border-radius: 3px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-            background: rgba(255,255,255,0.5);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
         }
 
         /* Floating elements */
@@ -155,7 +135,7 @@
                 transform: translateY(0px);
             }
             50% {
-                transform: translateY(-10px);
+                transform: translateY(-8px);
             }
             100% {
                 transform: translateY(0px);
@@ -185,25 +165,114 @@
             border: 3px solid #fbbf24 !important;
             box-shadow: 0 0 20px rgba(251, 191, 36, 0.6) !important;
         }
+
+        /* Enhanced Custom scrollbar for sidebar */
+        .sidebar-container {
+            height: calc(100vh - 90px);
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding-right: 8px;
+        }
+
+        .sidebar-container::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .sidebar-container::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+        }
+
+        .sidebar-container::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.6) 0%, rgba(29, 78, 216, 0.8) 100%);
+            border-radius: 2px;
+            transition: all 0.3s ease;
+        }
+
+        .sidebar-container::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.8) 0%, rgba(29, 78, 216, 1) 100%);
+        }
+
+        /* Firefox scrollbar */
+        .sidebar-container {
+            scrollbar-width: thin;
+            scrollbar-color: rgba(59, 130, 246, 0.6) rgba(255, 255, 255, 0.1);
+        }
+
+        /* Enhanced compact widgets - vertical stacking only */
+        .compact-widget {
+            min-height: 130px;
+            margin-bottom: 12px;
+        }
+
+        .compact-widget:last-child {
+            margin-bottom: 0;
+        }
+
+        .widget-icon {
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+        }
+
+        /* Progress bars */
+        .progress-bar {
+            height: 3px;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            transition: width 0.3s ease;
+            border-radius: 2px;
+        }
+
+        /* Mobile responsiveness */
+        @media (max-width: 1279px) {
+            #map {
+                height: 50vh;
+                min-height: 400px;
+            }
+            
+            .sidebar-container {
+                height: auto;
+                max-height: 500px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .compact-widget {
+                min-height: 120px;
+                margin-bottom: 10px;
+            }
+            
+            .sidebar-container {
+                max-height: 400px;
+            }
+        }
     </style>
 </head>
 <body class="bg-gradient-to-br from-gray-50 via-blue-50 to-indigo-100 min-h-screen">
-    <!-- ...existing code... -->
+    <!-- Enhanced Navigation Bar -->
     <nav class="nav-gradient text-white shadow-2xl relative">
         <div class="absolute inset-0 bg-black opacity-10"></div>
-        <div class="container mx-auto px-6 py-4 relative z-10">
+        <div class="container mx-auto px-4 lg:px-6 py-3 relative z-10">
             <div class="flex justify-between items-center">
                 <div class="flex items-center">
-                    <div class="icon-container p-3 rounded-xl mr-4 floating">
-                        <i class="fas fa-truck-loading text-2xl"></i>
+                    <div class="icon-container p-2 lg:p-3 rounded-xl mr-3 lg:mr-4 floating">
+                        <i class="fas fa-truck-loading text-lg lg:text-2xl"></i>
                     </div>
                     <div>
-                        <h1 class="text-2xl font-bold bg-gradient-to-r from-white to-blue-100 bg-clip-text text-transparent">FTS</h1>
-                        <p class="text-blue-100 text-sm font-medium">Forklift Tracking System</p>
+                        <h1 class="text-lg lg:text-2xl font-bold bg-gradient-to-r from-white to-blue-100 bg-clip-text text-transparent">FTS</h1>
+                        <p class="text-blue-100 text-xs lg:text-sm font-medium">Forklift Tracking System</p>
                     </div>
                 </div>
                 
-                <div class="flex items-center space-x-8">
+                <div class="hidden lg:flex items-center space-x-6">
                     <a href="{{ route('forklift.tracking') }}" class="bg-white bg-opacity-20 text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-opacity-30 hover:scale-105">
                         <i class="fas fa-map-marker-alt mr-2"></i>
                         <span class="font-medium">GPS Tracking</span>
@@ -218,41 +287,39 @@
                     </a>
                 </div>
                 
-                <div class="icon-container px-4 py-2 rounded-xl">
-                    <span class="mr-3 font-medium">Admin User</span>
-                    <i class="fas fa-user-circle text-2xl"></i>
+                <div class="icon-container px-3 py-2 rounded-xl">
+                    <span class="hidden lg:inline mr-3 font-medium">Admin User</span>
+                    <i class="fas fa-user-circle text-xl lg:text-2xl"></i>
                 </div>
             </div>
         </div>
     </nav>
 
-    <div class="p-6 max-w-8xl mx-auto">
-        <!-- Enhanced Page Header -->
-        <div class="mb-8 header-gradient rounded-2xl p-8 text-white relative">
+    <div class="p-3 lg:p-6">
+        <!-- Compact Page Header -->
+        <div class="mb-6 header-gradient rounded-xl lg:rounded-2xl p-4 lg:p-6 text-white relative">
             <div class="relative z-10">
-                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between">
+                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                     <div>
-                        <h1 class="text-4xl font-bold mb-2 bg-gradient-to-r from-white to-blue-100 bg-clip-text text-transparent">
+                        <h1 class="text-2xl lg:text-3xl font-bold mb-1 bg-gradient-to-r from-white to-blue-100 bg-clip-text text-transparent">
                             Forklift GPS Tracking
                         </h1>
-                        <p class="text-lg text-blue-100 flex items-center">
-                            <span class="live-indicator bg-green-400 w-3 h-3 rounded-full mr-3"></span>
-                            Live monitoring of forklift operations - CV. Atlas Digital Cipta Teknologi
+                        <p class="text-sm lg:text-base text-blue-100 flex items-center">
+                            <span class="live-indicator bg-green-400 w-2 h-2 lg:w-3 lg:h-3 rounded-full mr-2"></span>
+                            Live monitoring - CV. Atlas Digital Cipta Teknologi
                         </p>
                     </div>
-                    <div class="mt-6 lg:mt-0">
-                        <div class="flex items-center space-x-6">
-                            <div class="stats-card px-4 py-3 rounded-xl">
-                                <div class="flex items-center">
-                                    <i class="fas fa-calendar mr-2 text-blue-200"></i>
-                                    <span class="font-medium">{{ date('F j, Y') }}</span>
-                                </div>
+                    <div class="flex items-center space-x-3 lg:space-x-4">
+                        <div class="stats-card px-3 py-2 rounded-lg">
+                            <div class="flex items-center text-sm">
+                                <i class="fas fa-calendar mr-2 text-blue-200"></i>
+                                <span class="font-medium">{{ date('F j, Y') }}</span>
                             </div>
-                            <div class="stats-card px-4 py-3 rounded-xl">
-                                <div class="flex items-center">
-                                    <i class="fas fa-clock mr-2 text-blue-200"></i>
-                                    <span id="current-time" class="font-medium">{{ date('H:i:s') }}</span>
-                                </div>
+                        </div>
+                        <div class="stats-card px-3 py-2 rounded-lg">
+                            <div class="flex items-center text-sm">
+                                <i class="fas fa-clock mr-2 text-blue-200"></i>
+                                <span id="current-time" class="font-medium">{{ date('H:i:s') }}</span>
                             </div>
                         </div>
                     </div>
@@ -260,131 +327,137 @@
             </div>
         </div>
 
-        <!-- Enhanced Main Dashboard Layout -->
-        <div class="grid grid-cols-1 xl:grid-cols-4 gap-8">
-            <!-- Enhanced Left Sidebar - Forklift Status Widgets -->
-            <div class="xl:col-span-1 space-y-6">
-                <!-- Currently Selected Forklift -->
-                <div class="tracking-widget bg-white bg-opacity-80 rounded-2xl shadow-xl p-6">
-                    <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-xl font-bold text-gray-800">Active Forklift</h3>
-                        <div class="status-active w-4 h-4 bg-green-500 rounded-full"></div>
+        <!-- Main Dashboard Layout -->
+        <div class="grid grid-cols-1 xl:grid-cols-5 gap-4 lg:gap-6">
+            <!-- Vertical Sidebar - One by One Layout -->
+            <div class="xl:col-span-1">
+                <div class="sidebar-container">
+                    <!-- Active Forklift Widget -->
+                    <div class="tracking-widget bg-white bg-opacity-90 rounded-xl shadow-lg p-4 compact-widget">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center">
+                                <div class="widget-icon bg-blue-100 text-blue-600 mr-3">
+                                    <i class="fas fa-truck text-base"></i>
+                                </div>
+                                <h3 class="text-base font-bold text-gray-800">Active Unit</h3>
+                            </div>
+                            <div class="status-active w-3 h-3 bg-green-500 rounded-full"></div>
+                        </div>
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-600 text-xs font-medium">ID</span>
+                                <span id="active-forklift-id" class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded">FL-001</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-600 text-xs font-medium">Operator</span>
+                                <span id="active-forklift-operator" class="text-xs font-semibold text-gray-800">Wetan</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-600 text-xs font-medium">Area</span>
+                                <span id="active-forklift-area" class="text-xs font-semibold text-green-600 bg-green-50 px-2 py-1 rounded">Warehouse A</span>
+                            </div>
+                        </div>
                     </div>
-                    <div class="space-y-3">
-                        <div class="flex justify-between items-center">
-                            <span class="text-gray-600 font-medium">Unit ID</span>
-                            <span id="active-forklift-id" class="text-lg font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-lg">FL-001</span>
-                        </div>
-                        <div class="flex justify-between items-center">
-                            <span class="text-gray-600 font-medium">Operator</span>
-                            <span id="active-forklift-operator" class="text-lg font-semibold text-gray-800">Wetan</span>
-                        </div>
-                        <div class="flex justify-between items-center">
-                            <span class="text-gray-600 font-medium">Current Area</span>
-                            <span id="active-forklift-area" class="text-lg font-semibold text-green-600 bg-green-50 px-3 py-1 rounded-lg">Warehouse A</span>
-                        </div>
-                    </div>
-                </div>
 
-                <!-- Enhanced Journey Time Widget -->
-                <div class="tracking-widget bg-gradient-to-br from-blue-500 to-blue-600 text-white rounded-2xl shadow-xl p-6">
-                    <div class="flex items-center mb-4">
-                        <div class="icon-container p-3 rounded-xl mr-4">
-                            <i class="fas fa-clock text-xl"></i>
+                    <!-- Speed Monitor Widget -->
+                    <div class="tracking-widget bg-gradient-to-br from-green-500 to-green-600 text-white rounded-xl shadow-lg p-4 compact-widget">
+                        <div class="flex items-center mb-3">
+                            <div class="widget-icon bg-white bg-opacity-20 text-white mr-3">
+                                <i class="fas fa-tachometer-alt text-base"></i>
+                            </div>
+                            <h3 class="text-base font-bold">Speed</h3>
                         </div>
-                        <h3 class="text-xl font-bold">Journey Time</h3>
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center">
+                                <span class="text-green-100 text-xs">Current</span>
+                                <span id="current-speed" class="text-lg font-bold text-yellow-200">3.2 km/h</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-green-100 text-xs">Average</span>
+                                <span id="avg-speed" class="text-sm font-bold">2.8 km/h</span>
+                            </div>
+                            <div class="w-full bg-white bg-opacity-30 rounded-full h-2 mt-2">
+                                <div id="speed-indicator" class="speed-bar rounded-full h-2" style="width: 20%"></div>
+                            </div>
+                        </div>
                     </div>
-                    <div id="journey-time" class="text-3xl font-bold mb-2">00:00:00</div>
-                    <div class="text-blue-100 font-medium">Today's active time</div>
-                </div>
 
-                <!-- Enhanced Speed Monitoring -->
-                <div class="tracking-widget bg-gradient-to-br from-green-500 to-green-600 text-white rounded-2xl shadow-xl p-6">
-                    <div class="flex items-center mb-4">
-                        <div class="icon-container p-3 rounded-xl mr-4">
-                            <i class="fas fa-tachometer-alt text-xl"></i>
+                    <!-- Journey Time Widget -->
+                    <div class="tracking-widget bg-gradient-to-br from-blue-500 to-blue-600 text-white rounded-xl shadow-lg p-4 compact-widget">
+                        <div class="flex items-center mb-3">
+                            <div class="widget-icon bg-white bg-opacity-20 text-white mr-3">
+                                <i class="fas fa-clock text-base"></i>
+                            </div>
+                            <h3 class="text-base font-bold">Journey</h3>
                         </div>
-                        <h3 class="text-xl font-bold">Speed Monitor</h3>
+                        <div id="journey-time" class="text-xl font-bold mb-1">00:00:00</div>
+                        <div class="text-blue-100 text-xs font-medium">Today's active time</div>
                     </div>
-                    <div class="space-y-4">
-                        <div class="flex justify-between items-center">
-                            <span class="text-green-100 font-medium">Avg Speed</span>
-                            <span id="avg-speed" class="text-2xl font-bold">2.8 km/h</span>
-                        </div>
-                        <div class="flex justify-between items-center">
-                            <span class="text-green-100 font-medium">Current</span>
-                            <span id="current-speed" class="text-2xl font-bold text-yellow-200">3.2 km/h</span>
-                        </div>
-                        <div class="w-full bg-white bg-opacity-30 rounded-full h-3 mt-4">
-                            <div id="speed-indicator" class="speed-bar rounded-full h-3" style="width: 20%"></div>
-                        </div>
-                        <div class="text-green-100 text-sm font-medium">Max: 15 km/h</div>
-                    </div>
-                </div>
 
-                <!-- Enhanced Stops Counter -->
-                <div class="tracking-widget bg-gradient-to-br from-orange-500 to-orange-600 text-white rounded-2xl shadow-xl p-6">
-                    <div class="flex items-center mb-4">
-                        <div class="icon-container p-3 rounded-xl mr-4">
-                            <i class="fas fa-pause text-xl"></i>
+                    <!-- Area Info Widget -->
+                    <div class="tracking-widget bg-gradient-to-br from-purple-500 to-purple-600 text-white rounded-xl shadow-lg p-4 compact-widget">
+                        <div class="flex items-center mb-3">
+                            <div class="widget-icon bg-white bg-opacity-20 text-white mr-3">
+                                <i class="fas fa-map-marker-alt text-base"></i>
+                            </div>
+                            <h3 class="text-base font-bold">Area Info</h3>
                         </div>
-                        <h3 class="text-xl font-bold">Stops Today</h3>
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center">
+                                <span class="text-purple-100 text-xs">Name</span>
+                                <span id="current-area-name" class="text-xs font-semibold">Warehouse A</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-purple-100 text-xs">Time</span>
+                                <span id="time-in-area" class="text-xs font-bold text-yellow-200">00:12:45</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-purple-100 text-xs">Stops</span>
+                                <span id="area-stops" class="text-xs font-semibold">3</span>
+                            </div>
+                        </div>
                     </div>
-                    <div id="stops-count" class="text-4xl font-bold mb-2">1</div>
-                    <div class="text-orange-100 font-medium">Total stops in areas</div>
-                </div>
 
-                <!-- Enhanced Area Information -->
-                <div class="tracking-widget bg-gradient-to-br from-purple-500 to-purple-600 text-white rounded-2xl shadow-xl p-6">
-                    <div class="flex items-center mb-4">
-                        <div class="icon-container p-3 rounded-xl mr-4">
-                            <i class="fas fa-map-marker-alt text-xl"></i>
+                    <!-- Stops Counter Widget -->
+                    <div class="tracking-widget bg-gradient-to-br from-orange-500 to-orange-600 text-white rounded-xl shadow-lg p-4 compact-widget">
+                        <div class="flex items-center mb-3">
+                            <div class="widget-icon bg-white bg-opacity-20 text-white mr-3">
+                                <i class="fas fa-pause text-base"></i>
+                            </div>
+                            <h3 class="text-base font-bold">Stops Today</h3>
                         </div>
-                        <h3 class="text-xl font-bold">Current Area</h3>
-                    </div>
-                    <div class="space-y-3">
-                        <div class="flex justify-between items-center">
-                            <span class="text-purple-100 font-medium">Area</span>
-                            <span id="current-area-name" class="text-lg font-semibold">Warehouse A</span>
-                        </div>
-                        <div class="flex justify-between items-center">
-                            <span class="text-purple-100 font-medium">Time in Area</span>
-                            <span id="time-in-area" class="text-lg font-bold text-yellow-200">00:12:45</span>
-                        </div>
-                        <div class="flex justify-between items-center">
-                            <span class="text-purple-100 font-medium">Area Stops</span>
-                            <span id="area-stops" class="text-lg font-semibold">3</span>
-                        </div>
+                        <div id="stops-count" class="text-2xl font-bold mb-1">1</div>
+                        <div class="text-orange-100 text-xs font-medium">Total stops in areas</div>
                     </div>
                 </div>
             </div>
 
             <!-- Enhanced Main Map Area -->
-            <div class="xl:col-span-3">
-                <div class="bg-white bg-opacity-90 rounded-2xl shadow-2xl overflow-hidden backdrop-filter backdrop-blur-sm border border-white border-opacity-20">
-                    <div class="bg-gradient-to-r from-gray-50 to-gray-100 p-6 border-b border-gray-200">
-                        <div class="flex items-center justify-between">
+            <div class="xl:col-span-4">
+                <div class="bg-white bg-opacity-95 rounded-xl lg:rounded-2xl shadow-xl overflow-hidden">
+                    <div class="bg-gradient-to-r from-gray-50 to-gray-100 p-4 lg:p-5 border-b border-gray-200">
+                        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                             <div class="flex items-center">
-                                <div class="bg-blue-100 p-3 rounded-xl mr-4">
-                                    <i class="fas fa-satellite text-blue-600 text-xl"></i>
+                                <div class="bg-blue-100 p-2 lg:p-3 rounded-xl mr-3">
+                                    <i class="fas fa-satellite text-blue-600 text-lg lg:text-xl"></i>
                                 </div>
                                 <div>
-                                    <h3 class="text-2xl font-bold text-gray-900">Warehouse Map - Live Tracking</h3>
-                                    <p class="text-gray-600">Real-time forklift monitoring</p>
+                                    <h3 class="text-lg lg:text-xl font-bold text-gray-900">Live Tracking Map</h3>
+                                    <p class="text-sm lg:text-base text-gray-600">Real-time forklift monitoring</p>
                                 </div>
                             </div>
-                            <div class="flex items-center space-x-6">
-                                <div class="flex items-center stats-card px-3 py-2 rounded-lg">
-                                    <div class="w-3 h-3 bg-green-500 rounded-full mr-2 animate-pulse"></div>
-                                    <span class="text-sm font-medium text-gray-700">Active</span>
+                            <div class="flex items-center space-x-3 lg:space-x-4">
+                                <div class="flex items-center stats-card px-2 py-1 rounded-lg">
+                                    <div class="w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse"></div>
+                                    <span class="text-xs font-medium text-gray-700">Active</span>
                                 </div>
-                                <div class="flex items-center stats-card px-3 py-2 rounded-lg">
-                                    <div class="w-3 h-3 bg-yellow-500 rounded-full mr-2"></div>
-                                    <span class="text-sm font-medium text-gray-700">Idle</span>
+                                <div class="flex items-center stats-card px-2 py-1 rounded-lg">
+                                    <div class="w-2 h-2 bg-yellow-500 rounded-full mr-2"></div>
+                                    <span class="text-xs font-medium text-gray-700">Idle</span>
                                 </div>
-                                <div class="flex items-center stats-card px-3 py-2 rounded-lg">
-                                    <div class="w-3 h-3 bg-red-500 rounded-full mr-2"></div>
-                                    <span class="text-sm font-medium text-gray-700">Offline</span>
+                                <div class="flex items-center stats-card px-2 py-1 rounded-lg">
+                                    <div class="w-2 h-2 bg-red-500 rounded-full mr-2"></div>
+                                    <span class="text-xs font-medium text-gray-700">Offline</span>
                                 </div>
                             </div>
                         </div>
@@ -396,42 +469,42 @@
             </div>
         </div>
 
-        <!-- Enhanced Bottom Status Bar -->
-        <div class="mt-8 bg-white bg-opacity-80 rounded-2xl shadow-xl p-6 backdrop-filter backdrop-blur-sm border border-white border-opacity-20">
-            <div class="grid grid-cols-2 md:grid-cols-5 gap-6">
-                <div class="stats-card rounded-xl p-4 text-center">
-                    <div id="active-forklifts" class="text-3xl font-bold text-blue-600 mb-2">3</div>
-                    <div class="text-gray-600 font-medium">Active Forklifts</div>
-                    <div class="w-full bg-blue-100 rounded-full h-2 mt-2">
-                        <div class="bg-blue-500 h-2 rounded-full" style="width: 60%"></div>
+        <!-- Compact Bottom Stats -->
+        <div class="mt-6 bg-white bg-opacity-90 rounded-xl lg:rounded-2xl shadow-lg p-4 lg:p-6">
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                <div class="text-center">
+                    <div id="active-forklifts" class="text-2xl lg:text-3xl font-bold text-blue-600 mb-1">3</div>
+                    <div class="text-gray-600 text-xs lg:text-sm font-medium mb-2">Active Forklifts</div>
+                    <div class="progress-bar bg-blue-100">
+                        <div class="progress-fill bg-blue-500" style="width: 60%"></div>
                     </div>
                 </div>
-                <div class="stats-card rounded-xl p-4 text-center">
-                    <div id="warehouse-areas" class="text-3xl font-bold text-green-600 mb-2">24</div>
-                    <div class="text-gray-600 font-medium">Warehouse Areas</div>
-                    <div class="w-full bg-green-100 rounded-full h-2 mt-2">
-                        <div class="bg-green-500 h-2 rounded-full" style="width: 80%"></div>
+                <div class="text-center">
+                    <div id="warehouse-areas" class="text-2xl lg:text-3xl font-bold text-green-600 mb-1">24</div>
+                    <div class="text-gray-600 text-xs lg:text-sm font-medium mb-2">Warehouse Areas</div>
+                    <div class="progress-bar bg-green-100">
+                        <div class="progress-fill bg-green-500" style="width: 80%"></div>
                     </div>
                 </div>
-                <div class="stats-card rounded-xl p-4 text-center">
-                    <div id="total-stops" class="text-3xl font-bold text-orange-600 mb-2">167</div>
-                    <div class="text-gray-600 font-medium">Total Stops Today</div>
-                    <div class="w-full bg-orange-100 rounded-full h-2 mt-2">
-                        <div class="bg-orange-500 h-2 rounded-full" style="width: 45%"></div>
+                <div class="text-center">
+                    <div id="total-stops" class="text-2xl lg:text-3xl font-bold text-orange-600 mb-1">167</div>
+                    <div class="text-gray-600 text-xs lg:text-sm font-medium mb-2">Total Stops</div>
+                    <div class="progress-bar bg-orange-100">
+                        <div class="progress-fill bg-orange-500" style="width: 45%"></div>
                     </div>
                 </div>
-                <div class="stats-card rounded-xl p-4 text-center">
-                    <div id="operation-hours" class="text-3xl font-bold text-purple-600 mb-2">8.5h</div>
-                    <div class="text-gray-600 font-medium">Total Operation Time</div>
-                    <div class="w-full bg-purple-100 rounded-full h-2 mt-2">
-                        <div class="bg-purple-500 h-2 rounded-full" style="width: 70%"></div>
+                <div class="text-center">
+                    <div id="operation-hours" class="text-2xl lg:text-3xl font-bold text-purple-600 mb-1">8.5h</div>
+                    <div class="text-gray-600 text-xs lg:text-sm font-medium mb-2">Operation Time</div>
+                    <div class="progress-bar bg-purple-100">
+                        <div class="progress-fill bg-purple-500" style="width: 70%"></div>
                     </div>
                 </div>
-                <div class="stats-card rounded-xl p-4 text-center">
-                    <div id="system-uptime" class="text-3xl font-bold text-red-600 mb-2">99.2%</div>
-                    <div class="text-gray-600 font-medium">System Uptime</div>
-                    <div class="w-full bg-red-100 rounded-full h-2 mt-2">
-                        <div class="bg-red-500 h-2 rounded-full" style="width: 99%"></div>
+                <div class="text-center col-span-2 lg:col-span-1">
+                    <div id="system-uptime" class="text-2xl lg:text-3xl font-bold text-red-600 mb-1">99.2%</div>
+                    <div class="text-gray-600 text-xs lg:text-sm font-medium mb-2">System Uptime</div>
+                    <div class="progress-bar bg-red-100">
+                        <div class="progress-fill bg-red-500" style="width: 99%"></div>
                     </div>
                 </div>
             </div>
@@ -496,10 +569,10 @@
                         // Enhanced styling for better visibility
                         return {
                             fillColor: feature.properties.color || '#9C27B0',
-                            weight: 3,
-                            opacity: 0.9,
+                            weight: 2,
+                            opacity: 0.8,
                             color: '#333',
-                            fillOpacity: 0.3,
+                            fillOpacity: 0.25,
                             dashArray: '5, 5'
                         };
                     },
@@ -526,15 +599,15 @@
                         // Enhanced hover effects
                         layer.on('mouseover', function(e) {
                             this.setStyle({
-                                fillOpacity: 0.5,
-                                weight: 4
+                                fillOpacity: 0.4,
+                                weight: 3
                             });
                         });
                         
                         layer.on('mouseout', function(e) {
                             this.setStyle({
-                                fillOpacity: 0.3,
-                                weight: 3
+                                fillOpacity: 0.25,
+                                weight: 2
                             });
                         });
                         
@@ -603,17 +676,17 @@
                     className: 'forklift-marker',
                     html: `
                         <div class="relative">
-                            <div class="w-10 h-10 bg-${iconColor}-500 rounded-full flex items-center justify-center text-white text-sm font-bold shadow-xl border-3 border-white ${forklift.id === activeForkliftId ? 'active-forklift-marker' : ''}">
+                            <div class="w-8 h-8 bg-${iconColor}-500 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-lg border-2 border-white ${forklift.id === activeForkliftId ? 'active-forklift-marker' : ''}">
                                 <i class="fas fa-truck"></i>
                             </div>
-                            <div class="absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-white px-3 py-1 rounded-lg text-xs font-bold shadow-lg whitespace-nowrap border border-gray-200">
+                            <div class="absolute -bottom-7 left-1/2 transform -translate-x-1/2 bg-white px-2 py-1 rounded text-xs font-bold shadow-md whitespace-nowrap border border-gray-200">
                                 ${forklift.id}
                             </div>
-                            ${forklift.status === 'active' ? '<div class="absolute -top-1 -right-1 w-4 h-4 bg-green-400 rounded-full animate-pulse"></div>' : ''}
+                            ${forklift.status === 'active' ? '<div class="absolute -top-1 -right-1 w-3 h-3 bg-green-400 rounded-full animate-pulse"></div>' : ''}
                         </div>
                     `,
-                    iconSize: [40, 40],
-                    iconAnchor: [20, 20]
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
                 })
             }).addTo(map);
 
@@ -690,17 +763,17 @@
                 className: 'forklift-marker',
                 html: `
                     <div class="relative">
-                        <div class="w-10 h-10 bg-${iconColor}-500 rounded-full flex items-center justify-center text-white text-sm font-bold shadow-xl border-3 border-white ${isActive ? 'active-forklift-marker' : ''}">
+                        <div class="w-8 h-8 bg-${iconColor}-500 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-lg border-2 border-white ${isActive ? 'active-forklift-marker' : ''}">
                             <i class="fas fa-truck"></i>
                         </div>
-                        <div class="absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-white px-3 py-1 rounded-lg text-xs font-bold shadow-lg whitespace-nowrap border border-gray-200">
+                        <div class="absolute -bottom-7 left-1/2 transform -translate-x-1/2 bg-white px-2 py-1 rounded text-xs font-bold shadow-md whitespace-nowrap border border-gray-200">
                             ${forklift.id}
                         </div>
-                        ${forklift.status === 'active' ? '<div class="absolute -top-1 -right-1 w-4 h-4 bg-green-400 rounded-full animate-pulse"></div>' : ''}
+                        ${forklift.status === 'active' ? '<div class="absolute -top-1 -right-1 w-3 h-3 bg-green-400 rounded-full animate-pulse"></div>' : ''}
                     </div>
                 `,
-                iconSize: [40, 40],
-                iconAnchor: [20, 20]
+                iconSize: [32, 32],
+                iconAnchor: [16, 16]
             }));
         }
 
@@ -838,7 +911,12 @@
 
         function updateTime() {
             const now = new Date();
-            const timeString = now.toLocaleTimeString();
+            const timeString = now.toLocaleTimeString('en-US', { 
+                hour12: true,
+                hour: '2-digit', 
+                minute: '2-digit',
+                second: '2-digit'
+            });
             const timeElement = document.getElementById('current-time');
             if (timeElement) {
                 timeElement.textContent = timeString;
