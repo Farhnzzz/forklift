@@ -231,6 +231,133 @@
             border-radius: 2px;
         }
 
+        /* Custom Map Controls Styling */
+        .custom-map-control {
+            background: rgba(255, 255, 255, 0.95);
+            border: none;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            cursor: pointer;
+            width: 34px;
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 5px;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .custom-map-control:hover {
+            background: rgba(255, 255, 255, 1);
+            transform: scale(1.05);
+        }
+
+        .custom-map-control i {
+            font-size: 14px;
+            color: #374151;
+        }
+
+        .custom-map-control.active {
+            background: #3B82F6;
+            color: white;
+        }
+
+        .custom-map-control.active i {
+            color: white;
+        }
+
+        /* Layer Control Styling */
+        .layer-control-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            padding: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+            backdrop-filter: blur(10px);
+            max-width: 200px;
+            display: none;
+            position: absolute;
+            top: 10px;
+            right: 50px;
+            z-index: 1000;
+        }
+
+        .layer-control-container.show {
+            display: block;
+        }
+
+        .layer-option {
+            display: flex;
+            align-items: center;
+            padding: 8px;
+            margin: 4px 0;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .layer-option:hover {
+            background: rgba(59, 130, 246, 0.1);
+        }
+
+        .layer-option.active {
+            background: rgba(59, 130, 246, 0.15);
+            font-weight: 600;
+        }
+
+        .layer-option input[type="radio"] {
+            margin-right: 8px;
+        }
+
+        /* Fullscreen styles */
+        .map-fullscreen {
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            z-index: 9999 !important;
+            border-radius: 0 !important;
+        }
+
+        .map-fullscreen #map {
+            height: 100vh !important;
+            border-radius: 0 !important;
+        }
+
+        /* Location pulse animation */
+        .location-pulse {
+            background: #3B82F6;
+            border-radius: 50%;
+            height: 20px;
+            width: 20px;
+            position: relative;
+        }
+
+        .location-pulse::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: #3B82F6;
+            animation: pulse-location 2s infinite;
+        }
+
+        @keyframes pulse-location {
+            0% {
+                transform: translate(-50%, -50%) scale(1);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(2.5);
+                opacity: 0;
+            }
+        }
+
         /* Mobile responsiveness */
         @media (max-width: 1279px) {
             #map {
@@ -515,30 +642,29 @@
         // Global variables for forklift tracking
         let map;
         let forkliftMarkers = {};
-        let forkliftData = {}; // Store forklift data
+        let forkliftData = {};
         let warehouseLayer;
         let trackingInterval;
-        let activeForkliftId = 'FL-001'; // Default active forklift
+        let activeForkliftId = 'FL-001';
         const forkliftAreaCache = {};
+
+         // Map control variables
+        let isFullscreen = false;
+        let userLocationMarker = null;
+        let currentMapLayer = 'satellite';
+        let baseLayers = {};
         
         // Initialize the map
         function initializeMap() {
             // Center the map on the warehouse area
             map = L.map('map', {
-                zoomControl: true,
+                zoomControl: false,
                 attributionControl: false // Remove attribution control
             }).setView([-7.6271, 112.8167], 19);
 
-            // Add satellite view for warehouse
-            L.tileLayer('https://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}', {
-                maxZoom: 20,
-                subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
-            }).addTo(map);
-
-            // Custom zoom control
-            L.control.zoom({
-                position: 'topright'
-            }).addTo(map);
+            initializeBaseLayers();
+            baseLayers.satellite.addTo(map);
+            addCustomControls();
 
             loadWarehouseAreas();
             initializeForkliftTracking();
@@ -920,6 +1046,317 @@
             const timeElement = document.getElementById('current-time');
             if (timeElement) {
                 timeElement.textContent = timeString;
+            }
+        }
+
+                function initializeBaseLayers() {
+            baseLayers = {
+                satellite: L.tileLayer('https://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}', {
+                    maxZoom: 20,
+                    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+                    attribution: 'Google Satellite'
+                }),
+                streets: L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+                    maxZoom: 20,
+                    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+                    attribution: 'Google Streets'
+                }),
+                hybrid: L.tileLayer('https://{s}.google.com/vt/lyrs=y,m&x={x}&y={y}&z={z}', {
+                    maxZoom: 20,
+                    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+                    attribution: 'Google Hybrid'
+                }),
+                terrain: L.tileLayer('https://{s}.google.com/vt/lyrs=p&x={x}&y={y}&z={z}', {
+                    maxZoom: 20,
+                    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+                    attribution: 'Google Terrain'
+                }),
+                osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: 'OpenStreetMap'
+                })
+            };
+        }
+
+        function addCustomControls() {
+            // Zoom Controls
+            const zoomControl = L.control({ position: 'topleft' });
+            zoomControl.onAdd = function(map) {
+                const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
+                div.innerHTML = `
+                    <button class="custom-map-control" onclick="map.zoomIn()" title="Zoom In">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                    <button class="custom-map-control" onclick="map.zoomOut()" title="Zoom Out">
+                        <i class="fas fa-minus"></i>
+                    </button>
+                `;
+                return div;
+            };
+            zoomControl.addTo(map);
+
+            // Layer Control
+            const layerControl = L.control({ position: 'topright' });
+            layerControl.onAdd = function(map) {
+                const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
+                div.innerHTML = `
+                    <button class="custom-map-control" onclick="toggleLayerControl()" title="Change Map Layer">
+                        <i class="fas fa-layer-group"></i>
+                    </button>
+                    <div id="layer-control-container" class="layer-control-container">
+                        <h3 style="margin: 0 0 10px 0; font-size: 14px; font-weight: bold; color: #374151;">Map Layers</h3>
+                        <div class="layer-option active" onclick="changeMapLayer('satellite')">
+                            <input type="radio" name="mapLayer" value="satellite" checked>
+                            <span>Satellite</span>
+                        </div>
+                        <div class="layer-option" onclick="changeMapLayer('streets')">
+                            <input type="radio" name="mapLayer" value="streets">
+                            <span>Streets</span>
+                        </div>
+                        <div class="layer-option" onclick="changeMapLayer('hybrid')">
+                            <input type="radio" name="mapLayer" value="hybrid">
+                            <span>Hybrid</span>
+                        </div>
+                        <div class="layer-option" onclick="changeMapLayer('terrain')">
+                            <input type="radio" name="mapLayer" value="terrain">
+                            <span>Terrain</span>
+                        </div>
+                        <div class="layer-option" onclick="changeMapLayer('osm')">
+                            <input type="radio" name="mapLayer" value="osm">
+                            <span>OpenStreetMap</span>
+                        </div>
+                    </div>
+                `;
+                return div;
+            };
+            layerControl.addTo(map);
+
+            // Location Control
+            const locationControl = L.control({ position: 'topright' });
+            locationControl.onAdd = function(map) {
+                const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
+                div.innerHTML = `
+                    <button class="custom-map-control" onclick="getCurrentLocation()" title="My Location">
+                        <i class="fas fa-crosshairs"></i>
+                    </button>
+                `;
+                return div;
+            };
+            locationControl.addTo(map);
+
+            // Fullscreen Control
+            const fullscreenControl = L.control({ position: 'topright' });
+            fullscreenControl.onAdd = function(map) {
+                const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
+                div.innerHTML = `
+                    <button id="fullscreen-btn" class="custom-map-control" onclick="toggleFullscreen()" title="Toggle Fullscreen">
+                        <i class="fas fa-expand"></i>
+                    </button>
+                `;
+                return div;
+            };
+            fullscreenControl.addTo(map);
+
+            // Center on Forklift Control
+            const centerControl = L.control({ position: 'topright' });
+            centerControl.onAdd = function(map) {
+                const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
+                div.innerHTML = `
+                    <button class="custom-map-control" onclick="centerOnActiveForklift()" title="Center on Active Forklift">
+                        <i class="fas fa-truck"></i>
+                    </button>
+                `;
+                return div;
+            };
+            centerControl.addTo(map);
+
+            // Prevent map events on control clicks
+            L.DomEvent.disableClickPropagation(document.querySelector('.leaflet-control-custom'));
+        }
+
+        function toggleLayerControl() {
+            const container = document.getElementById('layer-control-container');
+            container.classList.toggle('show');
+            
+            // Close when clicking outside
+            setTimeout(() => {
+                document.addEventListener('click', function closeLayerControl(e) {
+                    if (!container.contains(e.target) && !e.target.closest('.custom-map-control')) {
+                        container.classList.remove('show');
+                        document.removeEventListener('click', closeLayerControl);
+                    }
+                });
+            }, 100);
+        }
+
+        function changeMapLayer(layerType) {
+            // Remove current layer
+            Object.values(baseLayers).forEach(layer => {
+                if (map.hasLayer(layer)) {
+                    map.removeLayer(layer);
+                }
+            });
+
+            // Add new layer
+            baseLayers[layerType].addTo(map);
+            currentMapLayer = layerType;
+
+            // Update UI
+            document.querySelectorAll('.layer-option').forEach(option => {
+                option.classList.remove('active');
+                option.querySelector('input').checked = false;
+            });
+
+            const selectedOption = document.querySelector(`input[value="${layerType}"]`).closest('.layer-option');
+            selectedOption.classList.add('active');
+            selectedOption.querySelector('input').checked = true;
+
+            // Bring warehouse layer to front if it exists
+            if (warehouseLayer) {
+                warehouseLayer.bringToFront();
+            }
+
+            // Close layer control
+            document.getElementById('layer-control-container').classList.remove('show');
+        }
+
+        function getCurrentLocation() {
+            if (!navigator.geolocation) {
+                alert('Geolocation is not supported by this browser.');
+                return;
+            }
+
+            const locationBtn = document.querySelector('.custom-map-control i.fa-crosshairs');
+            locationBtn.className = 'fas fa-spinner fa-spin';
+
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+
+                    // Remove previous location marker
+                    if (userLocationMarker) {
+                        map.removeLayer(userLocationMarker);
+                    }
+
+                    // Add location marker with pulse animation
+                    userLocationMarker = L.marker([lat, lng], {
+                        icon: L.divIcon({
+                            className: 'location-marker',
+                            html: `
+                                <div class="location-pulse">
+                                    <i class="fas fa-dot-circle" style="color: white; font-size: 10px; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);"></i>
+                                </div>
+                            `,
+                            iconSize: [20, 20],
+                            iconAnchor: [10, 10]
+                        })
+                    }).addTo(map);
+
+                    // Center map on user location
+                    map.setView([lat, lng], 18);
+
+                    // Add popup
+                    userLocationMarker.bindPopup(`
+                        <div class="text-center p-2">
+                            <h4 class="font-bold text-blue-600 mb-2">
+                                <i class="fas fa-map-marker-alt mr-1"></i>
+                                Your Location
+                            </h4>
+                            <p class="text-sm text-gray-600">
+                                Lat: ${lat.toFixed(6)}<br>
+                                Lng: ${lng.toFixed(6)}
+                            </p>
+                        </div>
+                    `).openPopup();
+
+                    locationBtn.className = 'fas fa-crosshairs';
+                },
+                function(error) {
+                    let errorMessage = 'Unable to retrieve your location.';
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMessage = 'Location access denied by user.';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMessage = 'Location information is unavailable.';
+                            break;
+                        case error.TIMEOUT:
+                            errorMessage = 'Location request timed out.';
+                            break;
+                    }
+                    alert(errorMessage);
+                    locationBtn.className = 'fas fa-crosshairs';
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 300000
+                }
+            );
+        }
+
+        function toggleFullscreen() {
+            const mapContainer = document.querySelector('.xl\\:col-span-4');
+            const mapDiv = document.getElementById('map');
+            const fullscreenBtn = document.getElementById('fullscreen-btn');
+            const icon = fullscreenBtn.querySelector('i');
+
+            if (!isFullscreen) {
+                // Enter fullscreen
+                mapContainer.classList.add('map-fullscreen');
+                icon.className = 'fas fa-compress';
+                fullscreenBtn.title = 'Exit Fullscreen';
+                isFullscreen = true;
+                
+                // Add escape key listener
+                document.addEventListener('keydown', handleEscapeKey);
+            } else {
+                // Exit fullscreen
+                exitFullscreen();
+            }
+
+            // Invalidate map size after transition
+            setTimeout(() => {
+                map.invalidateSize();
+            }, 300);
+        }
+
+        function exitFullscreen() {
+            const mapContainer = document.querySelector('.xl\\:col-span-4');
+            const fullscreenBtn = document.getElementById('fullscreen-btn');
+            const icon = fullscreenBtn.querySelector('i');
+
+            mapContainer.classList.remove('map-fullscreen');
+            icon.className = 'fas fa-expand';
+            fullscreenBtn.title = 'Toggle Fullscreen';
+            isFullscreen = false;
+
+            document.removeEventListener('keydown', handleEscapeKey);
+            
+            setTimeout(() => {
+                map.invalidateSize();
+            }, 300);
+        }
+
+        function handleEscapeKey(event) {
+            if (event.key === 'Escape' && isFullscreen) {
+                exitFullscreen();
+            }
+        }
+
+        function centerOnActiveForklift() {
+            if (forkliftMarkers[activeForkliftId]) {
+                const marker = forkliftMarkers[activeForkliftId];
+                map.setView(marker.getLatLng(), 19);
+                
+                // Open popup briefly
+                marker.openPopup();
+                setTimeout(() => {
+                    marker.closePopup();
+                }, 3000);
+            } else {
+                alert('No active forklift selected or forklift not found.');
             }
         }
 
