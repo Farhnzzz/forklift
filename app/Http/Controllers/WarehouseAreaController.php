@@ -4,21 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Models\WarehouseArea;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class WarehouseAreaController extends Controller
 {
-    /**
-     * Display a listing of warehouse areas
-     */
     public function index()
     {
         $areas = WarehouseArea::all();
         return view('warehouse.areas', compact('areas'));
     }
     
-    /**
-     * Return warehouse areas as GeoJSON for the map
-     */
     public function getAreasGeoJson()
     {
         $areas = WarehouseArea::all();
@@ -44,17 +39,11 @@ class WarehouseAreaController extends Controller
         return response()->json($geoJson);
     }
     
-    /**
-     * Show the form for creating a new warehouse area
-     */
     public function create()
     {
         return view('warehouse.create');
     }
     
-    /**
-     * Store a newly created warehouse area
-     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -64,8 +53,24 @@ class WarehouseAreaController extends Controller
             'geojson' => 'required|json',
         ]);
         
-        // Convert JSON string to array for storage
         $validated['geojson'] = json_decode($validated['geojson'], true);
+        
+        // Create temporary area to check intersection
+        $tempArea = new WarehouseArea($validated);
+        $intersecting = $tempArea->intersectsWithExisting();
+        
+        if ($intersecting->isNotEmpty()) {
+            $overlapDetails = $tempArea->getOverlapDetails();
+            $errorMessage = 'Warehouse area intersects with existing areas: ';
+            
+            foreach ($overlapDetails as $overlap) {
+                $errorMessage .= "\n- {$overlap->name} ({$overlap->overlap_percentage}% overlap)";
+            }
+            
+            throw ValidationException::withMessages([
+                'geojson' => [$errorMessage]
+            ]);
+        }
         
         WarehouseArea::create($validated);
         
@@ -73,17 +78,11 @@ class WarehouseAreaController extends Controller
             ->with('success', 'Warehouse area created successfully');
     }
     
-    /**
-     * Show the form for editing the warehouse area
-     */
     public function edit(WarehouseArea $area)
     {
         return view('warehouse.edit', compact('area'));
     }
     
-    /**
-     * Update the warehouse area
-     */
     public function update(Request $request, WarehouseArea $area)
     {
         $validated = $request->validate([
@@ -93,8 +92,24 @@ class WarehouseAreaController extends Controller
             'geojson' => 'required|json',
         ]);
         
-        // Convert JSON string to array for storage
         $validated['geojson'] = json_decode($validated['geojson'], true);
+        
+        // Check intersection excluding current area
+        $tempArea = new WarehouseArea($validated);
+        $intersecting = $tempArea->intersectsWithExisting($area->id);
+        
+        if ($intersecting->isNotEmpty()) {
+            $overlapDetails = $tempArea->getOverlapDetails($area->id);
+            $errorMessage = 'Updated area would intersect with existing areas: ';
+            
+            foreach ($overlapDetails as $overlap) {
+                $errorMessage .= "\n- {$overlap->name} ({$overlap->overlap_percentage}% overlap)";
+            }
+            
+            throw ValidationException::withMessages([
+                'geojson' => [$errorMessage]
+            ]);
+        }
         
         $area->update($validated);
         
@@ -102,14 +117,39 @@ class WarehouseAreaController extends Controller
             ->with('success', 'Warehouse area updated successfully');
     }
     
-    /**
-     * Remove the warehouse area
-     */
     public function destroy(WarehouseArea $area)
     {
         $area->delete();
         
         return redirect()->route('warehouse.areas')
             ->with('success', 'Warehouse area deleted successfully');
+    }
+
+    /**
+     * API endpoint to check intersection before saving
+     */
+    public function checkIntersection(Request $request)
+    {
+        $request->validate([
+            'geojson' => 'required|string',
+            'exclude_id' => 'nullable|integer'
+        ]);
+
+        $geojsonData = json_decode($request->geojson, true);
+        $tempArea = new WarehouseArea(['geojson' => $geojsonData]);
+        
+        $intersecting = $tempArea->intersectsWithExisting($request->exclude_id);
+        
+        if ($intersecting->isNotEmpty()) {
+            $overlapDetails = $tempArea->getOverlapDetails($request->exclude_id);
+            
+            return response()->json([
+                'intersects' => true,
+                'intersecting_areas' => $intersecting->toArray(),
+                'overlap_details' => $overlapDetails->toArray()
+            ]);
+        }
+
+        return response()->json(['intersects' => false]);
     }
 }

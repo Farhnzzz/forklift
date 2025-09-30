@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Create Warehouse Area - Forklift Tracking System</title>
     
+    <!-- Meta CSRF Token -->
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     
@@ -222,6 +225,80 @@
                 opacity: .5;
             }
         }
+
+        /* Warning overlay styles */
+        .warning-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 10000;
+            display: none;
+            backdrop-filter: blur(4px);
+        }
+        
+        .warning-modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            border-radius: 1rem;
+            padding: 2rem;
+            max-width: 500px;
+            width: 90%;
+            z-index: 10001;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            animation: modalSlideIn 0.3s ease-out;
+        }
+
+        @keyframes modalSlideIn {
+            from {
+                opacity: 0;
+                transform: translate(-50%, -60%);
+            }
+            to {
+                opacity: 1;
+                transform: translate(-50%, -50%);
+            }
+        }
+        
+        /* Intersection highlight */
+        .intersection-highlight {
+            stroke: #ef4444 !important;
+            stroke-width: 4 !important;
+            stroke-dasharray: 10, 5 !important;
+            fill: rgba(239, 68, 68, 0.3) !important;
+            animation: warningPulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes warningPulse {
+            0%, 100% {
+                opacity: 0.7;
+            }
+            50% {
+                opacity: 1;
+            }
+        }
+
+        /* Status indicators */
+        .status-indicator {
+            transition: all 0.3s ease;
+        }
+
+        .status-checking {
+            color: #f59e0b;
+        }
+
+        .status-clear {
+            color: #10b981;
+        }
+
+        .status-warning {
+            color: #ef4444;
+        }
     </style>
 </head>
 <body class="bg-gradient-to-br from-gray-50 via-blue-50 to-indigo-100 min-h-screen">
@@ -308,9 +385,18 @@
                 </div>
             </div>
         </div>
+
+        <!-- Warning Overlay -->
+        <div id="warning-overlay" class="warning-overlay">
+            <div class="warning-modal">
+                <div id="warning-content">
+                    <!-- Warning content will be inserted here -->
+                </div>
+            </div>
+        </div>
         
         <div class="form-card shadow-2xl rounded-2xl p-8">
-            <form action="{{ route('warehouse.areas.store') }}" method="POST">
+            <form action="{{ route('warehouse.areas.store') }}" method="POST" id="area-form">
                 @csrf
                 
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -378,8 +464,7 @@
                                 <div class="flex-1">
                                     <input type="text" id="color_text" value="{{ old('color', '#9C27B0') }}" 
                                            class="enhanced-input w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 font-mono text-lg"
-                                           placeholder="#HEXCODE"
-                                           onchange="document.getElementById('color').value = this.value">
+                                           placeholder="#HEXCODE">
                                     <div class="mt-2 flex-container items-center text-xs text-gray-600">
                                         <div class="live-preview w-3 h-3 bg-green-500 rounded-full mr-2"></div>
                                         <span>Live preview on map</span>
@@ -416,8 +501,8 @@
                                     <span>Use the <strong>edit tool</strong> to modify vertices after drawing</span>
                                 </li>
                                 <li class="flex-container items-start">
-                                    <i class="fas fa-eye text-blue-500 mr-2 mt-1"></i>
-                                    <span>Area color updates in real-time as you change it</span>
+                                    <i class="fas fa-shield-alt text-blue-500 mr-2 mt-1"></i>
+                                    <span>System will automatically check for area overlaps</span>
                                 </li>
                                 <li class="flex-container items-start">
                                     <i class="fas fa-save text-blue-500 mr-2 mt-1"></i>
@@ -444,6 +529,10 @@
                                         <div class="w-3 h-3 bg-blue-500 rounded-full mr-2"></div>
                                         <span>Satellite view</span>
                                     </div>
+                                    <div id="intersection-status" class="flex-container items-center" style="display: none;">
+                                        <div class="w-3 h-3 bg-red-500 rounded-full mr-2"></div>
+                                        <span>Intersection detected</span>
+                                    </div>
                                 </div>
                             </div>
                             <div id="map" class="shadow-xl"></div>
@@ -456,7 +545,7 @@
                             @enderror
                             <div class="mt-3 text-xs text-gray-600 flex-container items-center justify-between">
                                 <span>📍 Warehouse coordinates: -7.6271, 112.8167</span>
-                                <span id="area-info" class="font-medium">Ready to draw area...</span>
+                                <span id="area-info" class="font-medium status-indicator">Ready to draw area...</span>
                             </div>
                         </div>
                     </div>
@@ -468,7 +557,7 @@
                         <i class="fas fa-times mr-2"></i>
                         Cancel
                     </a>
-                    <button type="submit" class="btn-primary text-white font-bold py-3 px-8 rounded-xl shadow-lg flex-container items-center">
+                    <button type="submit" id="submit-btn" class="btn-primary text-white font-bold py-3 px-8 rounded-xl shadow-lg flex-container items-center">
                         <i class="fas fa-plus mr-2"></i>
                         Create Area
                     </button>
@@ -478,10 +567,23 @@
     </div>
 
     <script>
+        let map;
+        let drawnItems;
+        let drawControl;
+        let existingAreasLayer = new L.LayerGroup();
+        let hasIntersection = false;
+        let isChecking = false;
+        
         document.addEventListener('DOMContentLoaded', function() {
+            initializeMap();
+            loadExistingAreas();
+            setupEventListeners();
+        });
+        
+        function initializeMap() {
             // Initialize map centered on the warehouse location
-            const map = L.map('map', {
-                attributionControl: false // Remove attribution control
+            map = L.map('map', {
+                attributionControl: false
             }).setView([-7.6271, 112.8167], 19);
             
             // Add satellite imagery base layer
@@ -490,12 +592,15 @@
                 subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
             }).addTo(map);
             
+            // Add existing areas layer
+            map.addLayer(existingAreasLayer);
+            
             // Initialize FeatureGroup to store editable layers
-            const drawnItems = new L.FeatureGroup();
+            drawnItems = new L.FeatureGroup();
             map.addLayer(drawnItems);
             
             // Initialize draw control
-            const drawControl = new L.Control.Draw({
+            drawControl = new L.Control.Draw({
                 edit: {
                     featureGroup: drawnItems,
                     poly: {
@@ -522,93 +627,357 @@
             });
             map.addControl(drawControl);
             
-            // Handle drawn items
-            map.on(L.Draw.Event.CREATED, function(event) {
-                // Clear existing layers (only allow one area at a time)
-                drawnItems.clearLayers();
+            // Map event handlers
+            map.on(L.Draw.Event.CREATED, handleDrawCreated);
+            map.on(L.Draw.Event.EDITED, handleDrawEdited);
+            map.on(L.Draw.Event.DELETED, handleDrawDeleted);
+        }
+        
+        function setupEventListeners() {
+            // Color sync handlers
+            document.getElementById('color').addEventListener('input', updateLayerColor);
+            document.getElementById('color_text').addEventListener('input', updateLayerColorFromText);
+            
+            // Form submission handler
+            document.getElementById('area-form').addEventListener('submit', handleFormSubmit);
+        }
+        
+        async function loadExistingAreas() {
+            try {
+                const response = await fetch('{{ route("warehouse.areas.geojson") }}');
+                const data = await response.json();
                 
-                const layer = event.layer;
-                
-                // Apply current color to the layer
-                layer.setStyle({
-                    fillColor: document.getElementById('color').value,
-                    color: '#333',
-                    weight: 3,
-                    opacity: 0.8,
-                    fillOpacity: 0.4
-                });
-                
-                drawnItems.addLayer(layer);
-                
-                // Update the hidden geojson input field
-                const geojson = JSON.stringify(layer.toGeoJSON().geometry);
-                document.getElementById('geojson').value = geojson;
-                
-                // Update area info
-                updateAreaInfo(layer);
+                if (data.type === 'FeatureCollection') {
+                    data.features.forEach(feature => {
+                        const area = feature.properties;
+                        const layer = L.geoJSON(feature.geometry, {
+                            style: {
+                                color: area.color || '#666',
+                                fillColor: area.color || '#666',
+                                fillOpacity: 0.15,
+                                weight: 2,
+                                opacity: 0.6,
+                                dashArray: '3, 3'
+                            }
+                        });
+                        
+                        layer.bindTooltip(`${area.name} (${area.type})`, {
+                            permanent: false,
+                            direction: 'center',
+                            className: 'custom-tooltip'
+                        });
+                        
+                        // Store area data for intersection checking
+                        layer.areaData = area;
+                        
+                        existingAreasLayer.addLayer(layer);
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading existing areas:', error);
+            }
+        }
+        
+        async function handleDrawCreated(event) {
+            drawnItems.clearLayers();
+            
+            const layer = event.layer;
+            const geojson = layer.toGeoJSON();
+            
+            // Apply current color
+            layer.setStyle({
+                fillColor: document.getElementById('color').value,
+                color: '#333',
+                weight: 3,
+                opacity: 0.8,
+                fillOpacity: 0.4
             });
             
-            // Handle edited items
-            map.on(L.Draw.Event.EDITED, function(event) {
-                const layers = event.layers;
+            // Set status to checking
+            updateStatus('checking', 'Checking for intersections...');
+            
+            try {
+                const result = await checkAreaIntersection(geojson.geometry);
                 
-                layers.eachLayer(function(layer) {
-                    // Update the hidden geojson input field
-                    const geojson = JSON.stringify(layer.toGeoJSON().geometry);
-                    document.getElementById('geojson').value = geojson;
-                    
-                    // Update area info
+                if (result.intersects) {
+                    hasIntersection = true;
+                    updateStatus('warning', 'Intersection detected!');
+                    showIntersectionWarning(result, layer);
+                } else {
+                    hasIntersection = false;
+                    updateStatus('clear', 'Area is clear');
+                    drawnItems.addLayer(layer);
+                    updateGeojsonInput(layer);
                     updateAreaInfo(layer);
-                });
+                }
+            } catch (error) {
+                console.error('Error checking intersection:', error);
+                updateStatus('clear', 'Added (validation failed)');
+                drawnItems.addLayer(layer);
+                updateGeojsonInput(layer);
+                updateAreaInfo(layer);
+            }
+        }
+        
+        async function handleDrawEdited(event) {
+            const layers = event.layers;
+            
+            updateStatus('checking', 'Checking edited area...');
+            
+            layers.eachLayer(async function(layer) {
+                const geojson = layer.toGeoJSON();
+                
+                try {
+                    const result = await checkAreaIntersection(geojson.geometry);
+                    
+                    if (result.intersects) {
+                        hasIntersection = true;
+                        updateStatus('warning', 'Intersection detected!');
+                        showIntersectionWarning(result, layer);
+                    } else {
+                        hasIntersection = false;
+                        updateStatus('clear', 'Area is clear');
+                        updateGeojsonInput(layer);
+                        updateAreaInfo(layer);
+                    }
+                } catch (error) {
+                    console.error('Error checking intersection:', error);
+                    updateStatus('clear', 'Updated (validation failed)');
+                    updateGeojsonInput(layer);
+                    updateAreaInfo(layer);
+                }
+            });
+        }
+        
+        function handleDrawDeleted(event) {
+            document.getElementById('geojson').value = '';
+            hasIntersection = false;
+            updateStatus('clear', 'Ready to draw area...');
+            hideIntersectionWarning();
+        }
+        
+        async function checkAreaIntersection(geojson) {
+            const response = await fetch('{{ route("warehouse.areas.check-intersection") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                },
+                body: JSON.stringify({
+                    geojson: JSON.stringify(geojson)
+                })
             });
             
-            // Handle deleted items
-            map.on(L.Draw.Event.DELETED, function(event) {
-                document.getElementById('geojson').value = '';
-                document.getElementById('area-info').textContent = 'Ready to draw area...';
-            });
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
             
-            // Sync color input and text field
-            document.getElementById('color').addEventListener('input', function() {
-                document.getElementById('color_text').value = this.value;
-                updateLayerColor();
-            });
+            return response.json();
+        }
+        
+        function showIntersectionWarning(result, layer) {
+            document.getElementById('intersection-status').style.display = 'flex';
             
-            document.getElementById('color_text').addEventListener('input', function() {
-                if (isValidHexColor(this.value)) {
-                    document.getElementById('color').value = this.value;
-                    updateLayerColor();
+            // Highlight intersecting areas
+            existingAreasLayer.eachLayer(function(existingLayer) {
+                const existingArea = result.intersecting_areas.find(area => 
+                    area.id == existingLayer.areaData?.id
+                );
+                
+                if (existingArea) {
+                    existingLayer.setStyle({
+                        className: 'intersection-highlight',
+                        color: '#ef4444',
+                        fillColor: '#ef4444',
+                        weight: 4,
+                        dashArray: '10, 5',
+                        fillOpacity: 0.3
+                    });
                 }
             });
             
-            // Update existing layer color
-            function updateLayerColor() {
+            const warningContent = `
+                <div class="text-center mb-4">
+                    <div class="bg-red-100 p-4 rounded-full inline-flex items-center justify-center mb-4">
+                        <i class="fas fa-exclamation-triangle text-red-600 text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-red-800 mb-2">Area Intersection Detected</h3>
+                    <p class="text-gray-600">This area overlaps with existing warehouse areas:</p>
+                </div>
+                
+                <div class="bg-red-50 rounded-lg p-4 mb-4 max-h-48 overflow-y-auto">
+                    <ul class="space-y-2">
+                        ${result.overlap_details.map(overlap => `
+                            <li class="flex items-center justify-between text-sm p-2 bg-white rounded border-l-4 border-red-400">
+                                <div>
+                                    <span class="font-medium text-red-800">${overlap.name}</span>
+                                    <div class="text-xs text-gray-600">Area: ${overlap.existing_area || 'N/A'} m²</div>
+                                </div>
+                                <span class="bg-red-200 px-2 py-1 rounded text-red-800 font-bold">
+                                    ${overlap.overlap_percentage}%
+                                </span>
+                            </li>
+                        `).join('')}
+                    </ul>
+                </div>
+                
+                <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
+                    <div class="flex items-center">
+                        <i class="fas fa-info-circle text-yellow-600 mr-2"></i>
+                        <span class="text-sm text-yellow-800">
+                            <strong>Warning:</strong> Overlapping areas may cause conflicts in forklift tracking.
+                        </span>
+                    </div>
+                </div>
+                
+                <div class="flex space-x-3">
+                    <button onclick="cancelIntersection()" class="flex-1 bg-gray-500 text-white py-2 px-4 rounded-lg hover:bg-gray-600 transition-colors font-medium">
+                        <i class="fas fa-times mr-2"></i>Cancel & Redraw
+                    </button>
+                    <button onclick="proceedWithIntersection()" class="flex-1 bg-red-600 text-white py-2 px-4 rounded-lg hover:bg-red-700 transition-colors font-medium">
+                        <i class="fas fa-exclamation-triangle mr-2"></i>Proceed Anyway
+                    </button>
+                </div>
+            `;
+            
+            document.getElementById('warning-content').innerHTML = warningContent;
+            document.getElementById('warning-overlay').style.display = 'block';
+            
+            // Store layer temporarily
+            window.tempLayer = layer;
+        }
+        
+        function hideIntersectionWarning() {
+            document.getElementById('intersection-status').style.display = 'none';
+            document.getElementById('warning-overlay').style.display = 'none';
+            
+            // Remove highlight from existing areas
+            existingAreasLayer.eachLayer(function(layer) {
+                const area = layer.areaData;
+                layer.setStyle({
+                    color: area.color || '#666',
+                    fillColor: area.color || '#666',
+                    fillOpacity: 0.15,
+                    weight: 2,
+                    opacity: 0.6,
+                    dashArray: '3, 3'
+                });
+            });
+        }
+        
+        function cancelIntersection() {
+            hideIntersectionWarning();
+            hasIntersection = false;
+            updateStatus('clear', 'Ready to draw area...');
+            
+            if (window.tempLayer) {
+                window.tempLayer = null;
+            }
+        }
+        
+        function proceedWithIntersection() {
+            hideIntersectionWarning();
+            hasIntersection = false; // Allow submission
+            
+            if (window.tempLayer) {
+                drawnItems.addLayer(window.tempLayer);
+                updateGeojsonInput(window.tempLayer);
+                updateAreaInfo(window.tempLayer);
+                updateStatus('warning', 'Area has intersections');
+                window.tempLayer = null;
+            }
+        }
+        
+        function updateLayerColor() {
+            document.getElementById('color_text').value = document.getElementById('color').value;
+            drawnItems.eachLayer(function(layer) {
+                layer.setStyle({
+                    fillColor: document.getElementById('color').value
+                });
+            });
+        }
+        
+        function updateLayerColorFromText() {
+            const colorValue = document.getElementById('color_text').value;
+            if (isValidHexColor(colorValue)) {
+                document.getElementById('color').value = colorValue;
                 drawnItems.eachLayer(function(layer) {
                     layer.setStyle({
-                        fillColor: document.getElementById('color').value
+                        fillColor: colorValue
                     });
                 });
             }
-            
-            // Validate hex color
-            function isValidHexColor(color) {
-                return /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/.test(color);
-            }
-            
-            // Update area info display
-            function updateAreaInfo(layer) {
-                const area = L.GeometryUtil.geodesicArea(layer.getLatLngs()[0]);
+        }
+        
+        function updateGeojsonInput(layer) {
+            const geojson = JSON.stringify(layer.toGeoJSON().geometry);
+            document.getElementById('geojson').value = geojson;
+        }
+        
+        function updateAreaInfo(layer) {
+            try {
+                const latlngs = layer.getLatLngs ? layer.getLatLngs()[0] : [];
+                let area = 0;
+                
+                if (latlngs.length > 0) {
+                    // Simple area calculation
+                    area = Math.abs(latlngs.reduce((acc, point, i) => {
+                        const nextPoint = latlngs[(i + 1) % latlngs.length];
+                        return acc + (point.lng * nextPoint.lat - nextPoint.lng * point.lat);
+                    }, 0)) * 6378137 * 6378137 * Math.PI / 180 / 2;
+                }
+                
                 const areaText = area > 1000000 ? 
                     (area / 1000000).toFixed(2) + ' km²' : 
                     area.toFixed(0) + ' m²';
                 
-                document.getElementById('area-info').innerHTML = 
-                    `<i class="fas fa-check-circle text-green-500 mr-1"></i>Area drawn: ${areaText}`;
+                updateStatus('clear', `Area drawn: ${areaText}`);
+            } catch (error) {
+                updateStatus('clear', 'Area drawn successfully');
+            }
+        }
+        
+        function updateStatus(type, message) {
+            const statusElement = document.getElementById('area-info');
+            statusElement.className = `font-medium status-indicator status-${type}`;
+            
+            const icon = type === 'checking' ? 'fa-spinner fa-spin' : 
+                        type === 'warning' ? 'fa-exclamation-triangle' : 
+                        'fa-check-circle';
+            
+            statusElement.innerHTML = `<i class="fas ${icon} mr-1"></i>${message}`;
+        }
+        
+        function isValidHexColor(color) {
+            return /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/.test(color);
+        }
+        
+        function handleFormSubmit(event) {
+            if (hasIntersection) {
+                event.preventDefault();
+                alert('Please resolve area intersections before submitting.');
+                return false;
             }
             
-            // Load existing GeoJSON data if available (for validation errors)
-            const existingGeojson = document.getElementById('geojson').value;
-            if (existingGeojson) {
+            const geojsonValue = document.getElementById('geojson').value;
+            if (!geojsonValue) {
+                event.preventDefault();
+                alert('Please draw an area on the map before submitting.');
+                return false;
+            }
+            
+            // Show loading state
+            const submitBtn = document.getElementById('submit-btn');
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Creating Area...';
+            submitBtn.disabled = true;
+            
+            return true;
+        }
+        
+        // Load existing GeoJSON data if available (for validation errors)
+        const existingGeojson = document.getElementById('geojson').value;
+        if (existingGeojson) {
+            setTimeout(() => {
                 try {
                     const geoJsonData = JSON.parse(existingGeojson);
                     const geoJsonLayer = L.geoJSON(geoJsonData, {
@@ -634,8 +1003,8 @@
                 } catch (error) {
                     console.error("Error parsing GeoJSON:", error);
                 }
-            }
-        });
+            }, 500);
+        }
     </script>
 </body>
 </html>
