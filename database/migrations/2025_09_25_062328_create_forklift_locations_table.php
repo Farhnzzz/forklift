@@ -21,6 +21,10 @@ return new class extends Migration
             $table->boolean('is_stopped')->default(false);
             $table->foreignId('area_id')->nullable()->constrained('warehouse_areas')->nullOnDelete();
             $table->timestamps();
+            
+            $table->index(['forklift_id', 'created_at']);
+            $table->index('area_id');
+            $table->index(['is_stopped', 'created_at']);
         });
     }
 
