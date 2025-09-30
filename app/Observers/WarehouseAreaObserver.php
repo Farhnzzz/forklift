@@ -8,28 +8,29 @@ use App\Models\Forklift;
 
 class WarehouseAreaObserver
 {
-    /**
-     * Handle the WarehouseArea "created" event.
-     */
     public function created(WarehouseArea $warehouseArea): void
     {
-        //
+        \Log::info("New warehouse area '{$warehouseArea->name}' created");
     }
 
-    /**
-     * Handle the WarehouseArea "updated" event.
-     */
     public function updated(WarehouseArea $warehouseArea): void
     {
         if ($warehouseArea->isDirty('geojson')) {
-            \Log::info("Warehouse area '{$warehouseArea->name}' updated - rechecking forklift positions");
+            \Log::info("Warehouse area '{$warehouseArea->name}' geometry updated - rechecking forklift positions");
             $this->updateForkliftAreas($warehouseArea);
+        }
+    }
+
+    public function saving(WarehouseArea $warehouseArea): void
+    {
+        // Validation happens in controller, but we can log here
+        if ($warehouseArea->isDirty('geojson')) {
+            \Log::info("Validating geometry for warehouse area: {$warehouseArea->name}");
         }
     }
 
     private function updateForkliftAreas(WarehouseArea $warehouseArea)
     {
-        // Get all forklifts
         $forklifts = Forklift::with('latestLocation')->get();
         $controller = app()->make(ForkliftController::class);
         $updated = 0;
@@ -48,7 +49,7 @@ class WarehouseAreaObserver
                 
                 if ($oldAreaId !== $forklift->current_area_id) {
                     $updated++;
-                    \Log::info("Updated forklift {$forklift->unit_id} area due to warehouse change");
+                    \Log::info("Updated forklift {$forklift->unit_id} area due to warehouse geometry change");
                 }
             }
         }
@@ -56,27 +57,8 @@ class WarehouseAreaObserver
         \Log::info("Completed recalculating forklift areas. {$updated} forklifts changed areas.");
     }
 
-    /**
-     * Handle the WarehouseArea "deleted" event.
-     */
     public function deleted(WarehouseArea $warehouseArea): void
     {
-        //
-    }
-
-    /**
-     * Handle the WarehouseArea "restored" event.
-     */
-    public function restored(WarehouseArea $warehouseArea): void
-    {
-        //
-    }
-
-    /**
-     * Handle the WarehouseArea "force deleted" event.
-     */
-    public function forceDeleted(WarehouseArea $warehouseArea): void
-    {
-        //
+        \Log::info("Warehouse area '{$warehouseArea->name}' deleted");
     }
 }

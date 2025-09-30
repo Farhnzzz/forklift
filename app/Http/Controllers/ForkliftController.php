@@ -266,13 +266,134 @@ class ForkliftController extends Controller
         ];
     }
 
+    public function getPath($unitId)
+    {
+        $forklift = Forklift::where('unit_id', $unitId)->first();
+        
+        if (!$forklift) {
+            return response()->json([], 404);
+        }
+
+        // Get last 24 hours of location data
+        $locations = ForkliftLocation::where('forklift_id', $forklift->id)
+            ->where('created_at', '>=', now()->subHours(24))
+            ->orderBy('created_at', 'asc')
+            ->get(['latitude', 'longitude', 'speed', 'created_at']);
+
+        return response()->json($locations);
+    }
+
     public function getStats($unitId)
     {
-        // As implemented earlier
+        $forklift = Forklift::where('unit_id', $unitId)->first();
+        
+        if (!$forklift) {
+            return response()->json([
+                'journey_time' => '00:00:00',
+                'average_speed' => 0,
+                'current_speed' => 0,
+                'stops_count' => 0,
+                'current_area' => 'Unknown',
+                'time_in_area' => '00:00:00',
+                'area_stops' => 0
+            ]);
+        }
+
+        // Get today's location data
+        $todayLocations = ForkliftLocation::where('forklift_id', $forklift->id)
+            ->whereDate('created_at', today())
+            ->orderBy('created_at', 'asc')
+            ->get();
+
+        // Calculate journey time
+        $journeyTime = '00:00:00';
+        if ($todayLocations->count() > 1) {
+            $startTime = $todayLocations->first()->created_at;
+            $endTime = $todayLocations->last()->created_at;
+            $diff = $startTime->diff($endTime);
+            $journeyTime = sprintf('%02d:%02d:%02d', $diff->h, $diff->i, $diff->s);
+        }
+
+        // Calculate average speed
+        $averageSpeed = $todayLocations->where('speed', '>', 0)->avg('speed') ?: 0;
+
+        // Count stops (locations where speed is near 0)
+        $stopsCount = $todayLocations->where('is_stopped', true)->count();
+
+        // Current area info
+        $currentArea = $forklift->currentArea ? $forklift->currentArea->name : 'Unknown';
+        
+        // Time in current area (improved calculation)
+        $timeInArea = '00:00:00';
+        if ($forklift->current_area_id) {
+            $areaLocations = $todayLocations->where('area_id', $forklift->current_area_id);
+            if ($areaLocations->count() > 0) {
+                // Find the most recent continuous session in this area
+                $latestAreaEntry = $areaLocations->last();
+                $now = now();
+                
+                // Calculate time from last entry to current time for ongoing session
+                if ($latestAreaEntry) {
+                    $diff = $latestAreaEntry->created_at->diff($now);
+                    $timeInArea = sprintf('%02d:%02d:%02d', $diff->h, $diff->i, $diff->s);
+                }
+                
+                // Alternative: calculate total time spent in area today
+                if ($areaLocations->count() > 1) {
+                    $firstInArea = $areaLocations->first()->created_at;
+                    $lastInArea = $areaLocations->last()->created_at;
+                    $totalDiff = $firstInArea->diff($lastInArea);
+                    
+                    // Use the longer duration (current session vs total time)
+                    if ($totalDiff->h > $diff->h || ($totalDiff->h == $diff->h && $totalDiff->i > $diff->i)) {
+                        $timeInArea = sprintf('%02d:%02d:%02d', $totalDiff->h, $totalDiff->i, $totalDiff->s);
+                    }
+                }
+            }
+        }
+
+        // Area stops
+        $areaStops = $forklift->current_area_id ? 
+            $todayLocations->where('area_id', $forklift->current_area_id)->where('is_stopped', true)->count() : 0;
+
+        $stats = [
+            'journey_time' => $journeyTime,
+            'average_speed' => round($averageSpeed, 3),
+            'current_speed' => $forklift->current_speed ?: 0,
+            'stops_count' => $stopsCount,
+            'current_area' => $currentArea,
+            'time_in_area' => $timeInArea,
+            'area_stops' => $areaStops
+        ];
+        
+        // Log stats for debugging
+        \Log::info("Forklift stats for {$unitId}:", $stats);
+        
+        return response()->json($stats);
     }
 
     public function getOverview()
     {
-        // As implemented earlier
+        $activeForklifts = Forklift::where('status', 'active')->count();
+        $warehouseAreas = \App\Models\WarehouseArea::count();
+        
+        // Get today's total stops across all forklifts
+        $totalStops = ForkliftLocation::whereDate('created_at', today())
+            ->where('is_stopped', true)
+            ->count();
+
+        // Calculate operation hours (simplified - based on active forklifts)
+        $operationHours = $activeForklifts * 8; // Assume 8 hours per active forklift
+
+        // System uptime (mock value)
+        $systemUptime = 99.2;
+
+        return response()->json([
+            'active_forklifts' => $activeForklifts,
+            'warehouse_areas' => $warehouseAreas,
+            'total_stops' => $totalStops,
+            'operation_hours' => $operationHours,
+            'system_uptime' => $systemUptime
+        ]);
     }
 }

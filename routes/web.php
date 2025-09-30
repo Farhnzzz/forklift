@@ -13,6 +13,7 @@ Route::prefix('forklift')->group(function () {
     Route::get('/positions', [ForkliftController::class, 'getPositions']);
     Route::get('/stats/{unitId}', [ForkliftController::class, 'getStats']);
     Route::get('/overview', [ForkliftController::class, 'getOverview']);
+    Route::get('/{unitId}/path', [ForkliftController::class, 'getPath']);
     Route::post('/{unitId}/position', [ForkliftController::class, 'updatePosition']);
 });
 
@@ -24,8 +25,16 @@ Route::prefix('warehouse')->name('warehouse.')->group(function () {
     Route::get('/areas/{area}/edit', [WarehouseAreaController::class, 'edit'])->name('areas.edit');
     Route::put('/areas/{area}', [WarehouseAreaController::class, 'update'])->name('areas.update');
     Route::delete('/areas/{area}', [WarehouseAreaController::class, 'destroy'])->name('areas.destroy');
+    
+    // GeoJSON and intersection routes
+    Route::get('/areas/geojson', [WarehouseAreaController::class, 'getAreasGeoJson'])->name('areas.geojson');
+    Route::post('/areas/check-intersection', [WarehouseAreaController::class, 'checkIntersection'])->name('areas.check-intersection');
 });
+
+// Alternative routes for direct access (compatibility)
 Route::get('/warehouse-areas', [WarehouseAreaController::class, 'getAreasGeoJson']);
+Route::post('/warehouse-areas/check-intersection', [WarehouseAreaController::class, 'checkIntersection']);
+
 
 Route::get('/fleet-status', [FleetStatusController::class, 'index'])->name('fleet.status');
 

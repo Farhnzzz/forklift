@@ -13,10 +13,13 @@ return new class extends Migration
     {
         Schema::create('warehouse_areas', function (Blueprint $table) {
             $table->id();
-            $table->string('name');
-            $table->string('type')->default('storage');
+            $table->string('name')->unique();
+            $table->enum('type', [
+                'storage', 'loading', 'production', 'assembly', 
+                'quality', 'packaging', 'maintenance', 'office'
+            ])->default('storage');
             $table->json('geojson');
-            $table->string('color')->nullable();
+            $table->string('color', 7)->default('#3B82F6');
             $table->timestamps();
         });
     }

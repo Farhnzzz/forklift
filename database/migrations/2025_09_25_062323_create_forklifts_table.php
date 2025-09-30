@@ -15,7 +15,9 @@ return new class extends Migration
             $table->id();
             $table->string('unit_id')->unique();
             $table->string('operator')->nullable();
-            $table->enum('status', ['active', 'idle', 'offline'])->default('offline');
+            $table->enum('status', ['active', 'idle', 'offline', 'maintenance'])->default('offline');
+            $table->double('current_latitude')->nullable();
+            $table->double('current_longitude')->nullable();
             $table->double('current_speed')->default(0);
             $table->double('avg_speed')->default(0);
             $table->foreignId('current_area_id')->nullable()->constrained('warehouse_areas')->nullOnDelete();

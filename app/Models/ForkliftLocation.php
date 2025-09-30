@@ -22,6 +22,10 @@ class ForkliftLocation extends Model
 
     protected $casts = [
         'is_stopped' => 'boolean',
+        'latitude' => 'decimal:8',
+        'longitude' => 'decimal:8',
+        'speed' => 'decimal:3',
+        'heading' => 'integer',
     ];
 
     public function forklift(): BelongsTo
@@ -32,5 +36,29 @@ class ForkliftLocation extends Model
     public function area(): BelongsTo
     {
         return $this->belongsTo(WarehouseArea::class, 'area_id');
+    }
+
+    /**
+     * Scope for getting locations within a specific area
+     */
+    public function scopeInArea($query, $areaId)
+    {
+        return $query->where('area_id', $areaId);
+    }
+
+    /**
+     * Scope for getting stopped locations
+     */
+    public function scopeStopped($query)
+    {
+        return $query->where('is_stopped', true);
+    }
+
+    /**
+     * Scope for getting moving locations
+     */
+    public function scopeMoving($query)
+    {
+        return $query->where('is_stopped', false);
     }
 }

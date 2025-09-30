@@ -358,6 +358,34 @@
             }
         }
 
+        /* Forklift path polylines */
+        .leaflet-interactive {
+            cursor: pointer;
+        }
+
+        .leaflet-popup-content {
+            margin: 8px 12px;
+            line-height: 1.4;
+        }
+
+        .custom-popup .leaflet-popup-content-wrapper {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+            backdrop-filter: blur(10px);
+        }
+
+        .custom-popup .leaflet-popup-tip {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+        }
+
+        /* Enhanced forklift path styling */
+        .forklift-path-FL-001 {
+            stroke-dasharray: none;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+        }
+
         /* Mobile responsiveness */
         @media (max-width: 1279px) {
             #map {
@@ -643,6 +671,7 @@
         let map;
         let forkliftMarkers = {};
         let forkliftData = {};
+        let forkliftPaths = {}; // Store polylines for each forklift
         let warehouseLayer;
         let trackingInterval;
         let activeForkliftId = 'FL-001';
@@ -656,26 +685,39 @@
         
         // Initialize the map
         function initializeMap() {
-            // Center the map on the warehouse area
+            // Center the map on the warehouse area (updated coordinates to match seeder)
             map = L.map('map', {
                 zoomControl: false,
                 attributionControl: false // Remove attribution control
-            }).setView([-7.6271, 112.8167], 19);
+            }).setView([-7.6272, 112.8168], 19);
 
             initializeBaseLayers();
             baseLayers.satellite.addTo(map);
             addCustomControls();
 
-            loadWarehouseAreas();
-            initializeForkliftTracking();
-            startRealTimeUpdates();
-            loadDashboardStats();
+            // Load in proper order: areas first, then forklifts, then start updates
+            loadWarehouseAreas().then(() => {
+                return initializeForkliftTracking();
+            }).then(() => {
+                // Load initial stats for active forklift
+                loadForkliftStats(activeForkliftId);
+                startRealTimeUpdates();
+                loadDashboardStats();
+            }).catch(error => {
+                console.error('Error during initialization:', error);
+                // Continue with initialization even if warehouse areas fail
+                initializeForkliftTracking().then(() => {
+                    loadForkliftStats(activeForkliftId);
+                    startRealTimeUpdates();
+                    loadDashboardStats();
+                });
+            });
         }
 
         async function loadWarehouseAreas() {
             try {
                 console.log("Loading warehouse areas...");
-                const response = await fetch('/warehouse-areas');
+                const response = await fetch('/warehouse/areas/geojson');
                 
                 if (!response.ok) {
                     throw new Error(`HTTP error! status: ${response.status}`);
@@ -689,15 +731,28 @@
                     map.removeLayer(warehouseLayer);
                 }
 
+                // Check if data is a FeatureCollection or array
+                let features = [];
+                if (data.type === 'FeatureCollection') {
+                    features = data.features;
+                } else if (Array.isArray(data)) {
+                    features = data;
+                } else {
+                    features = [data];
+                }
+
                 // Tambahkan layer baru
-                warehouseLayer = L.geoJSON(data, {
+                warehouseLayer = L.geoJSON({
+                    type: 'FeatureCollection',
+                    features: features
+                }, {
                     style: function(feature) {
                         // Enhanced styling for better visibility
                         return {
                             fillColor: feature.properties.color || '#9C27B0',
                             weight: 2,
                             opacity: 0.8,
-                            color: '#333',
+                            color: feature.properties.color || '#9C27B0',
                             fillOpacity: 0.25,
                             dashArray: '5, 5'
                         };
@@ -707,7 +762,7 @@
                         layer.bindPopup(`
                             <div class="p-3 min-w-48">
                                 <div class="flex items-center mb-2">
-                                    <div class="w-4 h-4 rounded-full mr-2" style="background-color: ${feature.properties.color}"></div>
+                                    <div class="w-4 h-4 rounded-full mr-2" style="background-color: ${feature.properties.color || '#9C27B0'}"></div>
                                     <h3 class="font-bold text-lg text-gray-800">${feature.properties.name}</h3>
                                 </div>
                                 <div class="space-y-1 text-sm">
@@ -742,8 +797,12 @@
                     }
                 }).addTo(map);
                 
-                // Pastikan layer terlihat dengan bringToFront
-                warehouseLayer.bringToFront();
+                // Ensure warehouse areas are visible
+                if (warehouseLayer) {
+                    // Bring warehouse layer to back so paths and markers show on top
+                    warehouseLayer.bringToBack();
+                    console.log('Warehouse layer added successfully');
+                }
                 
             } catch (error) {
                 console.error('Error loading warehouse areas:', error);
@@ -754,11 +813,31 @@
             try {
                 const response = await fetch('/forklift/positions');
                 const forklifts = await response.json();
+                console.log('Loaded forklifts:', forklifts);
 
-                forklifts.forEach(forklift => {
-                    forkliftData[forklift.id] = forklift; // Store forklift data
-                    addForkliftMarker(forklift);
-                });
+                if (forklifts && forklifts.length > 0) {
+                    forklifts.forEach(forklift => {
+                        console.log('Processing forklift:', forklift);
+                        forkliftData[forklift.id] = forklift; // Store forklift data
+                        
+                        // Cache area info immediately
+                        if (forklift.area && forklift.area !== 'Unknown') {
+                            forkliftAreaCache[forklift.id] = forklift.area;
+                            console.log(`Cached area for ${forklift.id}: ${forklift.area}`);
+                        }
+                        
+                        addForkliftMarker(forklift);
+                        loadForkliftPath(forklift.id); // Load historical path
+                        
+                        // Load detailed stats for active forklift
+                        if (forklift.id === activeForkliftId) {
+                            loadForkliftStats(forklift.id);
+                        }
+                    });
+                } else {
+                    console.log('No forklifts returned from API, using sample data');
+                    initializeSampleForklifts();
+                }
             } catch (error) {
                 console.error('Error loading forklift positions:', error);
                 initializeSampleForklifts();
@@ -769,44 +848,46 @@
             const forklifts = [{
                 id: 'FL-001',
                 operator: 'Wetan',
-                lat: -7.6271899545691,
-                lng: 112.81674775838,
+                lat: -7.6272,
+                lng: 112.8168,
                 status: 'active',
-                speed: 3.2,
+                speed: 0.037,
                 heading: 45,
                 area: 'Warehouse A'
-            },
-            {
-                id: 'FL-002',
-                operator: 'Syuhada',
-                lat: -7.6273731224868,
-                lng: 112.81633542984,
-                status: 'idle',
-                speed: 0,
-                heading: 0,
-                area: 'Loading Dock'
             }];
 
             forklifts.forEach(forklift => {
                 forkliftData[forklift.id] = forklift; // Store forklift data
                 addForkliftMarker(forklift);
+                loadForkliftPath(forklift.id); // Load historical path
             });
         }
 
         function addForkliftMarker(forklift) {
+            // Handle both API response format and database format
+            const lat = forklift.lat || forklift.current_latitude || forklift.latitude;
+            const lng = forklift.lng || forklift.current_longitude || forklift.longitude;
+            const unitId = forklift.id || forklift.unit_id;
+            const speed = forklift.speed || forklift.current_speed || 0;
+            
+            if (!lat || !lng) {
+                console.error('Invalid coordinates for forklift:', forklift);
+                return;
+            }
+
             const iconColor = forklift.status === 'active' ? 'green' :
                 forklift.status === 'idle' ? 'yellow' : 'red';
 
-            const marker = L.marker([forklift.lat, forklift.lng], {
+            const marker = L.marker([lat, lng], {
                 icon: L.divIcon({
                     className: 'forklift-marker',
                     html: `
                         <div class="relative">
-                            <div class="w-8 h-8 bg-${iconColor}-500 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-lg border-2 border-white ${forklift.id === activeForkliftId ? 'active-forklift-marker' : ''}">
+                            <div class="w-8 h-8 bg-${iconColor}-500 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-lg border-2 border-white ${unitId === activeForkliftId ? 'active-forklift-marker' : ''}">
                                 <i class="fas fa-truck"></i>
                             </div>
                             <div class="absolute -bottom-7 left-1/2 transform -translate-x-1/2 bg-white px-2 py-1 rounded text-xs font-bold shadow-md whitespace-nowrap border border-gray-200">
-                                ${forklift.id}
+                                ${unitId}
                             </div>
                             ${forklift.status === 'active' ? '<div class="absolute -top-1 -right-1 w-3 h-3 bg-green-400 rounded-full animate-pulse"></div>' : ''}
                         </div>
@@ -820,7 +901,7 @@
             
             // Add click handler for selecting active forklift
             marker.on('click', function() {
-                console.log(`Forklift ${forklift.id} clicked. Previous active: ${activeForkliftId}`);
+                console.log(`Forklift ${unitId} clicked. Previous active: ${activeForkliftId}`);
                 
                 // Remove highlight from previous active forklift
                 if (forkliftMarkers[activeForkliftId]) {
@@ -828,26 +909,84 @@
                 }
                 
                 // Set new active forklift
-                activeForkliftId = forklift.id;
+                activeForkliftId = unitId;
                 
                 // Highlight new active forklift
                 updateForkliftMarkerIcon(activeForkliftId, true);
                 
                 // Update sidebar info immediately
-                const currentForkliftData = forkliftData[forklift.id];
+                const currentForkliftData = forkliftData[unitId];
                 if (currentForkliftData) {
                     updateActiveForkliftInfo(currentForkliftData);
-                    loadForkliftStats(forklift.id);
+                    loadForkliftStats(unitId);
                 }
                 
                 console.log(`Active forklift changed to: ${activeForkliftId}`);
             });
 
-            forkliftMarkers[forklift.id] = marker;
+            forkliftMarkers[unitId] = marker;
             
             // Update active forklift info if this is the selected one
-            if (forklift.id === activeForkliftId) {
+            if (unitId === activeForkliftId) {
                 updateActiveForkliftInfo(forklift);
+                // Load detailed stats immediately
+                loadForkliftStats(unitId);
+            }
+        }
+
+        async function loadForkliftPath(forkliftId) {
+            try {
+                // Remove existing path if any
+                if (forkliftPaths[forkliftId]) {
+                    map.removeLayer(forkliftPaths[forkliftId]);
+                }
+
+                // Fetch forklift locations from database
+                const response = await fetch(`/forklift/${forkliftId}/path`);
+                if (!response.ok) {
+                    console.log(`No path data available for forklift ${forkliftId}`);
+                    return;
+                }
+
+                const locations = await response.json();
+                console.log(`Loaded ${locations.length} path points for ${forkliftId}`);
+
+                if (locations && locations.length > 1) {
+                    // Create array of coordinates for polyline
+                    const pathCoordinates = locations.map(location => [
+                        location.latitude,
+                        location.longitude
+                    ]);
+
+                    // Create polyline with styling
+                    const pathPolyline = L.polyline(pathCoordinates, {
+                        color: forkliftId === activeForkliftId ? '#FF6B35' : '#3B82F6',
+                        weight: forkliftId === activeForkliftId ? 4 : 3,
+                        opacity: forkliftId === activeForkliftId ? 0.8 : 0.6,
+                        smoothFactor: 1,
+                        className: `forklift-path-${forkliftId}`
+                    }).addTo(map);
+
+                    // Add popup to show path info
+                    pathPolyline.bindPopup(`
+                        <div class="p-2">
+                            <h4 class="font-bold text-base mb-1">${forkliftId} Path</h4>
+                            <p class="text-sm text-gray-600">
+                                ${locations.length} tracking points<br>
+                                From: ${new Date(locations[0].created_at).toLocaleString()}<br>
+                                To: ${new Date(locations[locations.length-1].created_at).toLocaleString()}
+                            </p>
+                        </div>
+                    `);
+
+                    // Store reference to polyline
+                    forkliftPaths[forkliftId] = pathPolyline;
+
+                    // Bring to back so it doesn't cover markers
+                    pathPolyline.bringToBack();
+                }
+            } catch (error) {
+                console.error(`Error loading path for forklift ${forkliftId}:`, error);
             }
         }
 
@@ -855,20 +994,22 @@
             const iconColor = forklift.status === 'active' ? 'green' :
                 forklift.status === 'idle' ? 'yellow' : 'red';
                 
-            const areaName = forklift.area || forkliftAreaCache[forklift.id] || 'Unknown';
+            const unitId = forklift.id || forklift.unit_id;
+            const speed = parseFloat(forklift.speed || forklift.current_speed || 0);
+            const areaName = forklift.area || forkliftAreaCache[unitId] || 'Unknown';
             
             marker.setPopupContent(`
                 <div class="text-center p-3">
-                    <h3 class="font-bold text-lg mb-2">${forklift.id}</h3>
+                    <h3 class="font-bold text-lg mb-2">${unitId}</h3>
                     <div class="space-y-2 text-sm">
                         <div><strong>Operator:</strong> ${forklift.operator}</div>
                         <div><strong>Status:</strong> <span class="text-${iconColor}-600 font-semibold capitalize">${forklift.status}</span></div>
-                        <div><strong>Speed:</strong> ${forklift.speed.toFixed(1)} km/h</div>
+                        <div><strong>Speed:</strong> ${speed.toFixed(3)} km/h</div>
                         <div><strong>Area:</strong> ${areaName}</div>
                         <div><strong>Last Update:</strong> ${new Date().toLocaleTimeString()}</div>
                     </div>
                     <div class="mt-3">
-                        <button onclick="selectForklift('${forklift.id}')" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                        <button onclick="selectForklift('${unitId}')" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
                             Select This Forklift
                         </button>
                     </div>
@@ -884,6 +1025,8 @@
             
             const iconColor = forklift.status === 'active' ? 'green' :
                 forklift.status === 'idle' ? 'yellow' : 'red';
+            
+            const unitId = forklift.id || forklift.unit_id;
 
             marker.setIcon(L.divIcon({
                 className: 'forklift-marker',
@@ -893,7 +1036,7 @@
                             <i class="fas fa-truck"></i>
                         </div>
                         <div class="absolute -bottom-7 left-1/2 transform -translate-x-1/2 bg-white px-2 py-1 rounded text-xs font-bold shadow-md whitespace-nowrap border border-gray-200">
-                            ${forklift.id}
+                            ${unitId}
                         </div>
                         ${forklift.status === 'active' ? '<div class="absolute -top-1 -right-1 w-3 h-3 bg-green-400 rounded-full animate-pulse"></div>' : ''}
                     </div>
@@ -901,6 +1044,15 @@
                 iconSize: [32, 32],
                 iconAnchor: [16, 16]
             }));
+
+            // Update path styling if exists
+            if (forkliftPaths[forkliftId]) {
+                forkliftPaths[forkliftId].setStyle({
+                    color: isActive ? '#FF6B35' : '#3B82F6',
+                    weight: isActive ? 4 : 3,
+                    opacity: isActive ? 0.8 : 0.6
+                });
+            }
         }
 
         function selectForklift(forkliftId) {
@@ -935,15 +1087,20 @@
         function updateActiveForkliftInfo(forklift) {
             console.log('Updating active forklift info:', forklift);
             
-            const areaName = forklift.area || forkliftAreaCache[forklift.id] || 'Unknown';
+            const unitId = forklift.id || forklift.unit_id;
+            const speed = parseFloat(forklift.speed || forklift.current_speed || 0);
+            const areaName = forklift.area || forkliftAreaCache[unitId] || 'Unknown';
             
-            document.getElementById('active-forklift-id').textContent = forklift.id;
+            document.getElementById('active-forklift-id').textContent = unitId;
             document.getElementById('active-forklift-operator').textContent = forklift.operator;
             document.getElementById('active-forklift-area').textContent = areaName;
-            document.getElementById('current-speed').textContent = forklift.speed.toFixed(1) + ' km/h';
+            document.getElementById('current-speed').textContent = speed.toFixed(3) + ' km/h';
             
-            // Update speed indicator
-            const speedPercentage = Math.min(100, (forklift.speed / 15) * 100);
+            // Update Area Info widget with current area data
+            document.getElementById('current-area-name').textContent = areaName;
+            
+            // Update speed indicator (adjusted for higher speeds now - max 5 km/h)
+            const speedPercentage = Math.min(100, (speed / 5) * 100); // Max 5 km/h for scale
             document.getElementById('speed-indicator').style.width = `${speedPercentage}%`;
         }
 
@@ -960,33 +1117,43 @@
                 const forklifts = await response.json();
 
                 forklifts.forEach(forklift => {
-                    // Update stored forklift data
-                    forkliftData[forklift.id] = forklift;
+                    const unitId = forklift.id || forklift.unit_id;
+                    const lat = forklift.lat || forklift.current_latitude || forklift.latitude;
+                    const lng = forklift.lng || forklift.current_longitude || forklift.longitude;
                     
-                    if (forkliftMarkers[forklift.id]) {
-                        const marker = forkliftMarkers[forklift.id];
-                        marker.setLatLng([forklift.lat, forklift.lng]);
+                    // Update stored forklift data
+                    forkliftData[unitId] = forklift;
+                    
+                    if (forkliftMarkers[unitId]) {
+                        const marker = forkliftMarkers[unitId];
+                        if (lat && lng) {
+                            marker.setLatLng([lat, lng]);
+                        }
                         
                         if (forklift.area) {
-                            forkliftAreaCache[forklift.id] = forklift.area;
+                            forkliftAreaCache[unitId] = forklift.area;
                         }
 
                         // Update marker icon with current active state
-                        updateForkliftMarkerIcon(forklift.id, forklift.id === activeForkliftId);
+                        updateForkliftMarkerIcon(unitId, unitId === activeForkliftId);
                         
                         // Update popup content
                         updateMarkerPopup(marker, forklift);
                         
                         // Update active forklift info if this is the selected one
-                        if (forklift.id === activeForkliftId) {
+                        if (unitId === activeForkliftId) {
                             const updatedForklift = {
                                 ...forklift,
-                                area: forklift.area || forkliftAreaCache[forklift.id] || 'Unknown'
+                                area: forklift.area || forkliftAreaCache[unitId] || 'Unknown'
                             };
                             updateActiveForkliftInfo(updatedForklift);
+                            
+                            // Force refresh area stats when forklift position updates
+                            loadForkliftStats(unitId);
                         }
-                    } else {
+                    } else if (lat && lng) {
                         addForkliftMarker(forklift);
+                        loadForkliftPath(unitId); // Load path for new forklift
                     }
                 });
             } catch (error) {
@@ -996,23 +1163,57 @@
 
         async function loadForkliftStats(unitId) {
             try {
+                console.log(`Loading stats for forklift: ${unitId}`);
                 const response = await fetch(`/forklift/stats/${unitId}`);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
                 const stats = await response.json();
+                console.log('Received forklift stats:', stats);
 
+                // Update Journey widget
                 document.getElementById('journey-time').textContent = stats.journey_time || '00:00:00';
-                document.getElementById('avg-speed').textContent = (stats.average_speed || 0).toFixed(1) + ' km/h';
-                document.getElementById('current-speed').textContent = (stats.current_speed || 0).toFixed(1) + ' km/h';
-                document.getElementById('stops-count').textContent = stats.stops_count || 0;
-                document.getElementById('current-area-name').textContent = stats.current_area || 'Unknown';
+                
+                // Update Speed widget
+                const avgSpeed = parseFloat(stats.average_speed || 0);
+                const currentSpeed = parseFloat(stats.current_speed || 0);
+                
+                document.getElementById('avg-speed').textContent = avgSpeed.toFixed(1) + ' km/h';
+                document.getElementById('current-speed').textContent = currentSpeed.toFixed(1) + ' km/h';
+                
+                // Update Area Info widget with detailed information
+                const currentArea = stats.current_area || 'Unknown';
+                document.getElementById('current-area-name').textContent = currentArea;
                 document.getElementById('time-in-area').textContent = stats.time_in_area || '00:00:00';
                 document.getElementById('area-stops').textContent = stats.area_stops || 0;
                 
-                // Update speed indicator
-                const speedPercentage = Math.min(100, ((stats.current_speed || 0) / 15) * 100);
+                // Update Stops Today widget
+                document.getElementById('stops-count').textContent = stats.stops_count || 0;
+                
+                // Update speed indicator (adjusted for new speed range 0-5 km/h)
+                const speedPercentage = Math.min(100, (currentSpeed / 5) * 100);
                 document.getElementById('speed-indicator').style.width = `${speedPercentage}%`;
+                
+                // Cache area info for this forklift
+                if (currentArea && currentArea !== 'Unknown') {
+                    forkliftAreaCache[unitId] = currentArea;
+                }
+                
+                console.log(`Successfully updated stats for ${unitId}:`, {
+                    area: currentArea,
+                    timeInArea: stats.time_in_area,
+                    areaStops: stats.area_stops,
+                    currentSpeed: currentSpeed
+                });
                 
             } catch (error) {
                 console.error('Error loading forklift stats:', error);
+                // Set default values if API fails
+                document.getElementById('current-area-name').textContent = 'Unknown';
+                document.getElementById('time-in-area').textContent = '00:00:00';
+                document.getElementById('area-stops').textContent = '0';
             }
         }
 
@@ -1211,10 +1412,15 @@
             selectedOption.classList.add('active');
             selectedOption.querySelector('input').checked = true;
 
-            // Bring warehouse layer to front if it exists
+            // Ensure proper layer order: warehouse areas at back, paths and markers on top
             if (warehouseLayer) {
-                warehouseLayer.bringToFront();
+                warehouseLayer.bringToBack();
             }
+            
+            // Bring forklift paths to front
+            Object.values(forkliftPaths).forEach(path => {
+                if (path) path.bringToFront();
+            });
 
             // Close layer control
             document.getElementById('layer-control-container').classList.remove('show');
