@@ -5,12 +5,167 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\Forklift;
 use App\Models\ForkliftLocation;
+use App\Services\GpsTrackerService;
 use Illuminate\Http\Request;
 
 class ForkliftController extends Controller
 {
-    // Implementation as provided earlier
-    public function getPositions()
+    private $gpsService;
+
+    public function __construct(GpsTrackerService $gpsService)
+    {
+        $this->gpsService = $gpsService;
+    }
+
+    /**
+     * Get real-time positions from GPS tracker API
+     */
+    public function getPositions(Request $request)
+    {
+        // Sync fresh GPS data before returning positions
+        $this->syncAllForkliftData();
+        
+        // Build query with optional warehouse filter
+        $query = Forklift::with(['latestLocation', 'currentArea']);
+        
+        // Apply warehouse filter if provided
+        if ($request->has('warehouse_id') && $request->warehouse_id !== '') {
+            $query->where('current_area_id', $request->warehouse_id);
+        }
+        
+        // Get forklifts with necessary relationships in a single query
+        $forklifts = $query->get();
+        
+        return response()->json($forklifts->map(function ($forklift) {
+            $location = $forklift->latestLocation;
+            
+            // Always ensure the area information is included
+            $areaName = $forklift->currentArea ? $forklift->currentArea->name : null;
+            
+            // Use GPS coordinates from forklift table (most current) or fall back to location table
+            $latitude = $forklift->current_latitude ?? ($location ? $location->latitude : 0);
+            $longitude = $forklift->current_longitude ?? ($location ? $location->longitude : 0);
+            $speed = $forklift->current_speed ?? ($location ? $location->speed : 0);
+            $heading = $location ? $location->heading : 0;
+            
+            // Log for debugging with GPS coordinates
+            \Log::info("Sending forklift data: {$forklift->unit_id}, GPS coords: {$latitude}, {$longitude}, area: {$areaName}");
+            
+            return [
+                'id' => $forklift->unit_id,
+                'operator' => $forklift->operator,
+                'status' => $forklift->status,
+                'lat' => (float)$latitude,
+                'lng' => (float)$longitude,
+                'speed' => (float)$speed,
+                'heading' => (int)$heading,
+                'area' => $areaName,
+                'area_id' => $forklift->current_area_id,
+                'last_update' => $forklift->last_active_at ? $forklift->last_active_at->toDateTimeString() : now()->toDateTimeString(),
+                'gps_timestamp' => $location && $location->gps_timestamp ? $location->gps_timestamp->toDateTimeString() : null,
+                'is_gps_data' => $forklift->current_latitude !== null && $forklift->current_longitude !== null,
+            ];
+        }));
+    }
+
+    /**
+     * Get list of warehouses/areas for filter dropdown
+     */
+    public function getWarehouses()
+    {
+        $warehouses = \App\Models\WarehouseArea::select('id', 'name', 'type')
+            ->orderBy('name')
+            ->get();
+            
+        return response()->json($warehouses);
+    }
+
+    /**
+     * Sync GPS data for all forklifts
+     */
+    private function syncAllForkliftData()
+    {
+        $forklifts = Forklift::whereNotNull('gps_device_id')->get();
+        
+        foreach ($forklifts as $forklift) {
+            try {
+                $this->syncForkliftData($forklift);
+            } catch (\Exception $e) {
+                \Log::error("Error syncing forklift {$forklift->unit_id}: " . $e->getMessage());
+            }
+        }
+    }
+
+    /**
+     * Sync GPS data for a single forklift
+     */
+    private function syncForkliftData($forklift)
+    {
+        if (!$forklift->gps_device_id) {
+            return;
+        }
+
+        // Get GPS data with cache (1 minute cache)
+        $gpsData = $this->gpsService->getCachedDeviceData($forklift->gps_device_id, 1);
+        
+        if (!$gpsData) {
+            // Mark as offline if no GPS data
+            $forklift->update(['status' => 'offline']);
+            return;
+        }
+
+        // Transform the data
+        $transformedData = $this->gpsService->transformGpsData($gpsData, $forklift->gps_device_id);
+        
+        if (!$transformedData || !$transformedData['latitude'] || !$transformedData['longitude']) {
+            return;
+        }
+
+        // Check if this is new data (avoid duplicates)
+        $latestLocation = $forklift->latestLocation;
+        if ($latestLocation && 
+            abs($latestLocation->latitude - $transformedData['latitude']) < 0.0001 &&
+            abs($latestLocation->longitude - $transformedData['longitude']) < 0.0001 &&
+            $latestLocation->created_at > now()->subMinutes(1)) {
+            
+            return; // No new data
+        }
+
+        // Update forklift area first to get the correct area_id
+        $this->updateForkliftArea($forklift, $transformedData['latitude'], $transformedData['longitude']);
+        
+        // Refresh forklift to get updated area_id
+        $forklift->refresh();
+
+        // Create new location record with correct area_id
+        $location = ForkliftLocation::create([
+            'forklift_id' => $forklift->id,
+            'latitude' => $transformedData['latitude'],
+            'longitude' => $transformedData['longitude'],
+            'speed' => $transformedData['speed'],
+            'heading' => $transformedData['heading'],
+            'is_stopped' => $transformedData['speed'] < 0.5,
+            'area_id' => $forklift->current_area_id, // Set area_id from forklift
+            'gps_timestamp' => $transformedData['timestamp'],
+            'raw_gps_data' => $transformedData['raw_data']
+        ]);
+
+        // Update forklift status and current data
+        $status = $this->gpsService->getForkliftStatus($transformedData);
+        
+        $forklift->update([
+            'current_latitude' => $transformedData['latitude'],
+            'current_longitude' => $transformedData['longitude'],
+            'current_speed' => $transformedData['speed'],
+            'status' => $status,
+            'last_active_at' => now(),
+        ]);
+    }
+
+    /**
+     * Get real-time positions (alias for frontend compatibility)
+     */
+    public function getRealTimePositions()
     {
         // Get forklifts with necessary relationships in a single query
         $forklifts = Forklift::with(['latestLocation', 'currentArea'])->get();
@@ -274,7 +429,20 @@ class ForkliftController extends Controller
             return response()->json([], 404);
         }
 
-        // Get last 24 hours of location data
+        // Try to get fresh GPS track history if device ID is available
+        if ($forklift->gps_device_id) {
+            try {
+                $gpsTrackHistory = $this->gpsService->getDeviceTrackHistory($forklift->gps_device_id, 24);
+                
+                if (!empty($gpsTrackHistory)) {
+                    return response()->json($gpsTrackHistory);
+                }
+            } catch (\Exception $e) {
+                \Log::error("Error fetching GPS track history for {$unitId}: " . $e->getMessage());
+            }
+        }
+
+        // Fallback to database records
         $locations = ForkliftLocation::where('forklift_id', $forklift->id)
             ->where('created_at', '>=', now()->subHours(24))
             ->orderBy('created_at', 'asc')
@@ -326,29 +494,23 @@ class ForkliftController extends Controller
         // Time in current area (improved calculation)
         $timeInArea = '00:00:00';
         if ($forklift->current_area_id) {
-            $areaLocations = $todayLocations->where('area_id', $forklift->current_area_id);
+            $areaLocations = $todayLocations->where('area_id', $forklift->current_area_id)
+                ->sortBy('created_at');
+            
             if ($areaLocations->count() > 0) {
-                // Find the most recent continuous session in this area
-                $latestAreaEntry = $areaLocations->last();
-                $now = now();
+                // Calculate total time spent in this area today
+                $firstInArea = $areaLocations->first()->created_at;
                 
-                // Calculate time from last entry to current time for ongoing session
-                if ($latestAreaEntry) {
-                    $diff = $latestAreaEntry->created_at->diff($now);
-                    $timeInArea = sprintf('%02d:%02d:%02d', $diff->h, $diff->i, $diff->s);
-                }
+                // If forklift is still in the same area, calculate time until now
+                // Otherwise, calculate time until last record in area
+                $endTime = now(); // Current time (assuming still in area)
                 
-                // Alternative: calculate total time spent in area today
-                if ($areaLocations->count() > 1) {
-                    $firstInArea = $areaLocations->first()->created_at;
-                    $lastInArea = $areaLocations->last()->created_at;
-                    $totalDiff = $firstInArea->diff($lastInArea);
-                    
-                    // Use the longer duration (current session vs total time)
-                    if ($totalDiff->h > $diff->h || ($totalDiff->h == $diff->h && $totalDiff->i > $diff->i)) {
-                        $timeInArea = sprintf('%02d:%02d:%02d', $totalDiff->h, $totalDiff->i, $totalDiff->s);
-                    }
-                }
+                $totalMinutes = $firstInArea->diffInMinutes($endTime);
+                $hours = intval($totalMinutes / 60);
+                $minutes = $totalMinutes % 60;
+                $seconds = 0; // We don't track seconds precisely
+                
+                $timeInArea = sprintf('%02d:%02d:%02d', $hours, $minutes, $seconds);
             }
         }
 
@@ -382,8 +544,8 @@ class ForkliftController extends Controller
             ->where('is_stopped', true)
             ->count();
 
-        // Calculate operation hours (simplified - based on active forklifts)
-        $operationHours = $activeForklifts * 8; // Assume 8 hours per active forklift
+        // Calculate operation hours based on actual movement/activity
+        $operationHours = $this->calculateOperationTime();
 
         // System uptime (mock value)
         $systemUptime = 99.2;
@@ -395,5 +557,189 @@ class ForkliftController extends Controller
             'operation_hours' => $operationHours,
             'system_uptime' => $systemUptime
         ]);
+    }
+
+    /**
+     * Calculate actual operation time based on forklift activity
+     */
+    private function calculateOperationTime()
+    {
+        try {
+            // Get all forklifts
+            $forklifts = Forklift::all();
+            $totalOperationMinutes = 0;
+
+            foreach ($forklifts as $forklift) {
+                // Get today's location records for this forklift, ordered by time
+                $locations = ForkliftLocation::where('forklift_id', $forklift->id)
+                    ->whereDate('created_at', today())
+                    ->orderBy('created_at')
+                    ->get();
+
+                if ($locations->count() < 2) {
+                    continue; // Need at least 2 records to calculate time
+                }
+
+                // Calculate operation time based on movement (speed > 0) or activity
+                $operationMinutes = 0;
+                $previousTime = null;
+
+                foreach ($locations as $location) {
+                    if ($previousTime) {
+                        $intervalMinutes = $previousTime->diffInMinutes($location->created_at);
+                        
+                        // Count as operation time if:
+                        // 1. Speed > 0.1 km/h (forklift is moving)
+                        // 2. OR there's any GPS activity (coordinates changed)
+                        if ($location->speed > 0.1 || $this->hasMovement($location, $locations)) {
+                            $operationMinutes += $intervalMinutes;
+                        }
+                    }
+                    $previousTime = $location->created_at;
+                }
+
+                $totalOperationMinutes += $operationMinutes;
+            }
+
+            // Convert to hours and round to 1 decimal place
+            $operationHours = round($totalOperationMinutes / 60, 1);
+            
+            // Ensure minimum operation time if there's activity
+            if ($totalOperationMinutes > 0 && $operationHours < 0.1) {
+                $operationHours = 0.1;
+            }
+
+            return $operationHours;
+
+        } catch (\Exception $e) {
+            \Log::error('Error calculating operation time: ' . $e->getMessage());
+            
+            // Fallback: calculate based on time span of activity
+            $firstActivity = ForkliftLocation::whereDate('created_at', today())
+                ->orderBy('created_at')
+                ->first();
+                
+            $lastActivity = ForkliftLocation::whereDate('created_at', today())
+                ->orderBy('created_at', 'desc')
+                ->first();
+
+            if ($firstActivity && $lastActivity) {
+                $totalMinutes = $firstActivity->created_at->diffInMinutes($lastActivity->created_at);
+                return round($totalMinutes / 60, 1);
+            }
+
+            return 0.0;
+        }
+    }
+
+    /**
+     * Check if forklift has moved between location records
+     */
+    private function hasMovement($currentLocation, $allLocations)
+    {
+        $previousLocation = null;
+        
+        foreach ($allLocations as $location) {
+            if ($location->id == $currentLocation->id) {
+                break;
+            }
+            $previousLocation = $location;
+        }
+
+        if (!$previousLocation) {
+            return true; // First record, consider as movement
+        }
+
+        // Check if coordinates changed significantly (more than ~10 meters)
+        $latDiff = abs($currentLocation->latitude - $previousLocation->latitude);
+        $lngDiff = abs($currentLocation->longitude - $previousLocation->longitude);
+        
+        return ($latDiff > 0.0001 || $lngDiff > 0.0001);
+    }
+
+    /**
+     * Force sync GPS data for all forklifts
+     */
+    public function forceSync()
+    {
+        try {
+            $this->syncAllForkliftData();
+            
+            return response()->json([
+                'success' => true,
+                'message' => 'GPS data synchronized successfully',
+                'timestamp' => now()->toDateTimeString()
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error syncing GPS data: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Get GPS connection status for all forklifts
+     */
+    public function getGpsStatus()
+    {
+        $forklifts = Forklift::with('latestLocation')->get();
+        
+        $status = $forklifts->map(function ($forklift) {
+            $latestLocation = $forklift->latestLocation;
+            $isOnline = false;
+            $lastUpdate = null;
+            
+            if ($latestLocation && $latestLocation->gps_timestamp) {
+                $lastUpdate = $latestLocation->gps_timestamp;
+                $isOnline = $lastUpdate->diffInMinutes(now()) <= 5; // Consider online if updated within 5 minutes
+            }
+            
+            return [
+                'unit_id' => $forklift->unit_id,
+                'gps_device_id' => $forklift->gps_device_id,
+                'status' => $forklift->status,
+                'gps_online' => $isOnline,
+                'last_gps_update' => $lastUpdate ? $lastUpdate->toDateTimeString() : null,
+                'operator' => $forklift->operator
+            ];
+        });
+        
+        return response()->json($status);
+    }
+
+    /**
+     * Test GPS connection for a specific device
+     */
+    public function testGpsConnection($deviceId)
+    {
+        try {
+            $gpsData = $this->gpsService->getDeviceData($deviceId);
+            
+            if ($gpsData) {
+                $transformedData = $this->gpsService->transformGpsData($gpsData, $deviceId);
+                
+                return response()->json([
+                    'success' => true,
+                    'device_id' => $deviceId,
+                    'data_received' => true,
+                    'latest_position' => $transformedData,
+                    'raw_data' => $gpsData
+                ]);
+            } else {
+                return response()->json([
+                    'success' => false,
+                    'device_id' => $deviceId,
+                    'data_received' => false,
+                    'message' => 'No GPS data received from device'
+                ]);
+            }
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'device_id' => $deviceId,
+                'error' => $e->getMessage()
+            ], 500);
+        }
     }
 }

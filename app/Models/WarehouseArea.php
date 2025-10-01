@@ -81,12 +81,14 @@ class WarehouseArea extends Model
         foreach ($intersecting as $area) {
             $overlapPercentage = $this->calculateOverlapPercentage($area);
             
+            $areaValue = $this->calculatePolygonArea($area->getPolygonCoordinates());
+            
             $details->push((object)[
                 'id' => $area->id,
                 'name' => $area->name,
                 'type' => $area->type,
-                'existing_area' => $this->calculatePolygonArea($area->getPolygonCoordinates()),
-                'overlap_percentage' => round($overlapPercentage, 1)
+                'existing_area' => $this->formatAreaValue($areaValue),
+                'overlap_percentage' => round($overlapPercentage, 2)
             ]);
         }
         
@@ -257,15 +259,46 @@ class WarehouseArea extends Model
             return 0;
         }
         
-        $area = 0;
+        // Convert coordinates from degrees to approximate meters using UTM projection
+        $areaInSquareDegrees = 0;
         $n = count($coordinates);
         
         for ($i = 0; $i < $n; $i++) {
             $j = ($i + 1) % $n;
-            $area += $coordinates[$i][0] * $coordinates[$j][1];
-            $area -= $coordinates[$j][0] * $coordinates[$i][1];
+            $areaInSquareDegrees += $coordinates[$i][0] * $coordinates[$j][1];
+            $areaInSquareDegrees -= $coordinates[$j][0] * $coordinates[$i][1];
         }
         
-        return abs($area) / 2;
+        $areaInSquareDegrees = abs($areaInSquareDegrees) / 2;
+        
+        // Convert from square degrees to square meters
+        // Approximation: 1 degree ≈ 111,320 meters at equator
+        // For latitude around -7° (Central Java), the conversion factor is roughly:
+        $metersPerDegreeLatitude = 111320; // meters per degree latitude
+        $metersPerDegreeLongitude = 111320 * cos(deg2rad(-7)); // adjust for longitude
+        
+        $areaInSquareMeters = $areaInSquareDegrees * $metersPerDegreeLatitude * $metersPerDegreeLongitude;
+        
+        return $areaInSquareMeters;
+    }
+
+    /**
+     * Format area value for display
+     */
+    private function formatAreaValue($areaInSquareMeters)
+    {
+        if ($areaInSquareMeters < 0.01) {
+            // Very small areas, show more precision
+            return round($areaInSquareMeters, 4);
+        } elseif ($areaInSquareMeters < 1) {
+            // Small areas, show 3 decimal places
+            return round($areaInSquareMeters, 3);
+        } elseif ($areaInSquareMeters < 100) {
+            // Medium areas, show 2 decimal places
+            return round($areaInSquareMeters, 2);
+        } else {
+            // Large areas, show 1 decimal place
+            return round($areaInSquareMeters, 1);
+        }
     }
 }

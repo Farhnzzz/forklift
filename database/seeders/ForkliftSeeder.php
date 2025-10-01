@@ -19,6 +19,7 @@ class ForkliftSeeder extends Seeder
         // Create one main forklift
         $forklift = Forklift::create([
             'unit_id' => 'FL-001',
+            'gps_device_id' => 'ATL001', // Map to the GPS device
             'operator' => 'Wetan',
             'status' => 'active',
             'current_speed' => 1.25, // Updated to more realistic current speed

@@ -1,0 +1,232 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Cache;
+
+class GpsTrackerService
+{
+    private $baseUrl;
+    private $timeout;
+
+    public function __construct()
+    {
+        $this->baseUrl = 'https://gpstracker.atlasdigitalize.com/api';
+        $this->timeout = 30; // 30 seconds timeout
+    }
+
+    /**
+     * Get GPS data for a specific device
+     */
+    public function getDeviceData($deviceId)
+    {
+        try {
+            $url = "{$this->baseUrl}/gps-tracks/device/{$deviceId}";
+            
+            Log::info("Fetching GPS data from: {$url}");
+            
+            $response = Http::timeout($this->timeout)
+                ->retry(3, 1000) // Retry 3 times with 1 second delay
+                ->get($url);
+
+            if ($response->successful()) {
+                $data = $response->json();
+                Log::info("GPS data received for device {$deviceId}", ['data_count' => count($data)]);
+                return $data;
+            } else {
+                Log::error("Failed to fetch GPS data for device {$deviceId}", [
+                    'status' => $response->status(),
+                    'body' => $response->body()
+                ]);
+                return null;
+            }
+        } catch (\Exception $e) {
+            Log::error("Exception while fetching GPS data for device {$deviceId}: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Get cached GPS data or fetch fresh data
+     */
+    public function getCachedDeviceData($deviceId, $cacheMinutes = 1)
+    {
+        $cacheKey = "gps_data_{$deviceId}";
+        
+        return Cache::remember($cacheKey, now()->addMinutes($cacheMinutes), function () use ($deviceId) {
+            return $this->getDeviceData($deviceId);
+        });
+    }
+
+    /**
+     * Transform GPS tracker data to our format
+     */
+    public function transformGpsData($gpsData, $deviceId)
+    {
+        if (!$gpsData || empty($gpsData)) {
+            return null;
+        }
+
+        // Handle the actual API response format: {"success":true,"data":[...]}
+        $dataArray = [];
+        if (isset($gpsData['success']) && $gpsData['success'] && isset($gpsData['data'])) {
+            $dataArray = $gpsData['data'];
+        } elseif (is_array($gpsData)) {
+            $dataArray = $gpsData;
+        } else {
+            return null;
+        }
+
+        if (empty($dataArray)) {
+            return null;
+        }
+
+        // Get the latest GPS point (last element in array)
+        $latestPoint = end($dataArray);
+
+        // Convert course to heading (course is 0-360 degrees)
+        $heading = isset($latestPoint['course']) ? (int)$latestPoint['course'] : 0;
+
+        // Transform the data structure based on the actual API response format
+        return [
+            'device_id' => $deviceId,
+            'latitude' => (float)($latestPoint['latitude'] ?? 0),
+            'longitude' => (float)($latestPoint['longitude'] ?? 0),
+            'speed' => (float)($latestPoint['speed'] ?? 0),
+            'heading' => $heading,
+            'timestamp' => $latestPoint['created_at'] ?? now()->toISOString(),
+            'raw_data' => $latestPoint
+        ];
+    }
+
+    /**
+     * Get all GPS track points for a device (for path tracking)
+     */
+    public function getDeviceTrackHistory($deviceId, $hours = 24)
+    {
+        try {
+            $url = "{$this->baseUrl}/gps-tracks/device/{$deviceId}";
+            
+            $response = Http::timeout($this->timeout)
+                ->retry(3, 1000)
+                ->get($url);
+
+            if ($response->successful()) {
+                $responseData = $response->json();
+                
+                // Handle the actual API response format
+                $dataArray = [];
+                if (isset($responseData['success']) && $responseData['success'] && isset($responseData['data'])) {
+                    $dataArray = $responseData['data'];
+                } elseif (is_array($responseData)) {
+                    $dataArray = $responseData;
+                }
+                
+                // Transform each point in the track history
+                $transformedPoints = [];
+                if (is_array($dataArray)) {
+                    // Filter for recent data only (last 24 hours)
+                    $cutoffTime = now()->subHours($hours);
+                    
+                    foreach ($dataArray as $point) {
+                        // Check if point is recent enough
+                        if (isset($point['created_at'])) {
+                            try {
+                                $pointTime = \Carbon\Carbon::parse($point['created_at']);
+                                if ($pointTime->lt($cutoffTime)) {
+                                    continue; // Skip old data
+                                }
+                            } catch (\Exception $e) {
+                                // Continue if we can't parse the date
+                            }
+                        }
+                        
+                        $transformed = $this->transformSingleGpsPoint($point, $deviceId);
+                        if ($transformed) {
+                            $transformedPoints[] = $transformed;
+                        }
+                    }
+                }
+                
+                // Sort by timestamp (oldest first for path tracing)
+                usort($transformedPoints, function($a, $b) {
+                    return strtotime($a['created_at']) - strtotime($b['created_at']);
+                });
+                
+                return $transformedPoints;
+            } else {
+                Log::error("Failed to fetch GPS track history for device {$deviceId}", [
+                    'status' => $response->status()
+                ]);
+                return [];
+            }
+        } catch (\Exception $e) {
+            Log::error("Exception while fetching GPS track history for device {$deviceId}: " . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
+     * Transform a single GPS point
+     */
+    private function transformSingleGpsPoint($point, $deviceId)
+    {
+        return [
+            'device_id' => $deviceId,
+            'latitude' => (float)($point['latitude'] ?? 0),
+            'longitude' => (float)($point['longitude'] ?? 0),
+            'speed' => (float)($point['speed'] ?? 0),
+            'heading' => (int)($point['course'] ?? 0),
+            'timestamp' => $point['created_at'] ?? null,
+            'created_at' => isset($point['created_at']) ? 
+                \Carbon\Carbon::parse($point['created_at'])->format('Y-m-d H:i:s') : 
+                now()->format('Y-m-d H:i:s')
+        ];
+    }
+
+    /**
+     * Check if GPS data is recent (within specified minutes)
+     */
+    public function isDataRecent($gpsData, $maxAgeMinutes = 5)
+    {
+        if (!$gpsData || !isset($gpsData['timestamp'])) {
+            return false;
+        }
+
+        try {
+            $timestamp = \Carbon\Carbon::parse($gpsData['timestamp']);
+            $now = \Carbon\Carbon::now();
+            
+            return $now->diffInMinutes($timestamp) <= $maxAgeMinutes;
+        } catch (\Exception $e) {
+            Log::error("Error parsing GPS timestamp: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Get status based on GPS data
+     */
+    public function getForkliftStatus($gpsData)
+    {
+        if (!$gpsData) {
+            return 'offline';
+        }
+
+        // Check if data is recent
+        if (!$this->isDataRecent($gpsData, 5)) {
+            return 'offline';
+        }
+
+        // Check speed to determine if active or idle
+        $speed = $gpsData['speed'] ?? 0;
+        
+        if ($speed > 0.5) {
+            return 'active';
+        } else {
+            return 'idle';
+        }
+    }
+}

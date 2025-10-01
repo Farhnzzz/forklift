@@ -18,6 +18,8 @@ class ForkliftLocation extends Model
         'heading',
         'is_stopped',
         'area_id',
+        'gps_timestamp',
+        'raw_gps_data',
     ];
 
     protected $casts = [
@@ -26,6 +28,8 @@ class ForkliftLocation extends Model
         'longitude' => 'decimal:8',
         'speed' => 'decimal:3',
         'heading' => 'integer',
+        'gps_timestamp' => 'datetime',
+        'raw_gps_data' => 'array',
     ];
 
     public function forklift(): BelongsTo

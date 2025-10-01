@@ -386,6 +386,26 @@
             filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
         }
 
+        /* Warehouse Filter Select Styling */
+        #warehouse-filter {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            padding: 2px 8px;
+            color: white;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        #warehouse-filter:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        #warehouse-filter option {
+            background: #1f2937;
+            color: white;
+            padding: 8px;
+        }
+
         /* Mobile responsiveness */
         @media (max-width: 1279px) {
             #map {
@@ -432,6 +452,10 @@
                         <i class="fas fa-map-marker-alt mr-2"></i>
                         <span class="font-medium">GPS Tracking</span>
                     </a>
+                    <a href="{{ route('gps.dashboard') }}" class="hover:text-blue-200 flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-white hover:bg-opacity-10">
+                        <i class="fas fa-satellite-dish mr-2"></i>
+                        <span class="font-medium">GPS Dashboard</span>
+                    </a>
                     <a href="{{ route('warehouse.areas') }}" class="hover:text-blue-200 flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-white hover:bg-opacity-10">
                         <i class="fas fa-warehouse mr-2"></i>
                         <span class="font-medium">Warehouse Areas</span>
@@ -465,6 +489,15 @@
                         </p>
                     </div>
                     <div class="flex items-center space-x-3 lg:space-x-4">
+                        <!-- Warehouse Filter Select -->
+                        <div class="stats-card px-3 py-2 rounded-lg">
+                            <div class="flex items-center text-sm">
+                                <i class="fas fa-warehouse mr-2 text-blue-200"></i>
+                                <select id="warehouse-filter" class="bg-transparent text-white font-medium border-none outline-none cursor-pointer text-sm">
+                                    <option value="" class="bg-gray-800 text-white">All Warehouses</option>
+                                </select>
+                            </div>
+                        </div>
                         <div class="stats-card px-3 py-2 rounded-lg">
                             <div class="flex items-center text-sm">
                                 <i class="fas fa-calendar mr-2 text-blue-200"></i>
@@ -676,6 +709,7 @@
         let trackingInterval;
         let activeForkliftId = 'FL-001';
         const forkliftAreaCache = {};
+        let selectedWarehouseId = ''; // Filter variable
 
          // Map control variables
         let isFullscreen = false;
@@ -685,20 +719,28 @@
         
         // Initialize the map
         function initializeMap() {
-            // Center the map on the warehouse area (updated coordinates to match seeder)
+            // Center the map on GPS area (Jogja/Solo region) - will auto-center to forklift when loaded
             map = L.map('map', {
                 zoomControl: false,
                 attributionControl: false // Remove attribution control
-            }).setView([-7.6272, 112.8168], 19);
+            }).setView([-6.99204, 110.3675], 15); // GPS coordinates from API
 
             initializeBaseLayers();
             baseLayers.satellite.addTo(map);
             addCustomControls();
 
+            // Load warehouse list for filter dropdown
+            loadWarehouseList();
+
             // Load in proper order: areas first, then forklifts, then start updates
             loadWarehouseAreas().then(() => {
                 return initializeForkliftTracking();
             }).then(() => {
+                // Auto-center to forklift with GPS data after 2 seconds
+                setTimeout(() => {
+                    centerOnActiveForklift();
+                }, 2000);
+                
                 // Load initial stats for active forklift
                 loadForkliftStats(activeForkliftId);
                 startRealTimeUpdates();
@@ -707,6 +749,11 @@
                 console.error('Error during initialization:', error);
                 // Continue with initialization even if warehouse areas fail
                 initializeForkliftTracking().then(() => {
+                    // Auto-center to forklift with GPS data after 2 seconds
+                    setTimeout(() => {
+                        centerOnActiveForklift();
+                    }, 2000);
+                    
                     loadForkliftStats(activeForkliftId);
                     startRealTimeUpdates();
                     loadDashboardStats();
@@ -809,11 +856,113 @@
             }
         }
 
+        async function loadWarehouseList() {
+            try {
+                console.log("Loading warehouse list for filter...");
+                const response = await fetch('/forklift/warehouses');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const warehouses = await response.json();
+                console.log("Warehouses loaded:", warehouses);
+                
+                const warehouseSelect = document.getElementById('warehouse-filter');
+                if (!warehouseSelect) {
+                    console.error('Warehouse filter select element not found!');
+                    return;
+                }
+                
+                // Clear existing options except "All Warehouses"
+                warehouseSelect.innerHTML = '<option value="" class="bg-gray-800 text-white">All Warehouses</option>';
+                
+                // Add warehouse options
+                warehouses.forEach(warehouse => {
+                    const option = document.createElement('option');
+                    option.value = warehouse.id;
+                    option.textContent = warehouse.name;
+                    option.className = 'bg-gray-800 text-white';
+                    warehouseSelect.appendChild(option);
+                });
+                
+                console.log(`Added ${warehouses.length} warehouse options to dropdown`);
+                
+                // Add event listener for filter changes
+                warehouseSelect.addEventListener('change', function() {
+                    const previousValue = selectedWarehouseId;
+                    selectedWarehouseId = this.value;
+                    const warehouseName = this.options[this.selectedIndex].text;
+                    console.log(`🔄 Warehouse filter changed from '${previousValue}' to '${selectedWarehouseId}' (${warehouseName})`);
+                    
+                    // Clear existing markers and reload with filter
+                    console.log('🧹 Clearing markers and reloading forklift data...');
+                    clearAllMarkers();
+                    
+                    // Reset active forklift if it's not in the filtered results
+                    initializeForkliftTracking().then(() => {
+                        // Check if current active forklift is still visible after filter
+                        if (selectedWarehouseId && forkliftData[activeForkliftId] && forkliftData[activeForkliftId].area_id != selectedWarehouseId) {
+                            // Find first available forklift in filtered results
+                            const availableForklifts = Object.keys(forkliftData);
+                            if (availableForklifts.length > 0) {
+                                activeForkliftId = availableForklifts[0];
+                                console.log(`🎯 Active forklift changed to: ${activeForkliftId}`);
+                                loadForkliftStats(activeForkliftId);
+                            }
+                        }
+                    });
+                });
+                
+                console.log('Warehouse filter dropdown setup complete');
+                
+            } catch (error) {
+                console.error('Error loading warehouse list:', error);
+            }
+        }
+
+        function clearAllMarkers() {
+            console.log('Clearing all forklift markers and paths...');
+            
+            // Clear existing forklift markers
+            let markerCount = Object.keys(forkliftMarkers).length;
+            Object.values(forkliftMarkers).forEach(marker => {
+                if (marker && map.hasLayer(marker)) {
+                    map.removeLayer(marker);
+                }
+            });
+            forkliftMarkers = {};
+            
+            // Clear existing paths
+            let pathCount = Object.keys(forkliftPaths).length;
+            Object.values(forkliftPaths).forEach(path => {
+                if (path && map.hasLayer(path)) {
+                    map.removeLayer(path);
+                }
+            });
+            forkliftPaths = {};
+            
+            // Clear forklift data cache
+            forkliftData = {};
+            
+            console.log(`Cleared ${markerCount} markers and ${pathCount} paths`);
+        }
+
         async function initializeForkliftTracking() {
             try {
-                const response = await fetch('/forklift/positions');
+                // Build URL with warehouse filter
+                let url = '/forklift/positions';
+                if (selectedWarehouseId) {
+                    url += `?warehouse_id=${selectedWarehouseId}`;
+                    console.log(`Loading forklifts for warehouse ID: ${selectedWarehouseId}`);
+                } else {
+                    console.log('Loading all forklifts (no filter)');
+                }
+                
+                console.log(`Fetching: ${url}`);
+                const response = await fetch(url);
                 const forklifts = await response.json();
-                console.log('Loaded forklifts:', forklifts);
+                console.log(`Received ${forklifts.length} forklifts:`, forklifts);
 
                 if (forklifts && forklifts.length > 0) {
                     forklifts.forEach(forklift => {
@@ -1108,23 +1257,62 @@
             trackingInterval = setInterval(() => {
                 updateForkliftPositions();
                 loadDashboardStats();
-            }, 10000);
+            }, 5000); // Update every 5 seconds for more responsive GPS tracking
         }
 
         async function updateForkliftPositions() {
             try {
-                const response = await fetch('/forklift/positions');
+                // Build URL with warehouse filter
+                let url = '/forklift/positions';
+                if (selectedWarehouseId) {
+                    url += `?warehouse_id=${selectedWarehouseId}`;
+                    console.log(`Updating positions for warehouse ID: ${selectedWarehouseId}`);
+                } else {
+                    console.log('Updating all forklift positions (no filter)');
+                }
+                
+                const response = await fetch(url);
                 const forklifts = await response.json();
+                console.log(`Position update: received ${forklifts.length} forklifts`);
 
+                // Get list of current filtered forklift IDs
+                const currentForkliftIds = forklifts.map(f => f.id || f.unit_id);
+                const existingMarkerIds = Object.keys(forkliftMarkers);
+                
+                // Remove markers that are not in the filtered results
+                existingMarkerIds.forEach(markerId => {
+                    if (!currentForkliftIds.includes(markerId)) {
+                        console.log(`Removing marker for forklift ${markerId} (not in filtered results)`);
+                        if (forkliftMarkers[markerId] && map.hasLayer(forkliftMarkers[markerId])) {
+                            map.removeLayer(forkliftMarkers[markerId]);
+                        }
+                        delete forkliftMarkers[markerId];
+                        
+                        // Also remove path
+                        if (forkliftPaths[markerId] && map.hasLayer(forkliftPaths[markerId])) {
+                            map.removeLayer(forkliftPaths[markerId]);
+                        }
+                        delete forkliftPaths[markerId];
+                        
+                        // Remove from data cache
+                        delete forkliftData[markerId];
+                    }
+                });
+
+                // Update or add markers for filtered forklifts
                 forklifts.forEach(forklift => {
                     const unitId = forklift.id || forklift.unit_id;
                     const lat = forklift.lat || forklift.current_latitude || forklift.latitude;
                     const lng = forklift.lng || forklift.current_longitude || forklift.longitude;
                     
+                    // Log GPS coordinates for debugging
+                    console.log(`GPS Update for ${unitId}: lat=${lat}, lng=${lng}, speed=${forklift.speed}, area=${forklift.area}`);
+                    
                     // Update stored forklift data
                     forkliftData[unitId] = forklift;
                     
                     if (forkliftMarkers[unitId]) {
+                        // Update existing marker
                         const marker = forkliftMarkers[unitId];
                         if (lat && lng) {
                             marker.setLatLng([lat, lng]);
@@ -1152,10 +1340,15 @@
                             loadForkliftStats(unitId);
                         }
                     } else if (lat && lng) {
+                        // Add new marker for filtered forklift
+                        console.log(`Adding new marker for forklift ${unitId}`);
                         addForkliftMarker(forklift);
                         loadForkliftPath(unitId); // Load path for new forklift
                     }
                 });
+                
+                console.log(`Active markers after update: ${Object.keys(forkliftMarkers).length}`);
+                
             } catch (error) {
                 console.error('Error updating forklift positions:', error);
             }
