@@ -834,9 +834,6 @@
                     <button onclick="cancelIntersection()" class="flex-1 bg-gray-500 text-white py-2 px-4 rounded-lg hover:bg-gray-600 transition-colors font-medium">
                         <i class="fas fa-times mr-2"></i>Cancel & Redraw
                     </button>
-                    <button onclick="proceedWithIntersection()" class="flex-1 bg-red-600 text-white py-2 px-4 rounded-lg hover:bg-red-700 transition-colors font-medium">
-                        <i class="fas fa-exclamation-triangle mr-2"></i>Proceed Anyway
-                    </button>
                 </div>
             `;
             
