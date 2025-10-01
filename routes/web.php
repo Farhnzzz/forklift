@@ -9,12 +9,26 @@ use Illuminate\Http\Request;
 
 Route::get('/forklift', [ForkliftTrackingController::class, 'index'])->name('forklift.tracking');
 
+Route::get('/gps-dashboard', function () {
+    return response()->file(resource_path('views/gps-dashboard.html'));
+})->name('gps.dashboard');
+
+Route::get('/', function () {
+    return redirect('/forklift');
+});
+
 Route::prefix('forklift')->group(function () {
     Route::get('/positions', [ForkliftController::class, 'getPositions']);
     Route::get('/stats/{unitId}', [ForkliftController::class, 'getStats']);
     Route::get('/overview', [ForkliftController::class, 'getOverview']);
     Route::get('/{unitId}/path', [ForkliftController::class, 'getPath']);
     Route::post('/{unitId}/position', [ForkliftController::class, 'updatePosition']);
+    Route::get('/warehouses', [ForkliftController::class, 'getWarehouses']);
+    
+    // New GPS-related endpoints
+    Route::post('/sync', [ForkliftController::class, 'forceSync']);
+    Route::get('/gps-status', [ForkliftController::class, 'getGpsStatus']);
+    Route::get('/test-gps/{deviceId}', [ForkliftController::class, 'testGpsConnection']);
 });
 
 

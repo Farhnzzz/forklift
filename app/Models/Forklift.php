@@ -14,6 +14,7 @@ class Forklift extends Model
 
     protected $fillable = [
         'unit_id',
+        'gps_device_id',
         'operator',
         'status',
         'current_latitude',

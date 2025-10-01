@@ -811,10 +811,10 @@
                             <li class="flex items-center justify-between text-sm p-2 bg-white rounded border-l-4 border-red-400">
                                 <div>
                                     <span class="font-medium text-red-800">${overlap.name}</span>
-                                    <div class="text-xs text-gray-600">Area: ${overlap.existing_area || 'N/A'} m²</div>
+                                    <div class="text-xs text-gray-600">Area: ${parseFloat(overlap.existing_area || 0).toFixed(2)} m²</div>
                                 </div>
                                 <span class="bg-red-200 px-2 py-1 rounded text-red-800 font-bold">
-                                    ${overlap.overlap_percentage}%
+                                    ${parseFloat(overlap.overlap_percentage || 0).toFixed(2)}%
                                 </span>
                             </li>
                         `).join('')}
