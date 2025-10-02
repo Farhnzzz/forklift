@@ -494,7 +494,10 @@
                             <div class="flex items-center text-sm">
                                 <i class="fas fa-warehouse mr-2 text-blue-200"></i>
                                 <select id="warehouse-filter" class="bg-transparent text-white font-medium border-none outline-none cursor-pointer text-sm">
-                                    <option value="" class="bg-gray-800 text-white">All Warehouses</option>
+                                    <option value="all" class="bg-gray-800 text-white">All Warehouses</option>
+                                    @foreach($warehouseAreas as $area)
+                                        <option value="{{ $area->name }}" class="bg-gray-800 text-white">{{ $area->name }}</option>
+                                    @endforeach
                                 </select>
                             </div>
                         </div>
@@ -570,16 +573,28 @@
                         </div>
                     </div>
 
-                    <!-- Journey Time Widget -->
+                    <!-- Total Journey Widget -->
                     <div class="tracking-widget bg-gradient-to-br from-blue-500 to-blue-600 text-white rounded-xl shadow-lg p-4 compact-widget">
                         <div class="flex items-center mb-3">
                             <div class="widget-icon bg-white bg-opacity-20 text-white mr-3">
-                                <i class="fas fa-clock text-base"></i>
+                                <i class="fas fa-route text-base"></i>
                             </div>
-                            <h3 class="text-base font-bold">Journey</h3>
+                            <h3 class="text-base font-bold">Total Journey</h3>
                         </div>
-                        <div id="journey-time" class="text-xl font-bold mb-1">00:00:00</div>
-                        <div class="text-blue-100 text-xs font-medium">Today's active time</div>
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center">
+                                <span class="text-blue-100 text-xs">Distance</span>
+                                <span id="journey-distance" class="text-sm font-bold text-yellow-200">0.0 km</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-blue-100 text-xs">Time</span>
+                                <span id="journey-time" class="text-sm font-bold">00:00:00</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-blue-100 text-xs">Points</span>
+                                <span id="journey-points" class="text-sm font-bold">0</span>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Area Info Widget -->
@@ -710,6 +725,8 @@
         let activeForkliftId = 'FL-001';
         const forkliftAreaCache = {};
         let selectedWarehouseId = ''; // Filter variable
+        let filteredTrackingData = null; // Store filtered tracking data
+        let currentSelectedArea = null; // Store current selected area data
 
          // Map control variables
         let isFullscreen = false;
@@ -875,12 +892,12 @@
                 }
                 
                 // Clear existing options except "All Warehouses"
-                warehouseSelect.innerHTML = '<option value="" class="bg-gray-800 text-white">All Warehouses</option>';
+                warehouseSelect.innerHTML = '<option value="all" class="bg-gray-800 text-white">All Warehouses</option>';
                 
                 // Add warehouse options
                 warehouses.forEach(warehouse => {
                     const option = document.createElement('option');
-                    option.value = warehouse.id;
+                    option.value = warehouse.name; // Use name as value for filtering
                     option.textContent = warehouse.name;
                     option.className = 'bg-gray-800 text-white';
                     warehouseSelect.appendChild(option);
@@ -890,28 +907,11 @@
                 
                 // Add event listener for filter changes
                 warehouseSelect.addEventListener('change', function() {
-                    const previousValue = selectedWarehouseId;
-                    selectedWarehouseId = this.value;
-                    const warehouseName = this.options[this.selectedIndex].text;
-                    console.log(`🔄 Warehouse filter changed from '${previousValue}' to '${selectedWarehouseId}' (${warehouseName})`);
+                    const selectedWarehouseName = this.value;
+                    console.log(`🔄 Warehouse filter changed to: ${selectedWarehouseName}`);
                     
-                    // Clear existing markers and reload with filter
-                    console.log('🧹 Clearing markers and reloading forklift data...');
-                    clearAllMarkers();
-                    
-                    // Reset active forklift if it's not in the filtered results
-                    initializeForkliftTracking().then(() => {
-                        // Check if current active forklift is still visible after filter
-                        if (selectedWarehouseId && forkliftData[activeForkliftId] && forkliftData[activeForkliftId].area_id != selectedWarehouseId) {
-                            // Find first available forklift in filtered results
-                            const availableForklifts = Object.keys(forkliftData);
-                            if (availableForklifts.length > 0) {
-                                activeForkliftId = availableForklifts[0];
-                                console.log(`🎯 Active forklift changed to: ${activeForkliftId}`);
-                                loadForkliftStats(activeForkliftId);
-                            }
-                        }
-                    });
+                    // Apply the filter
+                    applyWarehouseFilter(selectedWarehouseName);
                 });
                 
                 console.log('Warehouse filter dropdown setup complete');
@@ -919,6 +919,183 @@
             } catch (error) {
                 console.error('Error loading warehouse list:', error);
             }
+        }
+
+        async function applyWarehouseFilter(warehouseName) {
+            try {
+                console.log(`🔍 Applying warehouse filter: ${warehouseName}`);
+                
+                // Show loading state
+                showLoadingState(true);
+                
+                // Fetch filtered tracking data
+                const response = await fetch(`/forklift/tracking/filtered?warehouse=${warehouseName}`);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                filteredTrackingData = await response.json();
+                console.log('📊 Filtered tracking data received:', filteredTrackingData);
+                
+                // Update map and widgets with filtered data
+                updateMapWithFilteredData(filteredTrackingData);
+                updateWidgetsWithFilteredData(filteredTrackingData);
+                
+                // Hide loading state
+                showLoadingState(false);
+                
+            } catch (error) {
+                console.error('❌ Error applying warehouse filter:', error);
+                showLoadingState(false);
+                
+                // Show error message to user
+                alert('Error loading filtered data. Please try again.');
+            }
+        }
+
+        function updateMapWithFilteredData(data) {
+            console.log('🗺️ Updating map with filtered data');
+            
+            // Clear existing polylines
+            clearAllPaths();
+            
+            // Add filtered polyline if data exists
+            if (data.polyline && data.polyline.length > 0) {
+                const polyline = L.polyline(data.polyline, {
+                    color: '#FF6B35',
+                    weight: 4,
+                    opacity: 0.8,
+                    smoothFactor: 2
+                }).addTo(map);
+                
+                // Add popup with journey info
+                polyline.bindPopup(`
+                    <div class="p-3">
+                        <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
+                        <div class="space-y-1 text-sm">
+                            <div><strong>Area:</strong> ${data.warehouse_filter}</div>
+                            <div><strong>Distance:</strong> ${data.journey.total_distance} km</div>
+                            <div><strong>Duration:</strong> ${data.journey.total_time}</div>
+                            <div><strong>Points:</strong> ${data.journey.points_count}</div>
+                        </div>
+                    </div>
+                `);
+                
+                // Store reference for cleanup
+                forkliftPaths['filtered'] = polyline;
+                
+                // Fit map to polyline bounds if not 'all'
+                if (data.warehouse_filter !== 'all' && polyline.getBounds().isValid()) {
+                    map.fitBounds(polyline.getBounds(), { padding: [20, 20] });
+                }
+            }
+            
+            // Highlight selected area on map
+            highlightSelectedArea(data.selected_area);
+        }
+
+        function updateWidgetsWithFilteredData(data) {
+            console.log('📊 Updating widgets with filtered data');
+            
+            // Update speed widgets
+            document.getElementById('current-speed').textContent = `${data.speed.current} km/h`;
+            document.getElementById('avg-speed').textContent = `${data.speed.average} km/h`;
+            
+            // Update speed indicator bar
+            const speedPercent = Math.min((data.speed.current / 10) * 100, 100); // Assuming max speed 10 km/h
+            document.getElementById('speed-indicator').style.width = `${speedPercent}%`;
+            
+            // Update journey widgets
+            document.getElementById('journey-distance').textContent = `${data.journey.total_distance} km`;
+            document.getElementById('journey-time').textContent = data.journey.total_time;
+            document.getElementById('journey-points').textContent = data.journey.points_count;
+            
+            // Update area info widget
+            if (data.area_info && data.area_info.length > 0) {
+                const firstAreaInfo = data.area_info[0];
+                document.getElementById('current-area-name').textContent = firstAreaInfo.area_name;
+                document.getElementById('area-stops').textContent = firstAreaInfo.stops;
+                
+                // Calculate time in area (simplified)
+                const firstStop = new Date(firstAreaInfo.first_stop_time);
+                const lastStop = new Date(firstAreaInfo.last_stop_time);
+                const timeDiff = lastStop - firstStop;
+                const hours = Math.floor(timeDiff / (1000 * 60 * 60));
+                const minutes = Math.floor((timeDiff % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((timeDiff % (1000 * 60)) / 1000);
+                document.getElementById('time-in-area').textContent = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            } else {
+                document.getElementById('current-area-name').textContent = data.warehouse_filter || 'All Areas';
+                document.getElementById('time-in-area').textContent = '00:00:00';
+                document.getElementById('area-stops').textContent = '0';
+            }
+            
+            // Update total stops
+            document.getElementById('stops-count').textContent = data.total_stops;
+            document.getElementById('total-stops').textContent = data.total_stops;
+        }
+
+        function highlightSelectedArea(selectedArea) {
+            // Reset all area styles first
+            if (warehouseLayer) {
+                warehouseLayer.eachLayer(function(layer) {
+                    layer.setStyle({
+                        fillOpacity: 0.25,
+                        weight: 2,
+                        color: layer.feature.properties.color || '#3388ff'
+                    });
+                });
+            }
+            
+            // Highlight selected area if exists
+            if (selectedArea && warehouseLayer) {
+                warehouseLayer.eachLayer(function(layer) {
+                    if (layer.feature.properties.name === selectedArea.name) {
+                        layer.setStyle({
+                            fillOpacity: 0.5,
+                            weight: 4,
+                            color: selectedArea.color || '#FF6B35'
+                        });
+                        
+                        // Bring to front
+                        layer.bringToFront();
+                    }
+                });
+            }
+        }
+
+        function clearAllPaths() {
+            console.log('🧹 Clearing all polyline paths');
+            
+            // Clear forklift paths
+            let pathCount = Object.keys(forkliftPaths).length;
+            Object.values(forkliftPaths).forEach(path => {
+                if (path && map.hasLayer(path)) {
+                    map.removeLayer(path);
+                }
+            });
+            forkliftPaths = {};
+            
+            console.log(`✅ Cleared ${pathCount} polyline paths`);
+        }
+
+        function showLoadingState(show) {
+            // You can add loading spinner or disable UI elements here
+            const warehouseSelect = document.getElementById('warehouse-filter');
+            if (warehouseSelect) {
+                warehouseSelect.disabled = show;
+            }
+            
+            // Add loading class to widgets
+            const widgets = document.querySelectorAll('.tracking-widget');
+            widgets.forEach(widget => {
+                if (show) {
+                    widget.style.opacity = '0.6';
+                } else {
+                    widget.style.opacity = '1';
+                }
+            });
         }
 
         function clearAllMarkers() {

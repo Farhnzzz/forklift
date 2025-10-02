@@ -29,6 +29,9 @@ Route::prefix('forklift')->group(function () {
     Route::post('/sync', [ForkliftController::class, 'forceSync']);
     Route::get('/gps-status', [ForkliftController::class, 'getGpsStatus']);
     Route::get('/test-gps/{deviceId}', [ForkliftController::class, 'testGpsConnection']);
+    
+    // New filtered tracking endpoint
+    Route::get('/tracking/filtered', [ForkliftController::class, 'getFilteredTrackingData']);
 });
 
 
