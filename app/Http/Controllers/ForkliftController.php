@@ -742,4 +742,198 @@ class ForkliftController extends Controller
             ], 500);
         }
     }
+
+    /**
+     * Get filtered tracking data based on warehouse area
+     */
+    public function getFilteredTrackingData(Request $request)
+    {
+        $warehouseName = $request->input('warehouse', 'all');
+        
+        try {
+            // Base query for tracking locations with forklift data
+            $locationsQuery = ForkliftLocation::with(['forklift', 'area'])
+                ->orderBy('gps_timestamp', 'desc');
+
+            $selectedArea = null;
+            
+            if ($warehouseName !== 'all') {
+                // Get the selected warehouse area
+                $selectedArea = \App\Models\WarehouseArea::where('name', $warehouseName)->first();
+                
+                if (!$selectedArea) {
+                    return response()->json([
+                        'error' => 'Warehouse area not found',
+                        'warehouse' => $warehouseName
+                    ], 404);
+                }
+
+                // Filter locations within the selected area using point-in-polygon
+                $locationsQuery->whereHas('area', function($query) use ($selectedArea) {
+                    $query->where('id', $selectedArea->id);
+                });
+            }
+
+            // Get filtered locations (limit to recent data for performance)
+            $locations = $locationsQuery->limit(1000)->get();
+
+            // Process the data for frontend
+            $processedData = $this->processTrackingData($locations, $selectedArea);
+
+            return response()->json($processedData);
+
+        } catch (\Exception $e) {
+            \Log::error("Error filtering tracking data: " . $e->getMessage());
+            return response()->json([
+                'error' => 'Failed to filter tracking data',
+                'message' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Process tracking data for frontend consumption
+     */
+    private function processTrackingData($locations, $selectedArea = null)
+    {
+        $polylineCoordinates = [];
+        $speeds = [];
+        $areaInfo = [];
+        $totalStops = 0;
+        $journeyDistance = 0;
+        
+        // Group locations by forklift for processing
+        $locationsByForklift = $locations->groupBy('forklift_id');
+        
+        foreach ($locationsByForklift as $forkliftId => $forkliftLocations) {
+            $forkliftPolyline = [];
+            $previousLocation = null;
+            $currentAreaStops = [];
+            
+            foreach ($forkliftLocations as $location) {
+                // Build polyline coordinates
+                $forkliftPolyline[] = [
+                    (float) $location->latitude,
+                    (float) $location->longitude
+                ];
+                
+                // Collect speed data
+                if ($location->speed > 0) {
+                    $speeds[] = (float) $location->speed;
+                }
+                
+                // Calculate distance if we have previous location
+                if ($previousLocation) {
+                    $distance = $this->calculateDistance(
+                        $previousLocation->latitude,
+                        $previousLocation->longitude,
+                        $location->latitude,
+                        $location->longitude
+                    );
+                    $journeyDistance += $distance;
+                }
+                
+                // Track stops (when is_stopped is true)
+                if ($location->is_stopped) {
+                    $totalStops++;
+                    
+                    // Group stops by area
+                    $areaName = $location->area ? $location->area->name : 'Unknown Area';
+                    if (!isset($currentAreaStops[$areaName])) {
+                        $currentAreaStops[$areaName] = [
+                            'area_name' => $areaName,
+                            'stops' => 0,
+                            'first_stop_time' => $location->gps_timestamp,
+                            'last_stop_time' => $location->gps_timestamp
+                        ];
+                    }
+                    
+                    $currentAreaStops[$areaName]['stops']++;
+                    $currentAreaStops[$areaName]['last_stop_time'] = $location->gps_timestamp;
+                }
+                
+                $previousLocation = $location;
+            }
+            
+            // Add this forklift's polyline to main polyline
+            $polylineCoordinates = array_merge($polylineCoordinates, $forkliftPolyline);
+            
+            // Add area stops info
+            $areaInfo = array_merge($areaInfo, array_values($currentAreaStops));
+        }
+        
+        // Calculate speeds
+        $currentSpeed = count($speeds) > 0 ? end($speeds) : 0;
+        $averageSpeed = count($speeds) > 0 ? array_sum($speeds) / count($speeds) : 0;
+        
+        // Prepare response data
+        $response = [
+            'warehouse_filter' => $selectedArea ? $selectedArea->name : 'all',
+            'polyline' => $polylineCoordinates,
+            'speed' => [
+                'current' => round($currentSpeed, 2),
+                'average' => round($averageSpeed, 2)
+            ],
+            'journey' => [
+                'total_distance' => round($journeyDistance, 2),
+                'total_time' => $this->calculateJourneyTime($locations),
+                'points_count' => count($locations)
+            ],
+            'area_info' => $areaInfo,
+            'total_stops' => $totalStops,
+            'selected_area' => $selectedArea ? [
+                'id' => $selectedArea->id,
+                'name' => $selectedArea->name,
+                'type' => $selectedArea->type,
+                'color' => $selectedArea->color,
+                'geojson' => $selectedArea->geojson
+            ] : null
+        ];
+        
+        return $response;
+    }
+
+    /**
+     * Calculate distance between two coordinates (Haversine formula)
+     */
+    private function calculateDistance($lat1, $lon1, $lat2, $lon2)
+    {
+        $earthRadius = 6371; // km
+        
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLon = deg2rad($lon2 - $lon1);
+        
+        $a = sin($dLat/2) * sin($dLat/2) +
+             cos(deg2rad($lat1)) * cos(deg2rad($lat2)) *
+             sin($dLon/2) * sin($dLon/2);
+             
+        $c = 2 * atan2(sqrt($a), sqrt(1-$a));
+        
+        return $earthRadius * $c;
+    }
+
+    /**
+     * Calculate total journey time from locations
+     */
+    private function calculateJourneyTime($locations)
+    {
+        if (count($locations) < 2) {
+            return '00:00:00';
+        }
+        
+        $firstLocation = $locations->last(); // oldest
+        $lastLocation = $locations->first(); // newest
+        
+        if (!$firstLocation->gps_timestamp || !$lastLocation->gps_timestamp) {
+            return '00:00:00';
+        }
+        
+        $diff = $lastLocation->gps_timestamp->diff($firstLocation->gps_timestamp);
+        
+        return sprintf('%02d:%02d:%02d', 
+            $diff->h + ($diff->days * 24), 
+            $diff->i, 
+            $diff->s
+        );
+    }
 }

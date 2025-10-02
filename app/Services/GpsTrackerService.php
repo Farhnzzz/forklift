@@ -18,27 +18,33 @@ class GpsTrackerService
     }
 
     /**
-     * Get GPS data for a specific device
+     * Get GPS data for a specific device using filter endpoint
      */
     public function getDeviceData($deviceId)
     {
         try {
-            $url = "{$this->baseUrl}/gps-tracks/device/{$deviceId}";
+            $url = "{$this->baseUrl}/gps-tracks/filter";
+            $params = [
+                'device_code' => $deviceId,
+                'type' => 'weekly'
+            ];
             
-            Log::info("Fetching GPS data from: {$url}");
+            Log::info("Fetching GPS data from: {$url}", ['params' => $params]);
             
             $response = Http::timeout($this->timeout)
                 ->retry(3, 1000) // Retry 3 times with 1 second delay
-                ->get($url);
+                ->get($url, $params);
 
             if ($response->successful()) {
                 $data = $response->json();
-                Log::info("GPS data received for device {$deviceId}", ['data_count' => count($data)]);
+                Log::info("GPS data received for device {$deviceId}", ['data_count' => is_array($data) ? count($data) : 'unknown']);
                 return $data;
             } else {
                 Log::error("Failed to fetch GPS data for device {$deviceId}", [
                     'status' => $response->status(),
-                    'body' => $response->body()
+                    'body' => $response->body(),
+                    'url' => $url,
+                    'params' => $params
                 ]);
                 return null;
             }
@@ -53,7 +59,7 @@ class GpsTrackerService
      */
     public function getCachedDeviceData($deviceId, $cacheMinutes = 1)
     {
-        $cacheKey = "gps_data_{$deviceId}";
+        $cacheKey = "gps_data_filter_{$deviceId}";
         
         return Cache::remember($cacheKey, now()->addMinutes($cacheMinutes), function () use ($deviceId) {
             return $this->getDeviceData($deviceId);
@@ -107,11 +113,16 @@ class GpsTrackerService
     public function getDeviceTrackHistory($deviceId, $hours = 24)
     {
         try {
-            $url = "{$this->baseUrl}/gps-tracks/device/{$deviceId}";
+            // Use filter endpoint with weekly type for track history
+            $url = "{$this->baseUrl}/gps-tracks/filter";
+            $params = [
+                'device_code' => $deviceId,
+                'type' => 'weekly'
+            ];
             
             $response = Http::timeout($this->timeout)
                 ->retry(3, 1000)
-                ->get($url);
+                ->get($url, $params);
 
             if ($response->successful()) {
                 $responseData = $response->json();
@@ -203,6 +214,61 @@ class GpsTrackerService
         } catch (\Exception $e) {
             Log::error("Error parsing GPS timestamp: " . $e->getMessage());
             return false;
+        }
+    }
+
+    /**
+     * Test connection to the new filter endpoint
+     */
+    public function testConnection($deviceId = 'ATL001')
+    {
+        try {
+            $url = "{$this->baseUrl}/gps-tracks/filter";
+            $params = [
+                'device_code' => $deviceId,
+                'type' => 'weekly'
+            ];
+            
+            Log::info("Testing GPS API connection", ['url' => $url, 'params' => $params]);
+            
+            $response = Http::timeout(10)
+                ->get($url, $params);
+            
+            $result = [
+                'success' => $response->successful(),
+                'status_code' => $response->status(),
+                'url' => $url,
+                'params' => $params,
+                'response_size' => strlen($response->body()),
+                'has_data' => false,
+                'data_count' => 0
+            ];
+            
+            if ($response->successful()) {
+                $data = $response->json();
+                if (is_array($data)) {
+                    $result['has_data'] = !empty($data);
+                    $result['data_count'] = count($data);
+                } elseif (isset($data['data']) && is_array($data['data'])) {
+                    $result['has_data'] = !empty($data['data']);
+                    $result['data_count'] = count($data['data']);
+                }
+            } else {
+                $result['error'] = $response->body();
+            }
+            
+            Log::info("GPS API connection test result", $result);
+            return $result;
+        } catch (\Exception $e) {
+            $error = [
+                'success' => false,
+                'error' => $e->getMessage(),
+                'url' => $url ?? 'unknown',
+                'params' => $params ?? []
+            ];
+            
+            Log::error("GPS API connection test failed", $error);
+            return $error;
         }
     }
 
