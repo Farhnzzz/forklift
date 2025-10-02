@@ -504,7 +504,7 @@
                             <div class="flex items-center text-sm">
                                 <i class="fas fa-calendar-alt mr-2 text-blue-200"></i>
                                 <input type="date" id="start-date" class="bg-transparent text-white font-medium border-none outline-none text-sm" 
-                                       value="{{ date('Y-m-d', strtotime('-7 days')) }}" title="Start Date">
+                                       value="{{ date('Y-m-d') }}" title="Start Date">
                             </div>
                         </div>
                         
@@ -1041,9 +1041,9 @@
             // Resume real-time updates
             startRealTimeUpdates();
             
-            // Reset form to default values
+            // Reset form to default values (TODAY only)
             document.getElementById('warehouse-filter').value = 'all';
-            document.getElementById('start-date').value = new Date(Date.now() - 7*24*60*60*1000).toISOString().split('T')[0];
+            document.getElementById('start-date').value = new Date().toISOString().split('T')[0];
             document.getElementById('end-date').value = new Date().toISOString().split('T')[0];
             
             // Update button visibility
