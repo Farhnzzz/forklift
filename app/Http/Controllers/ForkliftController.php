@@ -744,16 +744,42 @@ class ForkliftController extends Controller
     }
 
     /**
-     * Get filtered tracking data based on warehouse area
+     * Get filtered tracking data based on warehouse area and date range
      */
     public function getFilteredTrackingData(Request $request)
     {
         $warehouseName = $request->input('warehouse', 'all');
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
+        
+        // Create cache key for consistent data
+        $cacheKey = 'tracking_data_' . md5($warehouseName . '_' . $startDate . '_' . $endDate);
         
         try {
+            // Check cache first for consistency (cache for 30 seconds)
+            if (cache()->has($cacheKey)) {
+                return response()->json(cache()->get($cacheKey));
+            }
+            
             // Base query for tracking locations with forklift data
             $locationsQuery = ForkliftLocation::with(['forklift', 'area'])
-                ->orderBy('gps_timestamp', 'desc');
+                ->orderBy('gps_timestamp', 'asc')  // Changed to ASC for chronological order
+                ->orderBy('id', 'asc');  // Added secondary ordering for consistency
+
+            // Apply date filtering if provided
+            if ($startDate && $endDate) {
+                $locationsQuery->whereBetween('gps_timestamp', [
+                    $startDate . ' 00:00:00',
+                    $endDate . ' 23:59:59'
+                ]);
+            } elseif ($startDate) {
+                $locationsQuery->whereDate('gps_timestamp', '>=', $startDate);
+            } elseif ($endDate) {
+                $locationsQuery->whereDate('gps_timestamp', '<=', $endDate);
+            } else {
+                // Default to last 7 days if no date filter provided
+                $locationsQuery->where('gps_timestamp', '>=', now()->subDays(7));
+            }
 
             $selectedArea = null;
             
@@ -774,11 +800,14 @@ class ForkliftController extends Controller
                 });
             }
 
-            // Get filtered locations (limit to recent data for performance)
-            $locations = $locationsQuery->limit(1000)->get();
+            // Get filtered locations (limit for performance, consistent ordering)
+            $locations = $locationsQuery->limit(5000)->get();
 
             // Process the data for frontend
             $processedData = $this->processTrackingData($locations, $selectedArea);
+            
+            // Cache the processed data for consistency (30 seconds)
+            cache()->put($cacheKey, $processedData, 30);
 
             return response()->json($processedData);
 
@@ -796,9 +825,27 @@ class ForkliftController extends Controller
      */
     private function processTrackingData($locations, $selectedArea = null)
     {
+        if ($locations->isEmpty()) {
+            return [
+                'warehouse_filter' => $selectedArea ? $selectedArea->name : 'all',
+                'polyline' => [],
+                'speed' => ['current' => 0, 'average' => 0],
+                'journey' => ['total_distance' => 0, 'total_time' => '00:00:00', 'points_count' => 0],
+                'area_info' => [],
+                'total_stops' => 0,
+                'selected_area' => $selectedArea ? [
+                    'id' => $selectedArea->id,
+                    'name' => $selectedArea->name,
+                    'type' => $selectedArea->type,
+                    'color' => $selectedArea->color,
+                    'geojson' => $selectedArea->geojson
+                ] : null
+            ];
+        }
+
         $polylineCoordinates = [];
         $speeds = [];
-        $areaInfo = [];
+        $areaStopsInfo = [];
         $totalStops = 0;
         $journeyDistance = 0;
         
@@ -806,21 +853,26 @@ class ForkliftController extends Controller
         $locationsByForklift = $locations->groupBy('forklift_id');
         
         foreach ($locationsByForklift as $forkliftId => $forkliftLocations) {
+            // Sort locations by timestamp and ID for consistent processing
+            $sortedLocations = $forkliftLocations->sortBy([
+                ['gps_timestamp', 'asc'],
+                ['id', 'asc']
+            ]);
+            
             $forkliftPolyline = [];
             $previousLocation = null;
-            $currentAreaStops = [];
             
-            foreach ($forkliftLocations as $location) {
-                // Build polyline coordinates
-                $forkliftPolyline[] = [
-                    (float) $location->latitude,
-                    (float) $location->longitude
-                ];
-                
-                // Collect speed data
-                if ($location->speed > 0) {
-                    $speeds[] = (float) $location->speed;
+            foreach ($sortedLocations as $location) {
+                // Build polyline coordinates with validation
+                if ($location->latitude && $location->longitude) {
+                    $forkliftPolyline[] = [
+                        (float) $location->latitude,
+                        (float) $location->longitude
+                    ];
                 }
+                
+                // Collect all speed data (including zero speeds)
+                $speeds[] = (float) $location->speed;
                 
                 // Calculate distance if we have previous location
                 if ($previousLocation) {
@@ -833,38 +885,64 @@ class ForkliftController extends Controller
                     $journeyDistance += $distance;
                 }
                 
-                // Track stops (when is_stopped is true)
+                // Track stops and area information
                 if ($location->is_stopped) {
                     $totalStops++;
-                    
-                    // Group stops by area
-                    $areaName = $location->area ? $location->area->name : 'Unknown Area';
-                    if (!isset($currentAreaStops[$areaName])) {
-                        $currentAreaStops[$areaName] = [
-                            'area_name' => $areaName,
-                            'stops' => 0,
-                            'first_stop_time' => $location->gps_timestamp,
-                            'last_stop_time' => $location->gps_timestamp
-                        ];
-                    }
-                    
-                    $currentAreaStops[$areaName]['stops']++;
-                    $currentAreaStops[$areaName]['last_stop_time'] = $location->gps_timestamp;
                 }
+                
+                // Process area information for all locations
+                $areaName = $location->area ? $location->area->name : 'Unknown Area';
+                $areaKey = $areaName . '_' . $forkliftId; // Unique key per forklift per area
+                
+                if (!isset($areaStopsInfo[$areaKey])) {
+                    $areaStopsInfo[$areaKey] = [
+                        'area_name' => $areaName,
+                        'stops' => 0,
+                        'time_spent' => 0,
+                        'first_entry' => $location->gps_timestamp,
+                        'last_activity' => $location->gps_timestamp
+                    ];
+                }
+                
+                // Update area information
+                if ($location->is_stopped) {
+                    $areaStopsInfo[$areaKey]['stops']++;
+                }
+                $areaStopsInfo[$areaKey]['last_activity'] = $location->gps_timestamp;
                 
                 $previousLocation = $location;
             }
             
             // Add this forklift's polyline to main polyline
             $polylineCoordinates = array_merge($polylineCoordinates, $forkliftPolyline);
-            
-            // Add area stops info
-            $areaInfo = array_merge($areaInfo, array_values($currentAreaStops));
         }
         
-        // Calculate speeds
-        $currentSpeed = count($speeds) > 0 ? end($speeds) : 0;
-        $averageSpeed = count($speeds) > 0 ? array_sum($speeds) / count($speeds) : 0;
+        // Calculate time spent in each area
+        foreach ($areaStopsInfo as &$areaInfo) {
+            if ($areaInfo['first_entry'] && $areaInfo['last_activity']) {
+                $timeSpent = $areaInfo['first_entry']->diffInMinutes($areaInfo['last_activity']);
+                $areaInfo['time_spent'] = $timeSpent;
+                $areaInfo['time'] = $this->formatMinutesToTime($timeSpent);
+            } else {
+                $areaInfo['time'] = '00:00:00';
+            }
+            
+            // Remove helper fields
+            unset($areaInfo['first_entry'], $areaInfo['last_activity']);
+        }
+        
+        // Get current speed (from latest location) and calculate average
+        $currentSpeed = !empty($speeds) ? $speeds[count($speeds) - 1] : 0;
+        $averageSpeed = !empty($speeds) ? array_sum($speeds) / count($speeds) : 0;
+        
+        // Filter area info for selected area if specified
+        $filteredAreaInfo = array_values($areaStopsInfo);
+        if ($selectedArea) {
+            $filteredAreaInfo = array_filter($filteredAreaInfo, function($info) use ($selectedArea) {
+                return $info['area_name'] === $selectedArea->name;
+            });
+            $filteredAreaInfo = array_values($filteredAreaInfo);
+        }
         
         // Prepare response data
         $response = [
@@ -875,11 +953,11 @@ class ForkliftController extends Controller
                 'average' => round($averageSpeed, 2)
             ],
             'journey' => [
-                'total_distance' => round($journeyDistance, 2),
+                'total_distance' => round($journeyDistance, 2), // Remove 'point' text, only numeric km
                 'total_time' => $this->calculateJourneyTime($locations),
                 'points_count' => count($locations)
             ],
-            'area_info' => $areaInfo,
+            'area_info' => $filteredAreaInfo,
             'total_stops' => $totalStops,
             'selected_area' => $selectedArea ? [
                 'id' => $selectedArea->id,
@@ -921,8 +999,10 @@ class ForkliftController extends Controller
             return '00:00:00';
         }
         
-        $firstLocation = $locations->last(); // oldest
-        $lastLocation = $locations->first(); // newest
+        // Sort locations by timestamp to get accurate first and last
+        $sortedLocations = $locations->sortBy('gps_timestamp');
+        $firstLocation = $sortedLocations->first(); // oldest
+        $lastLocation = $sortedLocations->last(); // newest
         
         if (!$firstLocation->gps_timestamp || !$lastLocation->gps_timestamp) {
             return '00:00:00';
@@ -935,5 +1015,32 @@ class ForkliftController extends Controller
             $diff->i, 
             $diff->s
         );
+    }
+
+    /**
+     * Format minutes to HH:MM:SS format
+     */
+    private function formatMinutesToTime($minutes)
+    {
+        $hours = floor($minutes / 60);
+        $remainingMinutes = $minutes % 60;
+        $seconds = 0;
+        
+        return sprintf('%02d:%02d:%02d', $hours, $remainingMinutes, $seconds);
+    }
+
+    /**
+     * Clear tracking data cache (for testing/development)
+     */
+    public function clearTrackingCache(Request $request)
+    {
+        $warehouseName = $request->input('warehouse', 'all');
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
+        
+        $cacheKey = 'tracking_data_' . md5($warehouseName . '_' . $startDate . '_' . $endDate);
+        cache()->forget($cacheKey);
+        
+        return response()->json(['message' => 'Cache cleared successfully']);
     }
 }

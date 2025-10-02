@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Forklift GPS Tracking</title>
     
     <!-- Tailwind CSS -->
@@ -452,10 +453,6 @@
                         <i class="fas fa-map-marker-alt mr-2"></i>
                         <span class="font-medium">GPS Tracking</span>
                     </a>
-                    <a href="{{ route('gps.dashboard') }}" class="hover:text-blue-200 flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-white hover:bg-opacity-10">
-                        <i class="fas fa-satellite-dish mr-2"></i>
-                        <span class="font-medium">GPS Dashboard</span>
-                    </a>
                     <a href="{{ route('warehouse.areas') }}" class="hover:text-blue-200 flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-white hover:bg-opacity-10">
                         <i class="fas fa-warehouse mr-2"></i>
                         <span class="font-medium">Warehouse Areas</span>
@@ -488,7 +485,7 @@
                             Live monitoring - CV. Atlas Digital Cipta Teknologi
                         </p>
                     </div>
-                    <div class="flex items-center space-x-3 lg:space-x-4">
+                    <div class="flex flex-wrap items-center space-x-3 lg:space-x-4 gap-2">
                         <!-- Warehouse Filter Select -->
                         <div class="stats-card px-3 py-2 rounded-lg">
                             <div class="flex items-center text-sm">
@@ -501,12 +498,42 @@
                                 </select>
                             </div>
                         </div>
+                        
+                        <!-- Date Range Filter -->
                         <div class="stats-card px-3 py-2 rounded-lg">
                             <div class="flex items-center text-sm">
-                                <i class="fas fa-calendar mr-2 text-blue-200"></i>
-                                <span class="font-medium">{{ date('F j, Y') }}</span>
+                                <i class="fas fa-calendar-alt mr-2 text-blue-200"></i>
+                                <input type="date" id="start-date" class="bg-transparent text-white font-medium border-none outline-none text-sm" 
+                                       value="{{ date('Y-m-d', strtotime('-7 days')) }}" title="Start Date">
                             </div>
                         </div>
+                        
+                        <div class="stats-card px-3 py-2 rounded-lg">
+                            <div class="flex items-center text-sm">
+                                <i class="fas fa-calendar-check mr-2 text-blue-200"></i>
+                                <input type="date" id="end-date" class="bg-transparent text-white font-medium border-none outline-none text-sm" 
+                                       value="{{ date('Y-m-d') }}" title="End Date">
+                            </div>
+                        </div>
+                        
+                        <!-- Apply Filter Button -->
+                        <div class="stats-card px-3 py-2 rounded-lg hover:bg-opacity-80 cursor-pointer transition-all" 
+                             onclick="applyDateFilter()" id="apply-filter-btn">
+                            <div class="flex items-center text-sm">
+                                <i class="fas fa-search mr-2 text-blue-200"></i>
+                                <span class="font-medium">Apply Filter</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Reset to Live View Button (hidden by default) -->
+                        <div class="stats-card px-3 py-2 rounded-lg hover:bg-opacity-80 cursor-pointer transition-all bg-orange-500 bg-opacity-70" 
+                             onclick="resetFilter()" id="reset-filter-btn" style="display: none;">
+                            <div class="flex items-center text-sm">
+                                <i class="fas fa-undo mr-2 text-white"></i>
+                                <span class="font-medium text-white">Live View</span>
+                            </div>
+                        </div>
+
                         <div class="stats-card px-3 py-2 rounded-lg">
                             <div class="flex items-center text-sm">
                                 <i class="fas fa-clock mr-2 text-blue-200"></i>
@@ -591,7 +618,7 @@
                                 <span id="journey-time" class="text-sm font-bold">00:00:00</span>
                             </div>
                             <div class="flex justify-between items-center">
-                                <span class="text-blue-100 text-xs">Points</span>
+                                <span class="text-blue-100 text-xs">Data Points</span>
                                 <span id="journey-points" class="text-sm font-bold">0</span>
                             </div>
                         </div>
@@ -727,6 +754,7 @@
         let selectedWarehouseId = ''; // Filter variable
         let filteredTrackingData = null; // Store filtered tracking data
         let currentSelectedArea = null; // Store current selected area data
+        let isFilterActive = false; // Track if filter is active to stop auto-updates
 
          // Map control variables
         let isFullscreen = false;
@@ -905,13 +933,10 @@
                 
                 console.log(`Added ${warehouses.length} warehouse options to dropdown`);
                 
-                // Add event listener for filter changes
+                // Add event listener for filter changes (just log, don't auto-apply)
                 warehouseSelect.addEventListener('change', function() {
                     const selectedWarehouseName = this.value;
-                    console.log(`🔄 Warehouse filter changed to: ${selectedWarehouseName}`);
-                    
-                    // Apply the filter
-                    applyWarehouseFilter(selectedWarehouseName);
+                    console.log(`🔄 Warehouse filter changed to: ${selectedWarehouseName} (manual apply required)`);
                 });
                 
                 console.log('Warehouse filter dropdown setup complete');
@@ -921,36 +946,125 @@
             }
         }
 
-        async function applyWarehouseFilter(warehouseName) {
+        // Apply date and warehouse filter
+        async function applyDateFilter() {
+            const warehouseName = document.getElementById('warehouse-filter').value;
+            const startDate = document.getElementById('start-date').value;
+            const endDate = document.getElementById('end-date').value;
+            
+            // Validate date range
+            if (startDate && endDate && new Date(startDate) > new Date(endDate)) {
+                alert('Start date cannot be later than end date!');
+                return;
+            }
+            
+            await applyWarehouseFilter(warehouseName, startDate, endDate);
+        }
+
+        async function applyWarehouseFilter(warehouseName, startDate = null, endDate = null) {
             try {
-                console.log(`🔍 Applying warehouse filter: ${warehouseName}`);
+                console.log(`🔍 Applying filters - Warehouse: ${warehouseName}, Date Range: ${startDate} to ${endDate}`);
+                
+                // Stop auto-updates when filter is applied
+                isFilterActive = true;
+                console.log('🛑 Auto-update stopped - filter applied');
                 
                 // Show loading state
                 showLoadingState(true);
                 
-                // Fetch filtered tracking data
-                const response = await fetch(`/forklift/tracking/filtered?warehouse=${warehouseName}`);
+                // Clear cache first to ensure fresh data
+                await clearTrackingCache(warehouseName, startDate, endDate);
+                
+                // Build query parameters
+                let queryParams = [`warehouse=${warehouseName}`];
+                if (startDate) queryParams.push(`start_date=${startDate}`);
+                if (endDate) queryParams.push(`end_date=${endDate}`);
+                
+                const queryString = queryParams.join('&');
+                
+                // Add timestamp to prevent browser caching
+                const timestamp = new Date().getTime();
+                
+                // Fetch filtered tracking data with cache busting
+                const response = await fetch(`/forklift/tracking/filtered?${queryString}&_t=${timestamp}`);
                 
                 if (!response.ok) {
                     throw new Error(`HTTP error! status: ${response.status}`);
                 }
                 
                 filteredTrackingData = await response.json();
-                console.log('📊 Filtered tracking data received:', filteredTrackingData);
+                console.log('📊 Filtered tracking data received (fresh):', filteredTrackingData);
                 
                 // Update map and widgets with filtered data
                 updateMapWithFilteredData(filteredTrackingData);
                 updateWidgetsWithFilteredData(filteredTrackingData);
                 
+                // Update button visibility
+                updateFilterButtons();
+                
                 // Hide loading state
                 showLoadingState(false);
                 
             } catch (error) {
-                console.error('❌ Error applying warehouse filter:', error);
+                console.error('❌ Error applying filters:', error);
+                
+                // Reset filter status if error occurs
+                isFilterActive = false;
+                console.log('🔄 Auto-update resumed due to error');
+                
+                // Update button visibility
+                updateFilterButtons();
+                
                 showLoadingState(false);
                 
                 // Show error message to user
                 alert('Error loading filtered data. Please try again.');
+            }
+        }
+
+        // Function to reset filter and resume real-time updates
+        function resetFilter() {
+            console.log('🔄 Resetting filter - resuming real-time updates');
+            
+            // Reset filter status
+            isFilterActive = false;
+            filteredTrackingData = null;
+            
+            // Clear filtered data from map
+            clearAllPaths();
+            if (currentSelectedArea && window.selectedAreaLayer && map.hasLayer(window.selectedAreaLayer)) {
+                map.removeLayer(window.selectedAreaLayer);
+                window.selectedAreaLayer = null;
+            }
+            currentSelectedArea = null;
+            
+            // Resume real-time updates
+            startRealTimeUpdates();
+            
+            // Reset form to default values
+            document.getElementById('warehouse-filter').value = 'all';
+            document.getElementById('start-date').value = new Date(Date.now() - 7*24*60*60*1000).toISOString().split('T')[0];
+            document.getElementById('end-date').value = new Date().toISOString().split('T')[0];
+            
+            // Update button visibility
+            updateFilterButtons();
+            
+            console.log('✅ Filter reset complete');
+        }
+
+        // Function to update button visibility based on filter status
+        function updateFilterButtons() {
+            const applyBtn = document.getElementById('apply-filter-btn');
+            const resetBtn = document.getElementById('reset-filter-btn');
+            
+            if (isFilterActive) {
+                // Hide apply button, show reset button
+                if (applyBtn) applyBtn.style.display = 'none';
+                if (resetBtn) resetBtn.style.display = 'block';
+            } else {
+                // Show apply button, hide reset button
+                if (applyBtn) applyBtn.style.display = 'block';
+                if (resetBtn) resetBtn.style.display = 'none';
             }
         }
 
@@ -1017,14 +1131,8 @@
                 document.getElementById('current-area-name').textContent = firstAreaInfo.area_name;
                 document.getElementById('area-stops').textContent = firstAreaInfo.stops;
                 
-                // Calculate time in area (simplified)
-                const firstStop = new Date(firstAreaInfo.first_stop_time);
-                const lastStop = new Date(firstAreaInfo.last_stop_time);
-                const timeDiff = lastStop - firstStop;
-                const hours = Math.floor(timeDiff / (1000 * 60 * 60));
-                const minutes = Math.floor((timeDiff % (1000 * 60 * 60)) / (1000 * 60));
-                const seconds = Math.floor((timeDiff % (1000 * 60)) / 1000);
-                document.getElementById('time-in-area').textContent = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                // Use the time field that's already calculated in backend
+                document.getElementById('time-in-area').textContent = firstAreaInfo.time || '00:00:00';
             } else {
                 document.getElementById('current-area-name').textContent = data.warehouse_filter || 'All Areas';
                 document.getElementById('time-in-area').textContent = '00:00:00';
@@ -1078,6 +1186,23 @@
             forkliftPaths = {};
             
             console.log(`✅ Cleared ${pathCount} polyline paths`);
+        }
+
+        // Function to clear tracking cache for fresh data
+        async function clearTrackingCache(warehouseName, startDate = null, endDate = null) {
+            try {
+                let queryParams = [`warehouse=${warehouseName}`];
+                if (startDate) queryParams.push(`start_date=${startDate}`);
+                if (endDate) queryParams.push(`end_date=${endDate}`);
+                
+                const queryString = queryParams.join('&');
+                
+                await fetch(`/forklift/tracking/clear-cache?${queryString}`);
+                console.log('🧹 Cache cleared for consistent data');
+            } catch (error) {
+                console.warn('⚠️ Could not clear cache:', error);
+                // Continue anyway, not critical
+            }
         }
 
         function showLoadingState(show) {
@@ -1431,9 +1556,19 @@
         }
 
         function startRealTimeUpdates() {
+            // Clear existing interval first
+            if (trackingInterval) {
+                clearInterval(trackingInterval);
+            }
+            
             trackingInterval = setInterval(() => {
-                updateForkliftPositions();
-                loadDashboardStats();
+                // Only update if filter is not active
+                if (!isFilterActive) {
+                    updateForkliftPositions();
+                    loadDashboardStats();
+                } else {
+                    console.log('⏸️ Auto-update paused - filter is active');
+                }
             }, 5000); // Update every 5 seconds for more responsive GPS tracking
         }
 
@@ -1940,6 +2075,12 @@
             initializeMap();
             setInterval(updateTime, 1000);
             updateTime();
+            
+            // Initialize button states (start with filter inactive)
+            updateFilterButtons();
+            
+            // Start in real-time mode without applying filter initially
+            console.log('🚀 Starting in real-time mode');
         });
 
         window.addEventListener('beforeunload', function() {
