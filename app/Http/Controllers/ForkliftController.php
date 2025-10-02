@@ -25,8 +25,8 @@ class ForkliftController extends Controller
         // Sync fresh GPS data before returning positions
         $this->syncAllForkliftData();
         
-        // Build query with optional warehouse filter
-        $query = Forklift::with(['latestLocation', 'currentArea']);
+        // Build query with optional warehouse filter - use TODAY's data only
+        $query = Forklift::with(['todayLatestLocation', 'currentArea']);
         
         // Apply warehouse filter if provided
         if ($request->has('warehouse_id') && $request->warehouse_id !== '') {
@@ -36,10 +36,10 @@ class ForkliftController extends Controller
         // Get forklifts with necessary relationships in a single query
         $forklifts = $query->get();
         
+        \Log::info("Fetching positions for date: " . today()->format('Y-m-d'));
+
         return response()->json($forklifts->map(function ($forklift) {
-            $location = $forklift->latestLocation;
-            
-            // Always ensure the area information is included
+            $location = $forklift->todayLatestLocation;            // Always ensure the area information is included
             $areaName = $forklift->currentArea ? $forklift->currentArea->name : null;
             
             // Use GPS coordinates from forklift table (most current) or fall back to location table
@@ -768,17 +768,26 @@ class ForkliftController extends Controller
 
             // Apply date filtering if provided
             if ($startDate && $endDate) {
-                $locationsQuery->whereBetween('gps_timestamp', [
-                    $startDate . ' 00:00:00',
-                    $endDate . ' 23:59:59'
-                ]);
+                // Use exact date range with proper time bounds
+                $startDateTime = $startDate . ' 00:00:00';
+                $endDateTime = $endDate . ' 23:59:59';
+                
+                $locationsQuery->whereBetween('gps_timestamp', [$startDateTime, $endDateTime]);
+                
+                \Log::info("Date filter applied: {$startDateTime} to {$endDateTime}");
             } elseif ($startDate) {
                 $locationsQuery->whereDate('gps_timestamp', '>=', $startDate);
             } elseif ($endDate) {
                 $locationsQuery->whereDate('gps_timestamp', '<=', $endDate);
             } else {
-                // Default to last 7 days if no date filter provided
-                $locationsQuery->where('gps_timestamp', '>=', now()->subDays(7));
+                // Default to TODAY ONLY if no date filter provided
+                $today = now()->format('Y-m-d');
+                $locationsQuery->whereBetween('gps_timestamp', [
+                    $today . ' 00:00:00',
+                    $today . ' 23:59:59'
+                ]);
+                
+                \Log::info("No date filter provided - showing TODAY only: {$today}");
             }
 
             $selectedArea = null;

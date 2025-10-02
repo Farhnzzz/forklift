@@ -48,6 +48,13 @@ class Forklift extends Model
         return $this->hasOne(ForkliftLocation::class)->latest();
     }
 
+    public function todayLatestLocation()
+    {
+        return $this->hasOne(ForkliftLocation::class)
+            ->whereDate('gps_timestamp', today())
+            ->latest('gps_timestamp');
+    }
+
     public function todayStops()
     {
         return $this->hasMany(ForkliftLocation::class)
