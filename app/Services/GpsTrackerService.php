@@ -55,6 +55,117 @@ class GpsTrackerService
     }
 
     /**
+     * Get only new GPS data that hasn't been synced yet
+     */
+    public function getNewDeviceData($deviceId)
+    {
+        try {
+            // Get latest GPS timestamp from database for this device
+            $forklift = \App\Models\Forklift::where('gps_device_id', $deviceId)->first();
+            $lastSyncedTimestamp = null;
+            
+            if ($forklift && $forklift->latestLocation) {
+                $lastSyncedTimestamp = $forklift->latestLocation->gps_timestamp;
+            }
+
+            // Get all GPS data from API
+            $allGpsData = $this->getDeviceData($deviceId);
+            
+            if (!$allGpsData) {
+                return null;
+            }
+
+            // Filter out data that we already have
+            return $this->filterNewGpsData($allGpsData, $lastSyncedTimestamp);
+            
+        } catch (\Exception $e) {
+            Log::error("Exception while fetching new GPS data for device {$deviceId}: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Filter GPS data to only include new records
+     */
+    private function filterNewGpsData($gpsData, $lastSyncedTimestamp)
+    {
+        // Handle the actual API response format: {"success":true,"data":[...]}
+        $dataArray = [];
+        if (isset($gpsData['success']) && $gpsData['success'] && isset($gpsData['data'])) {
+            $dataArray = $gpsData['data'];
+        } elseif (is_array($gpsData)) {
+            $dataArray = $gpsData;
+        } else {
+            return null;
+        }
+
+        if (empty($dataArray)) {
+            return null;
+        }
+
+        // Get current date in Y-m-d format
+        $today = date('Y-m-d');
+        $yesterday = date('Y-m-d', strtotime('-1 day'));
+
+        // Filter out data older than yesterday first
+        $recentData = array_filter($dataArray, function($record) use ($yesterday, $today) {
+            if (!isset($record['created_at'])) {
+                return false;
+            }
+            
+            $recordDate = date('Y-m-d', strtotime($record['created_at']));
+            return $recordDate >= $yesterday; // Only today and yesterday
+        });
+
+        if (empty($recentData)) {
+            return null; // No recent data
+        }
+
+        // Sort by timestamp (newest first)
+        usort($recentData, function($a, $b) {
+            $timeA = isset($a['created_at']) ? strtotime($a['created_at']) : 0;
+            $timeB = isset($b['created_at']) ? strtotime($b['created_at']) : 0;
+            return $timeB - $timeA;
+        });
+
+        // Get the absolute latest record from filtered data
+        $latestRecord = reset($recentData);
+        
+        if (!$latestRecord || !isset($latestRecord['created_at'])) {
+            return null;
+        }
+
+        // If no last synced timestamp, return latest record if it's from today
+        if (!$lastSyncedTimestamp) {
+            $recordDate = date('Y-m-d', strtotime($latestRecord['created_at']));
+            if ($recordDate === $today) {
+                return [
+                    'success' => true,
+                    'data' => [$latestRecord]
+                ];
+            }
+            return null; // Don't sync old data
+        }
+
+        // Convert last synced timestamp to comparable format
+        $lastSyncedTime = strtotime($lastSyncedTimestamp);
+        $latestRecordTime = strtotime($latestRecord['created_at']);
+
+        // Only return if the latest record is newer than what we have AND from today
+        if ($latestRecordTime > $lastSyncedTime) {
+            $recordDate = date('Y-m-d', strtotime($latestRecord['created_at']));
+            if ($recordDate === $today) {
+                return [
+                    'success' => true,
+                    'data' => [$latestRecord]
+                ];
+            }
+        }
+
+        return null; // No new data or data is too old
+    }
+
+    /**
      * Get cached GPS data or fetch fresh data
      */
     public function getCachedDeviceData($deviceId, $cacheMinutes = 1)
@@ -95,6 +206,28 @@ class GpsTrackerService
         // Convert course to heading (course is 0-360 degrees)
         $heading = isset($latestPoint['course']) ? (int)$latestPoint['course'] : 0;
 
+        // Handle timestamp conversion properly
+        $timestamp = $latestPoint['created_at'] ?? null;
+        if ($timestamp) {
+            try {
+                // Convert timestamp to proper format, assuming API provides WIB (UTC+7)
+                $carbonTimestamp = \Carbon\Carbon::parse($timestamp);
+                
+                // If timestamp doesn't have timezone info, assume it's WIB (UTC+7)
+                if (!$carbonTimestamp->getTimezone() || $carbonTimestamp->getTimezone()->getName() === 'UTC') {
+                    $carbonTimestamp = \Carbon\Carbon::parse($timestamp, 'Asia/Jakarta');
+                }
+                
+                // Convert to UTC for database storage
+                $timestamp = $carbonTimestamp->utc()->toISOString();
+            } catch (\Exception $e) {
+                $timestamp = now()->toISOString();
+                Log::warning("Failed to parse GPS timestamp for device {$deviceId}: " . $e->getMessage());
+            }
+        } else {
+            $timestamp = now()->toISOString();
+        }
+
         // Transform the data structure based on the actual API response format
         return [
             'device_id' => $deviceId,
@@ -102,7 +235,7 @@ class GpsTrackerService
             'longitude' => (float)($latestPoint['longitude'] ?? 0),
             'speed' => (float)($latestPoint['speed'] ?? 0),
             'heading' => $heading,
-            'timestamp' => $latestPoint['created_at'] ?? now()->toISOString(),
+            'timestamp' => $timestamp,
             'raw_data' => $latestPoint
         ];
     }
@@ -281,7 +414,7 @@ class GpsTrackerService
             return 'offline';
         }
 
-        // Check if data is recent
+        // Check if data is recent (within 5 minutes)
         if (!$this->isDataRecent($gpsData, 5)) {
             return 'offline';
         }
@@ -289,9 +422,11 @@ class GpsTrackerService
         // Check speed to determine if active or idle
         $speed = $gpsData['speed'] ?? 0;
         
-        if ($speed > 0.5) {
+        if ($speed > 1.0) {
             return 'active';
         } else {
+            // For idle/stopped status, we need to check if forklift has been stationary
+            // This will be determined in the command based on location history
             return 'idle';
         }
     }

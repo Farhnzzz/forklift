@@ -6,7 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Forklift;
 use App\Models\ForkliftLocation;
 use App\Services\GpsTrackerService;
+use Carbon\Carbon;
+use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class ForkliftController extends Controller
 {
@@ -90,7 +93,7 @@ class ForkliftController extends Controller
         foreach ($forklifts as $forklift) {
             try {
                 $this->syncForkliftData($forklift);
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 \Log::error("Error syncing forklift {$forklift->unit_id}: " . $e->getMessage());
             }
         }
@@ -105,12 +108,11 @@ class ForkliftController extends Controller
             return;
         }
 
-        // Get GPS data with cache (1 minute cache)
-        $gpsData = $this->gpsService->getCachedDeviceData($forklift->gps_device_id, 1);
+        // Get only new GPS data that hasn't been synced yet (using improved filtering)
+        $gpsData = $this->gpsService->getNewDeviceData($forklift->gps_device_id);
         
         if (!$gpsData) {
-            // Mark as offline if no GPS data
-            $forklift->update(['status' => 'offline']);
+            // No new GPS data available, don't change status
             return;
         }
 
@@ -121,14 +123,43 @@ class ForkliftController extends Controller
             return;
         }
 
-        // Check if this is new data (avoid duplicates)
+        // Check if this GPS data already exists based on gps_timestamp
+        $gpsTimestamp = $transformedData['timestamp'];
+        $gpsTime = strtotime($gpsTimestamp);
+        $existingLocation = ForkliftLocation::where('forklift_id', $forklift->id)
+            ->where('gps_timestamp', $gpsTimestamp)
+            ->first();
+        
+        if ($existingLocation) {
+            return; // GPS data already exists
+        }
+
+        // Additional check: don't sync data older than today
+        $todayStart = strtotime('today');
+        
+        if ($gpsTime < $todayStart) {
+            return; // Skip old data
+        }
+
+        // Check if this is duplicate data based on coordinates and time
         $latestLocation = $forklift->latestLocation;
-        if ($latestLocation && 
-            abs($latestLocation->latitude - $transformedData['latitude']) < 0.0001 &&
-            abs($latestLocation->longitude - $transformedData['longitude']) < 0.0001 &&
-            $latestLocation->created_at > now()->subMinutes(1)) {
+        if ($latestLocation && $latestLocation->gps_timestamp) {
+            $timeDiff = abs(strtotime($latestLocation->gps_timestamp) - $gpsTime);
+            $coordinateDiff = abs($latestLocation->latitude - $transformedData['latitude']) + 
+                            abs($latestLocation->longitude - $transformedData['longitude']);
             
-            return; // No new data
+            // If same coordinates (within 10m) and within 5 minutes, skip
+            if ($coordinateDiff < 0.0001 && $timeDiff < 300) {
+                return; // No new position data
+            }
+        }
+
+        // Final check: ensure we're not syncing data older than what we already have
+        if ($latestLocation && $latestLocation->gps_timestamp) {
+            $latestTime = strtotime($latestLocation->gps_timestamp);
+            if ($gpsTime <= $latestTime) {
+                return; // Skip older GPS data
+            }
         }
 
         // Update forklift area first to get the correct area_id
@@ -137,6 +168,9 @@ class ForkliftController extends Controller
         // Refresh forklift to get updated area_id
         $forklift->refresh();
 
+        // Determine if forklift is stopped (no movement for 10 minutes)
+        $isStoppedStatus = $this->determineStoppedStatus($transformedData['timestamp']);
+
         // Create new location record with correct area_id
         $location = ForkliftLocation::create([
             'forklift_id' => $forklift->id,
@@ -144,10 +178,10 @@ class ForkliftController extends Controller
             'longitude' => $transformedData['longitude'],
             'speed' => $transformedData['speed'],
             'heading' => $transformedData['heading'],
-            'is_stopped' => $transformedData['speed'] < 0.5,
+            'is_stopped' => $isStoppedStatus,
             'area_id' => $forklift->current_area_id, // Set area_id from forklift
             'gps_timestamp' => $transformedData['timestamp'],
-            'raw_gps_data' => $transformedData['raw_data']
+            'raw_gps_data' => json_encode($transformedData['raw_data'])
         ]);
 
         // Update forklift status and current data
@@ -388,7 +422,7 @@ class ForkliftController extends Controller
                 } else {
                     $error = "No geojson data";
                 }
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 $error = $e->getMessage();
             }
             
@@ -437,7 +471,7 @@ class ForkliftController extends Controller
                 if (!empty($gpsTrackHistory)) {
                     return response()->json($gpsTrackHistory);
                 }
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 \Log::error("Error fetching GPS track history for {$unitId}: " . $e->getMessage());
             }
         }
@@ -518,6 +552,9 @@ class ForkliftController extends Controller
         $areaStops = $forklift->current_area_id ? 
             $todayLocations->where('area_id', $forklift->current_area_id)->where('is_stopped', true)->count() : 0;
 
+        // Total data points for today
+        $dataPoints = $todayLocations->count();
+
         $stats = [
             'journey_time' => $journeyTime,
             'average_speed' => round($averageSpeed, 3),
@@ -525,7 +562,8 @@ class ForkliftController extends Controller
             'stops_count' => $stopsCount,
             'current_area' => $currentArea,
             'time_in_area' => $timeInArea,
-            'area_stops' => $areaStops
+            'area_stops' => $areaStops,
+            'data_points' => $dataPoints
         ];
         
         // Log stats for debugging
@@ -547,15 +585,17 @@ class ForkliftController extends Controller
         // Calculate operation hours based on actual movement/activity
         $operationHours = $this->calculateOperationTime();
 
-        // System uptime (mock value)
-        $systemUptime = 99.2;
+        // Get last GPS update time from the most recent location record
+        $lastGpsUpdate = ForkliftLocation::orderBy('gps_timestamp', 'desc')
+            ->first();
+        $lastGpsUpdateTime = $lastGpsUpdate ? $lastGpsUpdate->gps_timestamp : null;
 
         return response()->json([
             'active_forklifts' => $activeForklifts,
             'warehouse_areas' => $warehouseAreas,
             'total_stops' => $totalStops,
             'operation_hours' => $operationHours,
-            'system_uptime' => $systemUptime
+            'last_gps_update' => $lastGpsUpdateTime
         ]);
     }
 
@@ -611,7 +651,7 @@ class ForkliftController extends Controller
 
             return $operationHours;
 
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             \Log::error('Error calculating operation time: ' . $e->getMessage());
             
             // Fallback: calculate based on time span of activity
@@ -670,7 +710,7 @@ class ForkliftController extends Controller
                 'message' => 'GPS data synchronized successfully',
                 'timestamp' => now()->toDateTimeString()
             ]);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Error syncing GPS data: ' . $e->getMessage()
@@ -734,7 +774,7 @@ class ForkliftController extends Controller
                     'message' => 'No GPS data received from device'
                 ]);
             }
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return response()->json([
                 'success' => false,
                 'device_id' => $deviceId,
@@ -820,7 +860,7 @@ class ForkliftController extends Controller
 
             return response()->json($processedData);
 
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             \Log::error("Error filtering tracking data: " . $e->getMessage());
             return response()->json([
                 'error' => 'Failed to filter tracking data',
@@ -1051,5 +1091,34 @@ class ForkliftController extends Controller
         cache()->forget($cacheKey);
         
         return response()->json(['message' => 'Cache cleared successfully']);
+    }
+
+    /**
+     * Determine if forklift is stopped (no movement for 10 minutes)
+     * Check using last GPS timestamp from API data
+     */
+    private function determineStoppedStatus($gpsTime)
+    {
+        if (empty($gpsTime)) {
+            return false; // If no GPS time, assume not stopped
+        }
+
+        try {
+            // Create Carbon instance from GPS timestamp string
+            $gpsCarbon = Carbon::createFromFormat('Y-m-d H:i:s', $gpsTime);
+            $currentTime = Carbon::now();
+            
+            // Calculate difference in minutes
+            $diffInMinutes = $gpsCarbon->diffInMinutes($currentTime);
+            
+            // If last GPS update was more than 10 minutes ago, consider stopped
+            return $diffInMinutes >= 10;
+            
+        } catch (Exception $e) {
+            Log::warning("Error determining stopped status for GPS time: {$gpsTime}", [
+                'error' => $e->getMessage()
+            ]);
+            return false; // On error, assume not stopped
+        }
     }
 }
