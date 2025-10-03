@@ -16,6 +16,12 @@
     <!-- Font Awesome for icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
+    <!-- Date Range Picker -->
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/jquery/latest/jquery.min.js"></script>
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/momentjs/latest/moment.min.js"></script>
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.min.js"></script>
+    <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.css" />
+    
     <style>
         #map {
             height: 70vh;
@@ -430,6 +436,233 @@
                 max-height: 400px;
             }
         }
+
+        /* Date Range Picker Custom Styling */
+        .daterangepicker {
+            background: #1f2937 !important;
+            border: 1px solid #4b5563 !important;
+            color: #f9fafb !important;
+            border-radius: 12px !important;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.4) !important;
+            font-family: inherit !important;
+            z-index: 9999 !important;
+        }
+
+        /* Header styling */
+        .daterangepicker .drp-calendar {
+            background: #1f2937 !important;
+        }
+
+        .daterangepicker .calendar-table {
+            background: transparent !important;
+            border: none !important;
+        }
+
+        /* Month/Year headers */
+        .daterangepicker th.month {
+            background: #374151 !important;
+            color: #f9fafb !important;
+            font-weight: 600 !important;
+            border-radius: 8px 8px 0 0 !important;
+            padding: 8px !important;
+        }
+
+        /* Day headers */
+        .daterangepicker .calendar-table th {
+            background: #4b5563 !important;
+            color: #d1d5db !important;
+            font-weight: 500 !important;
+            font-size: 12px !important;
+            padding: 6px !important;
+            border: none !important;
+        }
+
+        /* Calendar cells */
+        .daterangepicker .calendar-table td {
+            background: transparent !important;
+            color: #f9fafb !important;
+            border: none !important;
+            padding: 0 !important;
+            font-size: 13px !important;
+        }
+
+        .daterangepicker .calendar-table td.available {
+            background: transparent !important;
+            color: #f9fafb !important;
+            border-radius: 6px !important;
+            margin: 1px !important;
+            transition: all 0.2s ease !important;
+        }
+
+        .daterangepicker .calendar-table td.available:hover {
+            background: #374151 !important;
+            color: #ffffff !important;
+            transform: scale(1.05) !important;
+        }
+
+        /* Today's date */
+        .daterangepicker .calendar-table td.today {
+            background: #065f46 !important;
+            color: #ffffff !important;
+            font-weight: 600 !important;
+        }
+
+        /* Selected dates */
+        .daterangepicker .calendar-table td.active {
+            background: #3b82f6 !important;
+            color: #ffffff !important;
+            font-weight: 600 !important;
+        }
+
+        .daterangepicker .calendar-table td.active:hover {
+            background: #2563eb !important;
+            color: #ffffff !important;
+        }
+
+        /* Start and end date styling */
+        .daterangepicker .calendar-table td.start-date {
+            background: #3b82f6 !important;
+            color: #ffffff !important;
+            border-radius: 6px 0 0 6px !important;
+        }
+
+        .daterangepicker .calendar-table td.end-date {
+            background: #3b82f6 !important;
+            color: #ffffff !important;
+            border-radius: 0 6px 6px 0 !important;
+        }
+
+        .daterangepicker .calendar-table td.start-date.end-date {
+            border-radius: 6px !important;
+        }
+
+        /* In-range dates */
+        .daterangepicker .calendar-table td.in-range {
+            background: rgba(59, 130, 246, 0.2) !important;
+            color: #f9fafb !important;
+            border-radius: 0 !important;
+        }
+
+        /* Off/disabled dates */
+        .daterangepicker .calendar-table td.off {
+            background: transparent !important;
+            color: #6b7280 !important;
+        }
+
+        /* Quick ranges sidebar */
+        .daterangepicker .ranges {
+            background: #374151 !important;
+            border-right: 1px solid #4b5563 !important;
+            border-radius: 12px 0 0 12px !important;
+        }
+
+        .daterangepicker .ranges ul {
+            list-style: none !important;
+            margin: 0 !important;
+            padding: 8px !important;
+        }
+
+        .daterangepicker .ranges li {
+            background: transparent !important;
+            color: #d1d5db !important;
+            font-weight: 500 !important;
+            font-size: 13px !important;
+            padding: 8px 12px !important;
+            border-radius: 6px !important;
+            margin: 2px 0 !important;
+            cursor: pointer !important;
+            transition: all 0.2s ease !important;
+        }
+
+        .daterangepicker .ranges li:hover {
+            background: #4b5563 !important;
+            color: #ffffff !important;
+            transform: translateX(2px) !important;
+        }
+
+        .daterangepicker .ranges li.active {
+            background: #3b82f6 !important;
+            color: #ffffff !important;
+            font-weight: 600 !important;
+        }
+
+        /* Action buttons */
+        .daterangepicker .drp-buttons {
+            background: #374151 !important;
+            border-top: 1px solid #4b5563 !important;
+            border-radius: 0 0 12px 12px !important;
+            padding: 12px !important;
+            text-align: right !important;
+        }
+
+        .daterangepicker .drp-buttons .btn {
+            background: #6b7280 !important;
+            color: #ffffff !important;
+            border: none !important;
+            border-radius: 6px !important;
+            padding: 6px 16px !important;
+            font-size: 12px !important;
+            font-weight: 500 !important;
+            margin-left: 8px !important;
+            transition: all 0.2s ease !important;
+            cursor: pointer !important;
+        }
+
+        .daterangepicker .drp-buttons .btn.applyBtn {
+            background: #3b82f6 !important;
+        }
+
+        .daterangepicker .drp-buttons .btn:hover {
+            transform: translateY(-1px) !important;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2) !important;
+        }
+
+        .daterangepicker .drp-buttons .btn.applyBtn:hover {
+            background: #2563eb !important;
+        }
+
+        /* Input field styling */
+        #daterange-picker {
+            cursor: pointer !important;
+            min-width: 180px !important;
+            text-align: center !important;
+            font-size: 12px !important;
+            font-weight: 500 !important;
+            transition: all 0.2s ease !important;
+        }
+
+        #daterange-picker:hover {
+            background: rgba(255, 255, 255, 0.1) !important;
+        }
+
+        /* Navigation arrows */
+        .daterangepicker .prev, 
+        .daterangepicker .next {
+            background: #4b5563 !important;
+            color: #f9fafb !important;
+            border: none !important;
+            border-radius: 4px !important;
+            padding: 4px 8px !important;
+            font-size: 12px !important;
+            transition: all 0.2s ease !important;
+        }
+
+        .daterangepicker .prev:hover, 
+        .daterangepicker .next:hover {
+            background: #6b7280 !important;
+            transform: scale(1.1) !important;
+        }
+
+        /* Month/Year dropdowns */
+        .daterangepicker select.monthselect, 
+        .daterangepicker select.yearselect {
+            background: #4b5563 !important;
+            color: #f9fafb !important;
+            border: 1px solid #6b7280 !important;
+            border-radius: 4px !important;
+            padding: 2px 4px !important;
+            font-size: 12px !important;
+        }
     </style>
 </head>
 <body class="bg-gradient-to-br from-gray-50 via-blue-50 to-indigo-100 min-h-screen">
@@ -503,16 +736,8 @@
                         <div class="stats-card px-3 py-2 rounded-lg">
                             <div class="flex items-center text-sm">
                                 <i class="fas fa-calendar-alt mr-2 text-blue-200"></i>
-                                <input type="date" id="start-date" class="bg-transparent text-white font-medium border-none outline-none text-sm" 
-                                       value="{{ date('Y-m-d') }}" title="Start Date">
-                            </div>
-                        </div>
-                        
-                        <div class="stats-card px-3 py-2 rounded-lg">
-                            <div class="flex items-center text-sm">
-                                <i class="fas fa-calendar-check mr-2 text-blue-200"></i>
-                                <input type="date" id="end-date" class="bg-transparent text-white font-medium border-none outline-none text-sm" 
-                                       value="{{ date('Y-m-d') }}" title="End Date">
+                                <input type="text" id="daterange-picker" class="bg-transparent text-white font-medium border-none outline-none text-sm cursor-pointer" 
+                                       value="{{ date('m/d/Y') }} - {{ date('m/d/Y') }}" title="Select Date Range" readonly>
                             </div>
                         </div>
                         
@@ -600,30 +825,6 @@
                         </div>
                     </div>
 
-                    <!-- Total Journey Widget -->
-                    <div class="tracking-widget bg-gradient-to-br from-blue-500 to-blue-600 text-white rounded-xl shadow-lg p-4 compact-widget">
-                        <div class="flex items-center mb-3">
-                            <div class="widget-icon bg-white bg-opacity-20 text-white mr-3">
-                                <i class="fas fa-route text-base"></i>
-                            </div>
-                            <h3 class="text-base font-bold">Total Journey</h3>
-                        </div>
-                        <div class="space-y-2">
-                            <div class="flex justify-between items-center">
-                                <span class="text-blue-100 text-xs">Distance</span>
-                                <span id="journey-distance" class="text-sm font-bold text-yellow-200">0.0 km</span>
-                            </div>
-                            <div class="flex justify-between items-center">
-                                <span class="text-blue-100 text-xs">Time</span>
-                                <span id="journey-time" class="text-sm font-bold">00:00:00</span>
-                            </div>
-                            <div class="flex justify-between items-center">
-                                <span class="text-blue-100 text-xs">Data Points</span>
-                                <span id="journey-points" class="text-sm font-bold">0</span>
-                            </div>
-                        </div>
-                    </div>
-
                     <!-- Area Info Widget -->
                     <div class="tracking-widget bg-gradient-to-br from-purple-500 to-purple-600 text-white rounded-xl shadow-lg p-4 compact-widget">
                         <div class="flex items-center mb-3">
@@ -645,19 +846,11 @@
                                 <span class="text-purple-100 text-xs">Stops</span>
                                 <span id="area-stops" class="text-xs font-semibold">3</span>
                             </div>
-                        </div>
-                    </div>
-
-                    <!-- Stops Counter Widget -->
-                    <div class="tracking-widget bg-gradient-to-br from-orange-500 to-orange-600 text-white rounded-xl shadow-lg p-4 compact-widget">
-                        <div class="flex items-center mb-3">
-                            <div class="widget-icon bg-white bg-opacity-20 text-white mr-3">
-                                <i class="fas fa-pause text-base"></i>
+                            <div class="flex justify-between items-center">
+                                <span class="text-purple-100 text-xs">Data Points</span>
+                                <span id="journey-points" class="text-xs font-bold text-yellow-200">0</span>
                             </div>
-                            <h3 class="text-base font-bold">Stops Today</h3>
                         </div>
-                        <div id="stops-count" class="text-2xl font-bold mb-1">1</div>
-                        <div class="text-orange-100 text-xs font-medium">Total stops in areas</div>
                     </div>
                 </div>
             </div>
@@ -731,10 +924,10 @@
                     </div>
                 </div>
                 <div class="text-center col-span-2 lg:col-span-1">
-                    <div id="system-uptime" class="text-2xl lg:text-3xl font-bold text-red-600 mb-1">99.2%</div>
-                    <div class="text-gray-600 text-xs lg:text-sm font-medium mb-2">System Uptime</div>
-                    <div class="progress-bar bg-red-100">
-                        <div class="progress-fill bg-red-500" style="width: 99%"></div>
+                    <div id="last-gps-update" class="text-2xl lg:text-3xl font-bold text-green-600 mb-1">Just now</div>
+                    <div class="text-gray-600 text-xs lg:text-sm font-medium mb-2">Last GPS Update</div>
+                    <div class="progress-bar bg-green-100">
+                        <div id="gps-freshness-bar" class="progress-fill bg-green-500" style="width: 100%"></div>
                     </div>
                 </div>
             </div>
@@ -946,16 +1139,47 @@
             }
         }
 
+        // Initialize date range picker
+        function initializeDateRangePicker() {
+            $('#daterange-picker').daterangepicker({
+                startDate: moment(),
+                endDate: moment(),
+                ranges: {
+                   'Today': [moment(), moment()],
+                   'Yesterday': [moment().subtract(1, 'days'), moment().subtract(1, 'days')],
+                   'Last 7 Days': [moment().subtract(6, 'days'), moment()],
+                   'Last 30 Days': [moment().subtract(29, 'days'), moment()],
+                   'This Month': [moment().startOf('month'), moment().endOf('month')],
+                   'Last Month': [moment().subtract(1, 'month').startOf('month'), moment().subtract(1, 'month').endOf('month')]
+                },
+                locale: {
+                    format: 'MM/DD/YYYY'
+                },
+                showDropdowns: true,
+                showWeekNumbers: true,
+                timePicker: false,
+                autoApply: false,
+                alwaysShowCalendars: true,
+                opens: 'left'
+            });
+
+            // Event listener for date range changes
+            $('#daterange-picker').on('apply.daterangepicker', function(ev, picker) {
+                console.log('📅 Date range selected:', picker.startDate.format('YYYY-MM-DD'), 'to', picker.endDate.format('YYYY-MM-DD'));
+            });
+        }
+
         // Apply date and warehouse filter
         async function applyDateFilter() {
             const warehouseName = document.getElementById('warehouse-filter').value;
-            const startDate = document.getElementById('start-date').value;
-            const endDate = document.getElementById('end-date').value;
+            const dateRangePicker = $('#daterange-picker').data('daterangepicker');
             
-            // Validate date range
-            if (startDate && endDate && new Date(startDate) > new Date(endDate)) {
-                alert('Start date cannot be later than end date!');
-                return;
+            let startDate = null;
+            let endDate = null;
+            
+            if (dateRangePicker) {
+                startDate = dateRangePicker.startDate.format('YYYY-MM-DD');
+                endDate = dateRangePicker.endDate.format('YYYY-MM-DD');
             }
             
             await applyWarehouseFilter(warehouseName, startDate, endDate);
@@ -1038,18 +1262,30 @@
             }
             currentSelectedArea = null;
             
+            // Clear any cached data
+            const todayStr = new Date().toISOString().split('T')[0];
+            clearTrackingCache('all', todayStr, todayStr);
+            
             // Resume real-time updates
             startRealTimeUpdates();
             
             // Reset form to default values (TODAY only)
             document.getElementById('warehouse-filter').value = 'all';
-            document.getElementById('start-date').value = new Date().toISOString().split('T')[0];
-            document.getElementById('end-date').value = new Date().toISOString().split('T')[0];
+            
+            // Reset date range picker to today
+            const todayMoment = moment();
+            $('#daterange-picker').data('daterangepicker').setStartDate(todayMoment);
+            $('#daterange-picker').data('daterangepicker').setEndDate(todayMoment);
+            $('#daterange-picker').val(todayMoment.format('MM/DD/YYYY') + ' - ' + todayMoment.format('MM/DD/YYYY'));
             
             // Update button visibility
             updateFilterButtons();
             
-            console.log('✅ Filter reset complete');
+            // Force reload today's data immediately
+            updateForkliftPositions();
+            loadDashboardStats();
+            
+            console.log('✅ Filter reset complete - showing today\'s data');
         }
 
         // Function to update button visibility based on filter status
@@ -1120,16 +1356,12 @@
             const speedPercent = Math.min((data.speed.current / 10) * 100, 100); // Assuming max speed 10 km/h
             document.getElementById('speed-indicator').style.width = `${speedPercent}%`;
             
-            // Update journey widgets
-            document.getElementById('journey-distance').textContent = `${data.journey.total_distance} km`;
-            document.getElementById('journey-time').textContent = data.journey.total_time;
-            document.getElementById('journey-points').textContent = data.journey.points_count;
-            
-            // Update area info widget
+            // Update area info widget (now contains all info including data points)
             if (data.area_info && data.area_info.length > 0) {
                 const firstAreaInfo = data.area_info[0];
                 document.getElementById('current-area-name').textContent = firstAreaInfo.area_name;
                 document.getElementById('area-stops').textContent = firstAreaInfo.stops;
+                document.getElementById('journey-points').textContent = data.journey.points_count;
                 
                 // Use the time field that's already calculated in backend
                 document.getElementById('time-in-area').textContent = firstAreaInfo.time || '00:00:00';
@@ -1137,11 +1369,8 @@
                 document.getElementById('current-area-name').textContent = data.warehouse_filter || 'All Areas';
                 document.getElementById('time-in-area').textContent = '00:00:00';
                 document.getElementById('area-stops').textContent = '0';
+                document.getElementById('journey-points').textContent = data.journey.points_count || '0';
             }
-            
-            // Update total stops
-            document.getElementById('stops-count').textContent = data.total_stops;
-            document.getElementById('total-stops').textContent = data.total_stops;
         }
 
         function highlightSelectedArea(selectedArea) {
@@ -1677,9 +1906,6 @@
                 
                 const stats = await response.json();
                 console.log('Received forklift stats:', stats);
-
-                // Update Journey widget
-                document.getElementById('journey-time').textContent = stats.journey_time || '00:00:00';
                 
                 // Update Speed widget
                 const avgSpeed = parseFloat(stats.average_speed || 0);
@@ -1693,9 +1919,7 @@
                 document.getElementById('current-area-name').textContent = currentArea;
                 document.getElementById('time-in-area').textContent = stats.time_in_area || '00:00:00';
                 document.getElementById('area-stops').textContent = stats.area_stops || 0;
-                
-                // Update Stops Today widget
-                document.getElementById('stops-count').textContent = stats.stops_count || 0;
+                document.getElementById('journey-points').textContent = stats.data_points || 0;
                 
                 // Update speed indicator (adjusted for new speed range 0-5 km/h)
                 const speedPercentage = Math.min(100, (currentSpeed / 5) * 100);
@@ -1710,6 +1934,7 @@
                     area: currentArea,
                     timeInArea: stats.time_in_area,
                     areaStops: stats.area_stops,
+                    dataPoints: stats.data_points,
                     currentSpeed: currentSpeed
                 });
                 
@@ -1719,6 +1944,7 @@
                 document.getElementById('current-area-name').textContent = 'Unknown';
                 document.getElementById('time-in-area').textContent = '00:00:00';
                 document.getElementById('area-stops').textContent = '0';
+                document.getElementById('journey-points').textContent = '0';
             }
         }
 
@@ -1734,11 +1960,58 @@
                 document.getElementById('warehouse-areas').textContent = overview.warehouse_areas || '0';
                 document.getElementById('total-stops').textContent = overview.total_stops || '0';
                 document.getElementById('operation-hours').textContent = (overview.operation_hours || 0).toFixed(1) + 'h';
-                document.getElementById('system-uptime').textContent = (overview.system_uptime || 99.0).toFixed(1) + '%';
+                
+                // Update Last GPS Update
+                updateLastGpsUpdate(overview.last_gps_update);
                 
             } catch (error) {
                 console.error('Error loading dashboard stats:', error);
             }
+        }
+
+        function updateLastGpsUpdate(lastUpdateTime) {
+            const lastGpsElement = document.getElementById('last-gps-update');
+            const freshnessBar = document.getElementById('gps-freshness-bar');
+            
+            if (!lastUpdateTime) {
+                lastGpsElement.textContent = 'No data';
+                freshnessBar.style.width = '0%';
+                freshnessBar.className = 'progress-fill bg-red-500';
+                return;
+            }
+            
+            const now = new Date();
+            const lastUpdate = new Date(lastUpdateTime);
+            const diffInMinutes = Math.floor((now - lastUpdate) / (1000 * 60));
+            
+            let displayText, barWidth, barColor;
+            
+            if (diffInMinutes < 1) {
+                displayText = 'Just now';
+                barWidth = 100;
+                barColor = 'bg-green-500';
+            } else if (diffInMinutes < 5) {
+                displayText = `${diffInMinutes}m ago`;
+                barWidth = 80;
+                barColor = 'bg-green-500';
+            } else if (diffInMinutes < 15) {
+                displayText = `${diffInMinutes}m ago`;
+                barWidth = 60;
+                barColor = 'bg-yellow-500';
+            } else if (diffInMinutes < 60) {
+                displayText = `${diffInMinutes}m ago`;
+                barWidth = 30;
+                barColor = 'bg-orange-500';
+            } else {
+                const hours = Math.floor(diffInMinutes / 60);
+                displayText = `${hours}h ago`;
+                barWidth = 10;
+                barColor = 'bg-red-500';
+            }
+            
+            lastGpsElement.textContent = displayText;
+            freshnessBar.style.width = `${barWidth}%`;
+            freshnessBar.className = `progress-fill ${barColor}`;
         }
 
         function updateTime() {
@@ -2078,6 +2351,9 @@
             
             // Initialize button states (start with filter inactive)
             updateFilterButtons();
+            
+            // Initialize date range picker
+            initializeDateRangePicker();
             
             // Start in real-time mode without applying filter initially
             console.log('🚀 Starting in real-time mode');
