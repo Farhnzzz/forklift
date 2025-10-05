@@ -875,10 +875,6 @@
                                     <span class="text-xs font-medium text-gray-700">Active</span>
                                 </div>
                                 <div class="flex items-center stats-card px-2 py-1 rounded-lg">
-                                    <div class="w-2 h-2 bg-yellow-500 rounded-full mr-2"></div>
-                                    <span class="text-xs font-medium text-gray-700">Idle</span>
-                                </div>
-                                <div class="flex items-center stats-card px-2 py-1 rounded-lg">
                                     <div class="w-2 h-2 bg-red-500 rounded-full mr-2"></div>
                                     <span class="text-xs font-medium text-gray-700">Offline</span>
                                 </div>
@@ -1555,8 +1551,7 @@
                 return;
             }
 
-            const iconColor = forklift.status === 'active' ? 'green' :
-                forklift.status === 'idle' ? 'yellow' : 'red';
+            const iconColor = forklift.status === 'active' ? 'green' : 'red';
 
             const marker = L.marker([lat, lng], {
                 icon: L.divIcon({
@@ -1671,8 +1666,7 @@
         }
 
         function updateMarkerPopup(marker, forklift) {
-            const iconColor = forklift.status === 'active' ? 'green' :
-                forklift.status === 'idle' ? 'yellow' : 'red';
+            const iconColor = forklift.status === 'active' ? 'green' : 'red';
                 
             const unitId = forklift.id || forklift.unit_id;
             const speed = parseFloat(forklift.speed || forklift.current_speed || 0);
@@ -1703,8 +1697,7 @@
             
             if (!marker || !forklift) return;
             
-            const iconColor = forklift.status === 'active' ? 'green' :
-                forklift.status === 'idle' ? 'yellow' : 'red';
+            const iconColor = forklift.status === 'active' ? 'green' : 'red';
             
             const unitId = forklift.id || forklift.unit_id;
 

@@ -28,6 +28,9 @@ class ForkliftController extends Controller
         // Sync fresh GPS data before returning positions
         $this->syncAllForkliftData();
         
+        // Update offline status for forklifts without recent updates
+        $this->updateOfflineStatus();
+        
         // Build query with optional warehouse filter - use TODAY's data only
         $query = Forklift::with(['todayLatestLocation', 'currentArea']);
         
@@ -96,6 +99,32 @@ class ForkliftController extends Controller
             } catch (Exception $e) {
                 \Log::error("Error syncing forklift {$forklift->unit_id}: " . $e->getMessage());
             }
+        }
+    }
+
+    /**
+     * Update status to offline for forklifts without recent updates
+     */
+    private function updateOfflineStatus()
+    {
+        // Consider forklift offline if no update for more than 5 minutes
+        $offlineThreshold = now()->subMinutes(5);
+        
+        $forklifts = Forklift::where('status', '!=', 'offline')
+            ->where(function($query) use ($offlineThreshold) {
+                $query->whereNull('last_active_at')
+                      ->orWhere('last_active_at', '<', $offlineThreshold);
+            })
+            ->get();
+
+        foreach ($forklifts as $forklift) {
+            $forklift->update(['status' => 'offline']);
+            \Log::info("Forklift {$forklift->unit_id} set to offline - no update since " . 
+                      ($forklift->last_active_at ?? 'never'));
+        }
+        
+        if ($forklifts->count() > 0) {
+            \Log::info("Updated {$forklifts->count()} forklifts to offline status");
         }
     }
 

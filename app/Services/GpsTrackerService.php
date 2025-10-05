@@ -419,15 +419,8 @@ class GpsTrackerService
             return 'offline';
         }
 
-        // Check speed to determine if active or idle
-        $speed = $gpsData['speed'] ?? 0;
-        
-        if ($speed > 1.0) {
-            return 'active';
-        } else {
-            // For idle/stopped status, we need to check if forklift has been stationary
-            // This will be determined in the command based on location history
-            return 'idle';
-        }
+        // Only active status when receiving GPS data
+        // Offline status will be determined by time-based check in controller
+        return 'active';
     }
 }
