@@ -852,6 +852,29 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- Total Stops Widget -->
+                    <div class="tracking-widget bg-gradient-to-br from-orange-500 to-orange-600 text-white rounded-xl shadow-lg p-4 compact-widget">
+                        <div class="flex items-center mb-3">
+                            <div class="widget-icon bg-white bg-opacity-20 text-white mr-3">
+                                <i class="fas fa-stop-circle text-base"></i>
+                            </div>
+                            <h3 class="text-base font-bold">Total Stops</h3>
+                        </div>
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center">
+                                <span class="text-orange-100 text-xs">Today</span>
+                                <span id="sidebar-total-stops" class="text-lg font-bold text-yellow-200">167</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-orange-100 text-xs">Duration</span>
+                                <span id="stops-duration" class="text-xs font-semibold">2.5h</span>
+                            </div>
+                            <div class="w-full bg-white bg-opacity-30 rounded-full h-2 mt-2">
+                                <div id="stops-indicator" class="bg-white bg-opacity-80 rounded-full h-2" style="width: 45%"></div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -890,7 +913,7 @@
 
         <!-- Compact Bottom Stats -->
         <div class="mt-6 bg-white bg-opacity-90 rounded-xl lg:rounded-2xl shadow-lg p-4 lg:p-6">
-            <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="text-center">
                     <div id="active-forklifts" class="text-2xl lg:text-3xl font-bold text-blue-600 mb-1">3</div>
                     <div class="text-gray-600 text-xs lg:text-sm font-medium mb-2">Active Forklifts</div>
@@ -906,20 +929,13 @@
                     </div>
                 </div>
                 <div class="text-center">
-                    <div id="total-stops" class="text-2xl lg:text-3xl font-bold text-orange-600 mb-1">167</div>
-                    <div class="text-gray-600 text-xs lg:text-sm font-medium mb-2">Total Stops</div>
-                    <div class="progress-bar bg-orange-100">
-                        <div class="progress-fill bg-orange-500" style="width: 45%"></div>
-                    </div>
-                </div>
-                <div class="text-center">
                     <div id="operation-hours" class="text-2xl lg:text-3xl font-bold text-purple-600 mb-1">8.5h</div>
                     <div class="text-gray-600 text-xs lg:text-sm font-medium mb-2">Operation Time</div>
                     <div class="progress-bar bg-purple-100">
                         <div class="progress-fill bg-purple-500" style="width: 70%"></div>
                     </div>
                 </div>
-                <div class="text-center col-span-2 lg:col-span-1">
+                <div class="text-center">
                     <div id="last-gps-update" class="text-2xl lg:text-3xl font-bold text-green-600 mb-1">Just now</div>
                     <div class="text-gray-600 text-xs lg:text-sm font-medium mb-2">Last GPS Update</div>
                     <div class="progress-bar bg-green-100">
@@ -1149,7 +1165,7 @@
                    'Last Month': [moment().subtract(1, 'month').startOf('month'), moment().subtract(1, 'month').endOf('month')]
                 },
                 locale: {
-                    format: 'MM/DD/YYYY'
+                    format: 'DD/MM/YYYY'
                 },
                 showDropdowns: true,
                 showWeekNumbers: true,
@@ -1214,6 +1230,9 @@
                 
                 filteredTrackingData = await response.json();
                 console.log('📊 Filtered tracking data received (fresh):', filteredTrackingData);
+                console.log('🏢 Warehouse filter in response:', filteredTrackingData.warehouse_filter);
+                console.log('📈 Speed data in response:', filteredTrackingData.speed);
+                console.log('📋 Area info in response:', filteredTrackingData.area_info);
                 
                 // Update map and widgets with filtered data
                 updateMapWithFilteredData(filteredTrackingData);
@@ -1272,7 +1291,7 @@
             const todayMoment = moment();
             $('#daterange-picker').data('daterangepicker').setStartDate(todayMoment);
             $('#daterange-picker').data('daterangepicker').setEndDate(todayMoment);
-            $('#daterange-picker').val(todayMoment.format('MM/DD/YYYY') + ' - ' + todayMoment.format('MM/DD/YYYY'));
+            $('#daterange-picker').val(todayMoment.format('DD/MM/YYYY') + ' - ' + todayMoment.format('DD/MM/YYYY'));
             
             // Update button visibility
             updateFilterButtons();
@@ -1305,6 +1324,11 @@
             
             // Clear existing polylines
             clearAllPaths();
+            
+            // Load path for active forklift when filter is applied (for historical view)
+            if (activeForkliftId && data.warehouse_filter !== 'all') {
+                loadForkliftPath(activeForkliftId);
+            }
             
             // Add filtered polyline if data exists
             if (data.polyline && data.polyline.length > 0) {
@@ -1342,31 +1366,93 @@
         }
 
         function updateWidgetsWithFilteredData(data) {
-            console.log('📊 Updating widgets with filtered data');
+            console.log('📊 Updating widgets with filtered data', data);
             
-            // Update speed widgets
-            document.getElementById('current-speed').textContent = `${data.speed.current} km/h`;
-            document.getElementById('avg-speed').textContent = `${data.speed.average} km/h`;
-            
-            // Update speed indicator bar
-            const speedPercent = Math.min((data.speed.current / 10) * 100, 100); // Assuming max speed 10 km/h
-            document.getElementById('speed-indicator').style.width = `${speedPercent}%`;
-            
-            // Update area info widget (now contains all info including data points)
-            if (data.area_info && data.area_info.length > 0) {
-                const firstAreaInfo = data.area_info[0];
-                document.getElementById('current-area-name').textContent = firstAreaInfo.area_name;
-                document.getElementById('area-stops').textContent = firstAreaInfo.stops;
-                document.getElementById('journey-points').textContent = data.journey.points_count;
-                
-                // Use the time field that's already calculated in backend
-                document.getElementById('time-in-area').textContent = firstAreaInfo.time || '00:00:00';
-            } else {
-                document.getElementById('current-area-name').textContent = data.warehouse_filter || 'All Areas';
-                document.getElementById('time-in-area').textContent = '00:00:00';
-                document.getElementById('area-stops').textContent = '0';
-                document.getElementById('journey-points').textContent = data.journey.points_count || '0';
+            // Ensure speed data exists and is properly formatted
+            if (!data.speed || typeof data.speed !== 'object') {
+                console.warn('⚠️ No speed data in filtered response, using defaults');
+                data.speed = { current: 0, average: 0 };
             }
+            
+            // Update speed widgets with proper formatting and validation
+            const currentSpeed = Math.max(0, parseFloat(data.speed.current || 0));
+            const avgSpeed = Math.max(0, parseFloat(data.speed.average || 0));
+            
+            // Update speed display elements
+            const currentSpeedElement = document.getElementById('current-speed');
+            const avgSpeedElement = document.getElementById('avg-speed');
+            const speedIndicatorElement = document.getElementById('speed-indicator');
+            
+            if (currentSpeedElement) {
+                currentSpeedElement.textContent = `${currentSpeed.toFixed(1)} km/h`;
+            }
+            if (avgSpeedElement) {
+                avgSpeedElement.textContent = `${avgSpeed.toFixed(1)} km/h`;
+            }
+            
+            // Update speed indicator bar (max speed 20 km/h for scale)
+            if (speedIndicatorElement) {
+                const speedPercent = Math.min((currentSpeed / 20) * 100, 100);
+                speedIndicatorElement.style.width = `${speedPercent}%`;
+            }
+            
+            console.log(`✅ Speed widgets updated - Current: ${currentSpeed.toFixed(1)} km/h, Average: ${avgSpeed.toFixed(1)} km/h`);
+            
+            // Ensure journey data exists
+            if (!data.journey || typeof data.journey !== 'object') {
+                console.warn('⚠️ No journey data in filtered response, using defaults');
+                data.journey = { 
+                    points_count: 0, 
+                    total_time: '00:00:00',
+                    total_distance: 0
+                };
+            }
+            
+            // Update area info widget with proper warehouse/area name display
+            console.log('🏢 Warehouse filter:', data.warehouse_filter);
+            console.log('📋 Area info data:', data.area_info);
+            
+            // Determine the correct area name to display
+            let displayAreaName;
+            if (data.warehouse_filter === 'all') {
+                displayAreaName = 'All Areas';
+            } else {
+                // For specific warehouse, show warehouse name
+                displayAreaName = data.warehouse_filter;
+            }
+            
+            // Update area info widget
+            document.getElementById('current-area-name').textContent = displayAreaName;
+            document.getElementById('area-stops').textContent = data.total_stops || '0';
+            document.getElementById('journey-points').textContent = data.journey.points_count || '0';
+            document.getElementById('time-in-area').textContent = data.journey.total_time || '00:00:00';
+            
+            // Update sidebar Total Stops widget
+            const sidebarTotalStopsElement = document.getElementById('sidebar-total-stops');
+            const stopsDurationElement = document.getElementById('stops-duration');
+            const stopsIndicatorElement = document.getElementById('stops-indicator');
+            
+            if (sidebarTotalStopsElement) {
+                sidebarTotalStopsElement.textContent = data.total_stops || '0';
+            }
+            if (stopsDurationElement) {
+                // Use actual calculated stops duration from backend
+                if (data.stops_duration) {
+                    stopsDurationElement.textContent = data.stops_duration;
+                } else {
+                    // Fallback: more realistic estimation (2 minutes per stop average)
+                    const estimatedHours = Math.round(((data.total_stops || 0) * 2) / 60 * 100) / 100;
+                    stopsDurationElement.textContent = `${estimatedHours}h`;
+                }
+            }
+            if (stopsIndicatorElement) {
+                // Calculate stops percentage (max 500 stops for scale)
+                const stopsPercent = Math.min(((data.total_stops || 0) / 500) * 100, 100);
+                stopsIndicatorElement.style.width = `${stopsPercent}%`;
+            }
+            
+            console.log(`✅ Updated area widgets - Area: ${displayAreaName}, Stops: ${data.total_stops}, Points: ${data.journey.points_count}, Time: ${data.journey.total_time}`);
+            console.log(`✅ Updated sidebar total stops widget - Stops: ${data.total_stops}`);
         }
 
         function highlightSelectedArea(selectedArea) {
@@ -1503,7 +1589,7 @@
                         }
                         
                         addForkliftMarker(forklift);
-                        loadForkliftPath(forklift.id); // Load historical path
+                        // Skip loading historical path on initial load - start with real-time data only
                         
                         // Load detailed stats for active forklift
                         if (forklift.id === activeForkliftId) {
@@ -1764,17 +1850,24 @@
             const speed = parseFloat(forklift.speed || forklift.current_speed || 0);
             const areaName = forklift.area || forkliftAreaCache[unitId] || 'Unknown';
             
+            // Always update the Active Unit widget (top widget)
             document.getElementById('active-forklift-id').textContent = unitId;
             document.getElementById('active-forklift-operator').textContent = forklift.operator;
             document.getElementById('active-forklift-area').textContent = areaName;
-            document.getElementById('current-speed').textContent = speed.toFixed(3) + ' km/h';
             
-            // Update Area Info widget with current area data
-            document.getElementById('current-area-name').textContent = areaName;
-            
-            // Update speed indicator (adjusted for higher speeds now - max 5 km/h)
-            const speedPercentage = Math.min(100, (speed / 5) * 100); // Max 5 km/h for scale
-            document.getElementById('speed-indicator').style.width = `${speedPercentage}%`;
+            // Only update speed and area widgets if filter is not active
+            if (!isFilterActive) {
+                document.getElementById('current-speed').textContent = speed.toFixed(3) + ' km/h';
+                
+                // Update Area Info widget with current area data
+                document.getElementById('current-area-name').textContent = areaName;
+                
+                // Update speed indicator (adjusted for higher speeds now - max 5 km/h)
+                const speedPercentage = Math.min(100, (speed / 5) * 100); // Max 5 km/h for scale
+                document.getElementById('speed-indicator').style.width = `${speedPercentage}%`;
+            } else {
+                console.log('⏸️ Skipping speed and area widget updates - filter is active');
+            }
         }
 
         function startRealTimeUpdates() {
@@ -1870,8 +1963,10 @@
                             };
                             updateActiveForkliftInfo(updatedForklift);
                             
-                            // Force refresh area stats when forklift position updates
-                            loadForkliftStats(unitId);
+                            // Force refresh area stats when forklift position updates (only if no filter active)
+                            if (!isFilterActive) {
+                                loadForkliftStats(unitId);
+                            }
                         }
                     } else if (lat && lng) {
                         // Add new marker for filtered forklift
@@ -1890,6 +1985,12 @@
 
         async function loadForkliftStats(unitId) {
             try {
+                // Don't update stats if filter is active to avoid overriding filtered data
+                if (isFilterActive) {
+                    console.log('⏸️ Skipping stats update - filter is active');
+                    return;
+                }
+                
                 console.log(`Loading stats for forklift: ${unitId}`);
                 const response = await fetch(`/forklift/stats/${unitId}`);
                 
@@ -1943,6 +2044,12 @@
 
         async function loadDashboardStats() {
             try {
+                // Don't update dashboard stats if filter is active to avoid overriding filtered data
+                if (isFilterActive) {
+                    console.log('⏸️ Skipping dashboard stats update - filter is active');
+                    return;
+                }
+                
                 // First load stats for active forklift
                 await loadForkliftStats(activeForkliftId);
                 
@@ -1951,7 +2058,6 @@
 
                 document.getElementById('active-forklifts').textContent = overview.active_forklifts || '0';
                 document.getElementById('warehouse-areas').textContent = overview.warehouse_areas || '0';
-                document.getElementById('total-stops').textContent = overview.total_stops || '0';
                 document.getElementById('operation-hours').textContent = (overview.operation_hours || 0).toFixed(1) + 'h';
                 
                 // Update Last GPS Update
@@ -2348,8 +2454,9 @@
             // Initialize date range picker
             initializeDateRangePicker();
             
-            // Start in real-time mode without applying filter initially
-            console.log('🚀 Starting in real-time mode');
+            // Start in real-time mode - show only current positions without historical paths
+            // Historical paths will be loaded only when user applies filters
+            console.log('🚀 Starting in real-time mode - showing current day data only');
         });
 
         window.addEventListener('beforeunload', function() {
