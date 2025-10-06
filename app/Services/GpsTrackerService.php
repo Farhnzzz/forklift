@@ -26,7 +26,7 @@ class GpsTrackerService
             $url = "{$this->baseUrl}/gps-tracks/filter";
             $params = [
                 'device_code' => $deviceId,
-                'type' => 'weekly'
+                'type' => 'all' // Changed from 'weekly' to 'all' since weekly returns no data
             ];
             
             Log::info("Fetching GPS data from: {$url}", ['params' => $params]);
@@ -246,11 +246,11 @@ class GpsTrackerService
     public function getDeviceTrackHistory($deviceId, $hours = 24)
     {
         try {
-            // Use filter endpoint with weekly type for track history
+            // Use filter endpoint with all type for track history since weekly returns no data
             $url = "{$this->baseUrl}/gps-tracks/filter";
             $params = [
                 'device_code' => $deviceId,
-                'type' => 'weekly'
+                'type' => 'all'
             ];
             
             $response = Http::timeout($this->timeout)
