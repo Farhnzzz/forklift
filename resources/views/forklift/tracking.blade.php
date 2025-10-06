@@ -843,10 +843,6 @@
                                 <span id="time-in-area" class="text-xs font-bold text-yellow-200">00:12:45</span>
                             </div>
                             <div class="flex justify-between items-center">
-                                <span class="text-purple-100 text-xs">Stops</span>
-                                <span id="area-stops" class="text-xs font-semibold">3</span>
-                            </div>
-                            <div class="flex justify-between items-center">
                                 <span class="text-purple-100 text-xs">Data Points</span>
                                 <span id="journey-points" class="text-xs font-bold text-yellow-200">0</span>
                             </div>
@@ -1423,7 +1419,7 @@
             
             // Update area info widget
             document.getElementById('current-area-name').textContent = displayAreaName;
-            document.getElementById('area-stops').textContent = data.total_stops || '0';
+            // document.getElementById('area-stops').textContent = data.total_stops || '0'; // Removed stops field
             document.getElementById('journey-points').textContent = data.journey.points_count || '0';
             document.getElementById('time-in-area').textContent = data.journey.total_time || '00:00:00';
             
@@ -2012,7 +2008,7 @@
                 const currentArea = stats.current_area || 'Unknown';
                 document.getElementById('current-area-name').textContent = currentArea;
                 document.getElementById('time-in-area').textContent = stats.time_in_area || '00:00:00';
-                document.getElementById('area-stops').textContent = stats.area_stops || 0;
+                // document.getElementById('area-stops').textContent = stats.area_stops || 0; // Removed stops field
                 document.getElementById('journey-points').textContent = stats.data_points || 0;
                 
                 // Update speed indicator (adjusted for new speed range 0-5 km/h)
@@ -2037,7 +2033,7 @@
                 // Set default values if API fails
                 document.getElementById('current-area-name').textContent = 'Unknown';
                 document.getElementById('time-in-area').textContent = '00:00:00';
-                document.getElementById('area-stops').textContent = '0';
+                // document.getElementById('area-stops').textContent = '0'; // Removed stops field
                 document.getElementById('journey-points').textContent = '0';
             }
         }
