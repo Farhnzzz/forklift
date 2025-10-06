@@ -18,16 +18,21 @@ class GpsTrackerService
     }
 
     /**
-     * Get GPS data for a specific device using filter endpoint
+     * Get GPS data for a specific device using new device endpoint
      */
-    public function getDeviceData($deviceId)
+    public function getDeviceData($deviceId, $startDate = null, $endDate = null)
     {
         try {
-            $url = "{$this->baseUrl}/gps-tracks/filter";
-            $params = [
-                'device_code' => $deviceId,
-                'type' => 'all' // Changed from 'weekly' to 'all' since weekly returns no data
-            ];
+            $url = "{$this->baseUrl}/gps-tracks/device/{$deviceId}";
+            $params = [];
+            
+            // Add date filtering if provided
+            if ($startDate) {
+                $params['start_date'] = $startDate;
+            }
+            if ($endDate) {
+                $params['end_date'] = $endDate;
+            }
             
             Log::info("Fetching GPS data from: {$url}", ['params' => $params]);
             
@@ -178,6 +183,119 @@ class GpsTrackerService
     }
 
     /**
+     * Get GPS data with date and warehouse filtering
+     */
+    public function getFilteredDeviceData($deviceId, $startDate = null, $endDate = null, $warehouseId = null)
+    {
+        try {
+            $url = "{$this->baseUrl}/gps-tracks/device/{$deviceId}";
+            $params = [];
+            
+            // Add date filtering if provided
+            if ($startDate) {
+                $params['start_date'] = $startDate;
+            }
+            if ($endDate) {
+                $params['end_date'] = $endDate;
+            }
+            
+            Log::info("Fetching filtered GPS data from: {$url}", ['params' => $params]);
+            
+            $response = Http::timeout($this->timeout)
+                ->retry(3, 1000)
+                ->get($url, $params);
+
+            if ($response->successful()) {
+                $data = $response->json();
+                
+                // Apply warehouse filtering if specified
+                if ($warehouseId && isset($data['data']) && is_array($data['data'])) {
+                    $data['data'] = $this->filterByWarehouse($data['data'], $warehouseId);
+                }
+                
+                Log::info("Filtered GPS data received for device {$deviceId}", [
+                    'data_count' => isset($data['data']) ? count($data['data']) : 'unknown',
+                    'warehouse_filter' => $warehouseId,
+                    'date_range' => $startDate . ' to ' . $endDate
+                ]);
+                
+                return $data;
+            } else {
+                Log::error("Failed to fetch filtered GPS data for device {$deviceId}", [
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                    'url' => $url,
+                    'params' => $params
+                ]);
+                return null;
+            }
+        } catch (\Exception $e) {
+            Log::error("Exception while fetching filtered GPS data for device {$deviceId}: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Filter GPS data by warehouse area
+     */
+    private function filterByWarehouse($gpsData, $warehouseId)
+    {
+        if (!$warehouseId || $warehouseId === 'all') {
+            return $gpsData;
+        }
+
+        // Get warehouse area for filtering
+        $warehouseArea = \App\Models\WarehouseArea::find($warehouseId);
+        if (!$warehouseArea || !$warehouseArea->geojson) {
+            return $gpsData;
+        }
+
+        return array_filter($gpsData, function($point) use ($warehouseArea) {
+            if (!isset($point['latitude']) || !isset($point['longitude'])) {
+                return false;
+            }
+
+            // Check if point is within warehouse area
+            return $this->isPointInPolygon(
+                (float)$point['latitude'],
+                (float)$point['longitude'],
+                $warehouseArea->geojson
+            );
+        });
+    }
+
+    /**
+     * Check if a point is within a polygon
+     */
+    private function isPointInPolygon($latitude, $longitude, $polygon)
+    {
+        if ($polygon['type'] !== 'Polygon' || empty($polygon['coordinates'])) {
+            return false;
+        }
+
+        $x = $longitude;
+        $y = $latitude;
+        $vertices = $polygon['coordinates'][0]; // First ring (exterior)
+
+        $inside = false;
+        $j = count($vertices) - 1;
+
+        for ($i = 0; $i < count($vertices); $i++) {
+            $xi = $vertices[$i][0];
+            $yi = $vertices[$i][1];
+            $xj = $vertices[$j][0];
+            $yj = $vertices[$j][1];
+
+            if ((($yi > $y) !== ($yj > $y)) && ($x < ($xj - $xi) * ($y - $yi) / ($yj - $yi) + $xi)) {
+                $inside = !$inside;
+            }
+            $j = $i;
+        }
+
+        return $inside;
+    }
+
+    /**
      * Transform GPS tracker data to our format
      */
     public function transformGpsData($gpsData, $deviceId)
@@ -243,15 +361,20 @@ class GpsTrackerService
     /**
      * Get all GPS track points for a device (for path tracking)
      */
-    public function getDeviceTrackHistory($deviceId, $hours = 24)
+    public function getDeviceTrackHistory($deviceId, $hours = 24, $startDate = null, $endDate = null)
     {
         try {
-            // Use filter endpoint with all type for track history since weekly returns no data
-            $url = "{$this->baseUrl}/gps-tracks/filter";
-            $params = [
-                'device_code' => $deviceId,
-                'type' => 'all'
-            ];
+            // Use new device endpoint for track history
+            $url = "{$this->baseUrl}/gps-tracks/device/{$deviceId}";
+            $params = [];
+            
+            // Add date filtering if provided
+            if ($startDate) {
+                $params['start_date'] = $startDate;
+            }
+            if ($endDate) {
+                $params['end_date'] = $endDate;
+            }
             
             $response = Http::timeout($this->timeout)
                 ->retry(3, 1000)
