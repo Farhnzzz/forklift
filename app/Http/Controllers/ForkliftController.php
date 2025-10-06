@@ -269,6 +269,9 @@ class ForkliftController extends Controller
             'heading' => 'nullable|numeric',
         ]);
         
+        // Determine if forklift is stopped using consistent 10-minute logic
+        $isStoppedStatus = $this->determineStoppedStatusByMovement($forklift->id, $validated['latitude'], $validated['longitude']);
+        
         // Create location record
         $location = ForkliftLocation::create([
             'forklift_id' => $forklift->id,
@@ -276,7 +279,7 @@ class ForkliftController extends Controller
             'longitude' => $validated['longitude'],
             'speed' => $validated['speed'] ?? 0,
             'heading' => $validated['heading'] ?? 0,
-            'is_stopped' => ($validated['speed'] ?? 0) < 0.5, // Consider stopped if speed < 0.5 km/h
+            'is_stopped' => $isStoppedStatus, // Use consistent 10-minute logic
         ]);
         
         // Update forklift status based on speed
@@ -505,9 +508,9 @@ class ForkliftController extends Controller
             }
         }
 
-        // Fallback to database records
+        // Fallback to database records - only today's data for cleaner initial view
         $locations = ForkliftLocation::where('forklift_id', $forklift->id)
-            ->where('created_at', '>=', now()->subHours(24))
+            ->whereDate('created_at', today())
             ->orderBy('created_at', 'asc')
             ->get(['latitude', 'longitude', 'speed', 'created_at']);
 
@@ -619,10 +622,14 @@ class ForkliftController extends Controller
             ->first();
         $lastGpsUpdateTime = $lastGpsUpdate ? $lastGpsUpdate->gps_timestamp : null;
 
+        // Calculate actual stop duration from database
+        $actualStopDuration = $this->calculateActualStopDuration();
+
         return response()->json([
             'active_forklifts' => $activeForklifts,
             'warehouse_areas' => $warehouseAreas,
             'total_stops' => $totalStops,
+            'stops_duration' => $actualStopDuration, // Add actual stop duration
             'operation_hours' => $operationHours,
             'last_gps_update' => $lastGpsUpdateTime
         ]);
@@ -813,7 +820,7 @@ class ForkliftController extends Controller
     }
 
     /**
-     * Get filtered tracking data based on warehouse area and date range
+     * Get filtered tracking data based on warehouse area and date range using GPS API
      */
     public function getFilteredTrackingData(Request $request)
     {
@@ -821,13 +828,50 @@ class ForkliftController extends Controller
         $startDate = $request->input('start_date');
         $endDate = $request->input('end_date');
         
-        // Create cache key for consistent data
-        $cacheKey = 'tracking_data_' . md5($warehouseName . '_' . $startDate . '_' . $endDate);
+        // Create cache key for consistent data with all filter parameters
+        $cacheKey = 'tracking_data_' . md5($warehouseName . '_' . $startDate . '_' . $endDate . '_' . request()->ip());
         
         try {
             // Check cache first for consistency (cache for 30 seconds)
             if (cache()->has($cacheKey)) {
                 return response()->json(cache()->get($cacheKey));
+            }
+
+            // Get forklift device ID (assuming we have ATL001 for now)
+            $forklift = Forklift::with('currentArea')->first();
+            if (!$forklift || !$forklift->gps_device_id) {
+                return response()->json(['error' => 'No forklift device found'], 404);
+            }
+
+            // Get warehouse area for filtering
+            $selectedArea = null;
+            $warehouseId = null;
+            if ($warehouseName !== 'all') {
+                $selectedArea = \App\Models\WarehouseArea::where('name', $warehouseName)->first();
+                if (!$selectedArea) {
+                    return response()->json([
+                        'error' => 'Warehouse area not found',
+                        'warehouse' => $warehouseName
+                    ], 404);
+                }
+                $warehouseId = $selectedArea->id;
+            }
+
+            // Fetch data from GPS API with filtering
+            $gpsData = $this->gpsService->getFilteredDeviceData(
+                $forklift->gps_device_id,
+                $startDate,
+                $endDate,
+                $warehouseId
+            );
+
+            if (!$gpsData || !isset($gpsData['data'])) {
+                return response()->json([
+                    'error' => 'No GPS data available',
+                    'warehouse_filter' => $warehouseName,
+                    'start_date' => $startDate,
+                    'end_date' => $endDate
+                ], 404);
             }
             
             // Base query for tracking locations with forklift data
@@ -835,54 +879,42 @@ class ForkliftController extends Controller
                 ->orderBy('gps_timestamp', 'asc')  // Changed to ASC for chronological order
                 ->orderBy('id', 'asc');  // Added secondary ordering for consistency
 
-            // Apply date filtering if provided
+            // Apply date filtering if provided with proper timezone handling
             if ($startDate && $endDate) {
                 // Use exact date range with proper time bounds
-                $startDateTime = $startDate . ' 00:00:00';
-                $endDateTime = $endDate . ' 23:59:59';
+                $startDateTime = Carbon::parse($startDate)->startOfDay()->format('Y-m-d H:i:s');
+                $endDateTime = Carbon::parse($endDate)->endOfDay()->format('Y-m-d H:i:s');
                 
                 $locationsQuery->whereBetween('gps_timestamp', [$startDateTime, $endDateTime]);
                 
-                \Log::info("Date filter applied: {$startDateTime} to {$endDateTime}");
+                \Log::info("Date filter applied", [
+                    'start' => $startDateTime, 
+                    'end' => $endDateTime,
+                    'warehouse' => $warehouseName
+                ]);
             } elseif ($startDate) {
-                $locationsQuery->whereDate('gps_timestamp', '>=', $startDate);
+                $startDateTime = Carbon::parse($startDate)->startOfDay()->format('Y-m-d H:i:s');
+                $locationsQuery->where('gps_timestamp', '>=', $startDateTime);
+                
+                \Log::info("Start date filter applied: {$startDateTime}");
             } elseif ($endDate) {
-                $locationsQuery->whereDate('gps_timestamp', '<=', $endDate);
+                $endDateTime = Carbon::parse($endDate)->endOfDay()->format('Y-m-d H:i:s');
+                $locationsQuery->where('gps_timestamp', '<=', $endDateTime);
+                
+                \Log::info("End date filter applied: {$endDateTime}");
             } else {
                 // Default to TODAY ONLY if no date filter provided
-                $today = now()->format('Y-m-d');
+                $today = Carbon::today();
                 $locationsQuery->whereBetween('gps_timestamp', [
-                    $today . ' 00:00:00',
-                    $today . ' 23:59:59'
+                    $today->startOfDay()->format('Y-m-d H:i:s'),
+                    $today->endOfDay()->format('Y-m-d H:i:s')
                 ]);
                 
-                \Log::info("No date filter provided - showing TODAY only: {$today}");
+                \Log::info("No date filter provided - showing TODAY only: {$today->format('Y-m-d')}");
             }
 
-            $selectedArea = null;
-            
-            if ($warehouseName !== 'all') {
-                // Get the selected warehouse area
-                $selectedArea = \App\Models\WarehouseArea::where('name', $warehouseName)->first();
-                
-                if (!$selectedArea) {
-                    return response()->json([
-                        'error' => 'Warehouse area not found',
-                        'warehouse' => $warehouseName
-                    ], 404);
-                }
-
-                // Filter locations within the selected area using point-in-polygon
-                $locationsQuery->whereHas('area', function($query) use ($selectedArea) {
-                    $query->where('id', $selectedArea->id);
-                });
-            }
-
-            // Get filtered locations (limit for performance, consistent ordering)
-            $locations = $locationsQuery->limit(5000)->get();
-
-            // Process the data for frontend
-            $processedData = $this->processTrackingData($locations, $selectedArea);
+            // Process GPS data for frontend with correct warehouse info
+            $processedData = $this->processGpsTrackingData($gpsData, $selectedArea, $forklift, $warehouseName);
             
             // Cache the processed data for consistency (30 seconds)
             cache()->put($cacheKey, $processedData, 30);
@@ -896,6 +928,261 @@ class ForkliftController extends Controller
                 'message' => $e->getMessage()
             ], 500);
         }
+    }
+
+    /**
+     * Process GPS tracking data from API for frontend consumption
+     */
+    private function processGpsTrackingData($gpsData, $selectedArea = null, $forklift = null, $warehouseName = 'all')
+    {
+        if (!isset($gpsData['data']) || empty($gpsData['data'])) {
+            return [
+                'warehouse_filter' => $warehouseName,
+                'polyline' => [],
+                'speed' => ['current' => 0, 'average' => 0],
+                'journey' => ['total_distance' => 0, 'total_time' => '00:00:00', 'points_count' => 0],
+                'area_info' => [],
+                'total_stops' => 0,
+                'selected_area' => $selectedArea ? [
+                    'name' => $selectedArea->name,
+                    'color' => $selectedArea->color,
+                    'coordinates' => $selectedArea->geojson
+                ] : null
+            ];
+        }
+
+        $dataPoints = $gpsData['data'];
+        
+        // Apply strict date filtering if start_date and end_date are provided
+        if (request()->has('start_date') && request()->has('end_date')) {
+            $startDate = request()->input('start_date');
+            $endDate = request()->input('end_date');
+            
+            // Filter data points to only include those within the exact date range
+            $dataPoints = array_filter($dataPoints, function($point) use ($startDate, $endDate) {
+                if (!isset($point['devices_timestamp'])) {
+                    return false;
+                }
+                
+                $pointDate = date('Y-m-d', strtotime($point['devices_timestamp']));
+                return $pointDate >= $startDate && $pointDate <= $endDate;
+            });
+            
+            Log::info("Date filtering applied", [
+                'original_count' => count($gpsData['data']),
+                'filtered_count' => count($dataPoints),
+                'date_range' => $startDate . ' to ' . $endDate
+            ]);
+        }
+        
+        // Apply warehouse filtering if specific warehouse is selected
+        if ($selectedArea) {
+            $dataPoints = array_filter($dataPoints, function($point) use ($selectedArea) {
+                if (!isset($point['latitude']) || !isset($point['longitude'])) {
+                    return false;
+                }
+                
+                return $this->isPointInArea(
+                    (float) $point['latitude'],
+                    (float) $point['longitude'],
+                    $selectedArea->geojson
+                );
+            });
+            
+            Log::info("Warehouse filtering applied", [
+                'warehouse' => $selectedArea->name,
+                'filtered_count' => count($dataPoints)
+            ]);
+        }
+        
+        // Sort by timestamp for proper path tracking
+        usort($dataPoints, function($a, $b) {
+            return strtotime($a['devices_timestamp']) - strtotime($b['devices_timestamp']);
+        });
+
+        // Build polyline and calculate statistics
+        $polyline = [];
+        $speeds = [];
+        $totalDistance = 0;
+        $totalStops = 0;
+        $areaStopsInfo = [];
+        $previousPoint = null;
+
+        foreach ($dataPoints as $point) {
+            // Build polyline
+            if (isset($point['latitude']) && isset($point['longitude'])) {
+                $polyline[] = [
+                    (float) $point['latitude'],
+                    (float) $point['longitude']
+                ];
+            }
+
+            // Collect speed data
+            $speed = (float) ($point['speed'] ?? 0);
+            $speeds[] = $speed;
+
+            // Calculate distance between points
+            if ($previousPoint && isset($point['latitude']) && isset($point['longitude'])) {
+                $distance = $this->calculateDistance(
+                    $previousPoint['latitude'],
+                    $previousPoint['longitude'],
+                    $point['latitude'],
+                    $point['longitude']
+                );
+                $totalDistance += $distance;
+            }
+
+            // Count stops (speed less than 0.5)
+            if ($speed < 0.5) {
+                $totalStops++;
+            }
+
+            // Determine area for this point (with warehouse filtering)
+            $areaName = $this->determineAreaForPoint($point['latitude'], $point['longitude']);
+            
+            // If filtering by specific warehouse and this point is not in that area, skip area processing
+            if ($selectedArea && $areaName !== $selectedArea->name) {
+                // Still count for general statistics but don't track area info
+                $previousPoint = $point;
+                continue;
+            }
+            
+            if (!isset($areaStopsInfo[$areaName])) {
+                $areaStopsInfo[$areaName] = [
+                    'area_name' => $areaName,
+                    'stops' => 0,
+                    'time_spent' => 0,
+                    'first_entry' => $point['devices_timestamp'],
+                    'last_activity' => $point['devices_timestamp']
+                ];
+            }
+
+            if ($speed < 0.5) {
+                $areaStopsInfo[$areaName]['stops']++;
+            }
+            $areaStopsInfo[$areaName]['last_activity'] = $point['devices_timestamp'];
+
+            $previousPoint = $point;
+        }
+
+        // Calculate time span
+        $firstTimestamp = reset($dataPoints)['devices_timestamp'] ?? null;
+        $lastTimestamp = end($dataPoints)['devices_timestamp'] ?? null;
+        $totalTime = '00:00:00';
+        
+        if ($firstTimestamp && $lastTimestamp) {
+            $timeDiff = strtotime($lastTimestamp) - strtotime($firstTimestamp);
+            $totalTime = gmdate('H:i:s', max(0, $timeDiff));
+        }
+
+        // Calculate time spent in each area with proper filtering
+        $filteredAreaStopsInfo = [];
+        foreach ($areaStopsInfo as $areaName => $areaInfo) {
+            // If filtering by specific warehouse, only include that area's info
+            if ($selectedArea && $areaName !== $selectedArea->name) {
+                continue;
+            }
+            
+            if ($areaInfo['first_entry'] && $areaInfo['last_activity']) {
+                try {
+                    $firstEntry = Carbon::parse($areaInfo['first_entry']);
+                    $lastActivity = Carbon::parse($areaInfo['last_activity']);
+                    $timeSpent = $lastActivity->diffInSeconds($firstEntry);
+                    $areaInfo['time'] = gmdate('H:i:s', max(0, $timeSpent));
+                    $areaInfo['time_spent'] = $timeSpent;
+                } catch (Exception $e) {
+                    // Fallback to string calculation if Carbon parsing fails
+                    $timeSpent = strtotime($areaInfo['last_activity']) - strtotime($areaInfo['first_entry']);
+                    $areaInfo['time'] = gmdate('H:i:s', max(0, $timeSpent));
+                    $areaInfo['time_spent'] = $timeSpent;
+                }
+            } else {
+                $areaInfo['time'] = '00:00:00';
+                $areaInfo['time_spent'] = 0;
+            }
+            
+            $filteredAreaStopsInfo[$areaName] = $areaInfo;
+        }
+        
+        // Update areaStopsInfo with filtered data
+        $areaStopsInfo = $filteredAreaStopsInfo;
+
+        // Calculate speeds
+        $currentSpeed = !empty($speeds) ? end($speeds) : 0;
+        $averageSpeed = !empty($speeds) ? array_sum($speeds) / count($speeds) : 0;
+
+        return [
+            'warehouse_filter' => $warehouseName,
+            'polyline' => $polyline,
+            'speed' => [
+                'current' => round($currentSpeed, 2),
+                'average' => round($averageSpeed, 2)
+            ],
+            'journey' => [
+                'total_distance' => round($totalDistance, 2),
+                'total_time' => $totalTime,
+                'points_count' => count($dataPoints)
+            ],
+            'area_info' => array_values($areaStopsInfo),
+            'total_stops' => $totalStops,
+            'stops_duration' => $this->calculateStopDurationFromData($dataPoints),
+            'selected_area' => $selectedArea ? [
+                'name' => $selectedArea->name,
+                'color' => $selectedArea->color,
+                'coordinates' => $selectedArea->geojson
+            ] : null
+        ];
+    }
+
+    /**
+     * Determine which area a GPS point belongs to
+     */
+    private function determineAreaForPoint($latitude, $longitude)
+    {
+        // Cache areas to avoid repeated database queries
+        static $cachedAreas = null;
+        if ($cachedAreas === null) {
+            $cachedAreas = \App\Models\WarehouseArea::all();
+        }
+        
+        foreach ($cachedAreas as $area) {
+            if ($area->geojson && $this->isPointInArea($latitude, $longitude, $area->geojson)) {
+                return $area->name;
+            }
+        }
+        
+        return 'Unknown Area';
+    }
+
+    /**
+     * Check if a point is within an area polygon
+     */
+    private function isPointInArea($latitude, $longitude, $polygon)
+    {
+        if ($polygon['type'] !== 'Polygon' || empty($polygon['coordinates'])) {
+            return false;
+        }
+
+        $x = $longitude;
+        $y = $latitude;
+        $vertices = $polygon['coordinates'][0]; // First ring (exterior)
+
+        $inside = false;
+        $j = count($vertices) - 1;
+
+        for ($i = 0; $i < count($vertices); $i++) {
+            $xi = $vertices[$i][0];
+            $yi = $vertices[$i][1];
+            $xj = $vertices[$j][0];
+            $yj = $vertices[$j][1];
+
+            if ((($yi > $y) !== ($yj > $y)) && ($x < ($xj - $xi) * ($y - $yi) / ($yj - $yi) + $xi)) {
+                $inside = !$inside;
+            }
+            $j = $i;
+        }
+
+        return $inside;
     }
 
     /**
@@ -1013,13 +1300,21 @@ class ForkliftController extends Controller
         $currentSpeed = !empty($speeds) ? $speeds[count($speeds) - 1] : 0;
         $averageSpeed = !empty($speeds) ? array_sum($speeds) / count($speeds) : 0;
         
-        // Filter area info for selected area if specified
+        // Filter area info for selected area if specified (improved filtering)
         $filteredAreaInfo = array_values($areaStopsInfo);
         if ($selectedArea) {
             $filteredAreaInfo = array_filter($filteredAreaInfo, function($info) use ($selectedArea) {
-                return $info['area_name'] === $selectedArea->name;
+                // Handle both exact name match and partial match for warehouse filtering
+                return $info['area_name'] === $selectedArea->name || 
+                       (strpos($info['area_name'], $selectedArea->name) !== false);
             });
             $filteredAreaInfo = array_values($filteredAreaInfo);
+            
+            Log::info("Area info filtered for warehouse", [
+                'selected_warehouse' => $selectedArea->name,
+                'original_count' => count($areaStopsInfo),
+                'filtered_count' => count($filteredAreaInfo)
+            ]);
         }
         
         // Prepare response data
@@ -1037,6 +1332,7 @@ class ForkliftController extends Controller
             ],
             'area_info' => $filteredAreaInfo,
             'total_stops' => $totalStops,
+            'stops_duration' => $this->calculateStopDurationFromLocations($locations),
             'selected_area' => $selectedArea ? [
                 'id' => $selectedArea->id,
                 'name' => $selectedArea->name,
@@ -1148,6 +1444,224 @@ class ForkliftController extends Controller
                 'error' => $e->getMessage()
             ]);
             return false; // On error, assume not stopped
+        }
+    }
+
+    /**
+     * Determine if forklift is stopped based on movement within last 10 minutes
+     * Used for manual location updates to maintain consistency with GPS sync logic
+     */
+    private function determineStoppedStatusByMovement($forkliftId, $currentLat, $currentLng)
+    {
+        try {
+            // Get last location within 10 minutes
+            $tenMinutesAgo = Carbon::now()->subMinutes(10);
+            
+            $lastLocation = ForkliftLocation::where('forklift_id', $forkliftId)
+                ->where('created_at', '>=', $tenMinutesAgo)
+                ->orderBy('created_at', 'desc')
+                ->first();
+            
+            // If no recent location found, consider as not stopped (new activity)
+            if (!$lastLocation) {
+                return false;
+            }
+            
+            // Calculate distance moved in last 10 minutes (using existing calculateDistance method)
+            $distance = $this->calculateDistance(
+                $lastLocation->latitude, 
+                $lastLocation->longitude, 
+                $currentLat, 
+                $currentLng
+            );
+            
+            // If moved less than 10 meters in 10 minutes, consider stopped
+            // 10 meters threshold accounts for GPS accuracy variations
+            return $distance < 0.01; // 0.01 km = 10 meters
+            
+        } catch (Exception $e) {
+            Log::warning("Error determining stopped status by movement for forklift {$forkliftId}", [
+                'error' => $e->getMessage()
+            ]);
+            return false; // On error, assume not stopped
+        }
+    }
+
+    /**
+     * Calculate actual stop duration based on consecutive stopped location records
+     */
+    private function calculateActualStopDuration()
+    {
+        try {
+            // Get all stopped locations from today, ordered by time
+            $stoppedLocations = ForkliftLocation::whereDate('created_at', today())
+                ->where('is_stopped', true)
+                ->orderBy('gps_timestamp')
+                ->orderBy('id')
+                ->get();
+
+            if ($stoppedLocations->isEmpty()) {
+                return '0.0h';
+            }
+
+            $totalStopMinutes = 0;
+            $currentStopStart = null;
+            $previousLocation = null;
+
+            foreach ($stoppedLocations as $location) {
+                if ($currentStopStart === null) {
+                    // Starting a new stop period
+                    $currentStopStart = Carbon::parse($location->gps_timestamp);
+                    $previousLocation = $location;
+                    continue;
+                }
+
+                $currentTime = Carbon::parse($location->gps_timestamp);
+                
+                // Check if this is a continuation of the same stop (within 15 minutes gap)
+                if ($previousLocation && $currentTime->diffInMinutes(Carbon::parse($previousLocation->gps_timestamp)) <= 15) {
+                    // Continue the current stop period
+                    $previousLocation = $location;
+                } else {
+                    // Gap too large, end previous stop and start new one
+                    if ($previousLocation) {
+                        $stopDuration = Carbon::parse($previousLocation->gps_timestamp)->diffInMinutes($currentStopStart);
+                        $totalStopMinutes += $stopDuration;
+                    }
+                    
+                    // Start new stop period
+                    $currentStopStart = $currentTime;
+                    $previousLocation = $location;
+                }
+            }
+
+            // Add the final stop period if exists
+            if ($currentStopStart && $previousLocation) {
+                $stopDuration = Carbon::parse($previousLocation->gps_timestamp)->diffInMinutes($currentStopStart);
+                $totalStopMinutes += $stopDuration;
+            }
+
+            // Convert to hours and format
+            $totalStopHours = round($totalStopMinutes / 60, 1);
+            
+            return $totalStopHours . 'h';
+
+        } catch (Exception $e) {
+            Log::error('Error calculating actual stop duration: ' . $e->getMessage());
+            
+            // Fallback: estimate based on stops count (but more realistic)
+            $totalStops = ForkliftLocation::whereDate('created_at', today())
+                ->where('is_stopped', true)
+                ->count();
+            
+            // More realistic estimate: average 2 minutes per stop
+            $estimatedHours = round(($totalStops * 2) / 60, 1);
+            return $estimatedHours . 'h';
+        }
+    }
+
+    /**
+     * Calculate stop duration from GPS data points
+     */
+    private function calculateStopDurationFromData($dataPoints)
+    {
+        if (empty($dataPoints)) {
+            return '0.0h';
+        }
+
+        try {
+            $totalStopMinutes = 0;
+            $currentStopStart = null;
+            $previousPoint = null;
+
+            foreach ($dataPoints as $point) {
+                $speed = (float) ($point['speed'] ?? 0);
+                $timestamp = $point['devices_timestamp'];
+
+                if ($speed < 0.5) { // Stopped
+                    if ($currentStopStart === null) {
+                        // Starting a new stop period
+                        $currentStopStart = $timestamp;
+                    }
+                    $previousPoint = $point;
+                } else { // Moving
+                    if ($currentStopStart !== null && $previousPoint !== null) {
+                        // End of stop period
+                        $stopDuration = (strtotime($previousPoint['devices_timestamp']) - strtotime($currentStopStart)) / 60; // in minutes
+                        $totalStopMinutes += max(0, $stopDuration);
+                        $currentStopStart = null;
+                    }
+                }
+            }
+
+            // Handle final stop period if still ongoing
+            if ($currentStopStart !== null && $previousPoint !== null) {
+                $stopDuration = (strtotime($previousPoint['devices_timestamp']) - strtotime($currentStopStart)) / 60;
+                $totalStopMinutes += max(0, $stopDuration);
+            }
+
+            // Convert to hours and format
+            $totalStopHours = round($totalStopMinutes / 60, 1);
+            return $totalStopHours . 'h';
+
+        } catch (Exception $e) {
+            Log::error('Error calculating stop duration from data: ' . $e->getMessage());
+            return '0.0h';
+        }
+    }
+
+    /**
+     * Calculate stop duration from ForkliftLocation collection
+     */
+    private function calculateStopDurationFromLocations($locations)
+    {
+        if ($locations->isEmpty()) {
+            return '0.0h';
+        }
+
+        try {
+            $totalStopMinutes = 0;
+            $currentStopStart = null;
+            $previousLocation = null;
+
+            // Sort locations by timestamp
+            $sortedLocations = $locations->sortBy([
+                ['gps_timestamp', 'asc'],
+                ['id', 'asc']
+            ]);
+
+            foreach ($sortedLocations as $location) {
+                if ($location->is_stopped) {
+                    if ($currentStopStart === null) {
+                        // Starting a new stop period
+                        $currentStopStart = Carbon::parse($location->gps_timestamp);
+                    }
+                    $previousLocation = $location;
+                } else {
+                    if ($currentStopStart !== null && $previousLocation !== null) {
+                        // End of stop period
+                        $stopEnd = Carbon::parse($previousLocation->gps_timestamp);
+                        $stopDuration = $stopEnd->diffInMinutes($currentStopStart);
+                        $totalStopMinutes += $stopDuration;
+                        $currentStopStart = null;
+                    }
+                }
+            }
+
+            // Handle final stop period if still ongoing
+            if ($currentStopStart !== null && $previousLocation !== null) {
+                $stopEnd = Carbon::parse($previousLocation->gps_timestamp);
+                $stopDuration = $stopEnd->diffInMinutes($currentStopStart);
+                $totalStopMinutes += $stopDuration;
+            }
+
+            // Convert to hours and format
+            $totalStopHours = round($totalStopMinutes / 60, 1);
+            return $totalStopHours . 'h';
+
+        } catch (Exception $e) {
+            Log::error('Error calculating stop duration from locations: ' . $e->getMessage());
+            return '0.0h';
         }
     }
 }
