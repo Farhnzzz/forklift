@@ -65,7 +65,7 @@ class GpsTrackerService
     public function getNewDeviceData($deviceId)
     {
         try {
-            // Get latest GPS timestamp from database for this device
+            // Get latest GPS timestamp from database for this device (based on devices_timestamp)
             $forklift = \App\Models\Forklift::where('gps_device_id', $deviceId)->first();
             $lastSyncedTimestamp = null;
             
@@ -80,7 +80,7 @@ class GpsTrackerService
                 return null;
             }
 
-            // Filter out data that we already have
+            // Filter out data that we already have (using devices_timestamp)
             return $this->filterNewGpsData($allGpsData, $lastSyncedTimestamp);
             
         } catch (\Exception $e) {
@@ -90,7 +90,7 @@ class GpsTrackerService
     }
 
     /**
-     * Filter GPS data to only include new records
+     * Optimized filter for new GPS data (using devices_timestamp)
      */
     private function filterNewGpsData($gpsData, $lastSyncedTimestamp)
     {
@@ -108,42 +108,45 @@ class GpsTrackerService
             return null;
         }
 
-        // Get current date in Y-m-d format
-        $today = date('Y-m-d');
-        $yesterday = date('Y-m-d', strtotime('-1 day'));
+        // Pre-compute timestamps for faster comparison
+        $todayStart = strtotime('today');
+        $yesterdayStart = strtotime('yesterday');
+        $lastSyncedTime = $lastSyncedTimestamp ? strtotime($lastSyncedTimestamp) : 0;
 
-        // Filter out data older than yesterday first
-        $recentData = array_filter($dataArray, function($record) use ($yesterday, $today) {
-            if (!isset($record['created_at'])) {
-                return false;
+        // Single pass filtering and finding latest
+        $latestRecord = null;
+        $latestTimestamp = 0;
+
+        foreach ($dataArray as $record) {
+            if (!isset($record['devices_timestamp'])) {
+                continue;
             }
             
-            $recordDate = date('Y-m-d', strtotime($record['created_at']));
-            return $recordDate >= $yesterday; // Only today and yesterday
-        });
+            $recordTimestamp = strtotime($record['devices_timestamp']);
+            if ($recordTimestamp === false) {
+                continue;
+            }
 
-        if (empty($recentData)) {
-            return null; // No recent data
+            // Only consider recent data (today or yesterday)
+            if ($recordTimestamp < $yesterdayStart) {
+                continue;
+            }
+
+            // Find the latest record
+            if ($recordTimestamp > $latestTimestamp) {
+                $latestTimestamp = $recordTimestamp;
+                $latestRecord = $record;
+            }
         }
 
-        // Sort by timestamp (newest first)
-        usort($recentData, function($a, $b) {
-            $timeA = isset($a['created_at']) ? strtotime($a['created_at']) : 0;
-            $timeB = isset($b['created_at']) ? strtotime($b['created_at']) : 0;
-            return $timeB - $timeA;
-        });
-
-        // Get the absolute latest record from filtered data
-        $latestRecord = reset($recentData);
-        
-        if (!$latestRecord || !isset($latestRecord['created_at'])) {
+        // No recent data found
+        if (!$latestRecord) {
             return null;
         }
 
         // If no last synced timestamp, return latest record if it's from today
         if (!$lastSyncedTimestamp) {
-            $recordDate = date('Y-m-d', strtotime($latestRecord['created_at']));
-            if ($recordDate === $today) {
+            if ($latestTimestamp >= $todayStart) {
                 return [
                     'success' => true,
                     'data' => [$latestRecord]
@@ -152,26 +155,19 @@ class GpsTrackerService
             return null; // Don't sync old data
         }
 
-        // Convert last synced timestamp to comparable format
-        $lastSyncedTime = strtotime($lastSyncedTimestamp);
-        $latestRecordTime = strtotime($latestRecord['created_at']);
-
         // Only return if the latest record is newer than what we have AND from today
-        if ($latestRecordTime > $lastSyncedTime) {
-            $recordDate = date('Y-m-d', strtotime($latestRecord['created_at']));
-            if ($recordDate === $today) {
-                return [
-                    'success' => true,
-                    'data' => [$latestRecord]
-                ];
-            }
+        if ($latestTimestamp > $lastSyncedTime && $latestTimestamp >= $todayStart) {
+            return [
+                'success' => true,
+                'data' => [$latestRecord]
+            ];
         }
 
         return null; // No new data or data is too old
     }
 
     /**
-     * Get cached GPS data or fetch fresh data
+     * Get cached GPS data or fetch fresh data (optimized caching)
      */
     public function getCachedDeviceData($deviceId, $cacheMinutes = 1)
     {
@@ -183,23 +179,91 @@ class GpsTrackerService
     }
 
     /**
-     * Get GPS data with date and warehouse filtering
+     * Get cached filtered data with smart invalidation and performance optimization
+     */
+    public function getCachedFilteredData($deviceId, $startDate = null, $endDate = null, $warehouseId = null, $cacheMinutes = null)
+    {
+        // Smart cache duration based on data type
+        if ($cacheMinutes === null) {
+            $cacheMinutes = $this->getSuggestedCacheTime($startDate, $endDate);
+        }
+        
+        // Create cache key based on all parameters
+        $paramHash = md5(serialize([$deviceId, $startDate, $endDate, $warehouseId]));
+        $cacheKey = "gps_filtered_{$paramHash}";
+        
+        return Cache::remember($cacheKey, now()->addMinutes($cacheMinutes), function () use ($deviceId, $startDate, $endDate, $warehouseId) {
+            return $this->getFilteredDeviceData($deviceId, $startDate, $endDate, $warehouseId);
+        });
+    }
+
+    /**
+     * Fast method for getting recent data without heavy filtering
+     */
+    public function getRecentFilteredData($deviceId, $hours = 24, $warehouseId = null)
+    {
+        $cacheKey = "gps_recent_{$deviceId}_{$hours}_{$warehouseId}";
+        
+        return Cache::remember($cacheKey, now()->addMinutes(2), function () use ($deviceId, $hours, $warehouseId) {
+            $startDate = date('Y-m-d H:i:s', time() - ($hours * 3600));
+            $endDate = date('Y-m-d H:i:s');
+            
+            // Use optimized method for recent data
+            return $this->getFilteredDeviceData($deviceId, $startDate, $endDate, $warehouseId);
+        });
+    }
+
+    /**
+     * Clear cache for specific device
+     */
+    public function clearDeviceCache($deviceId)
+    {
+        $patterns = [
+            "gps_data_filter_{$deviceId}",
+            "gps_filtered_*" // Clear all filtered cache
+        ];
+        
+        foreach ($patterns as $pattern) {
+            if (strpos($pattern, '*') !== false) {
+                // For wildcard patterns, we'd need a more sophisticated cache clearing
+                // For now, just log the intention
+                Log::info("Would clear cache pattern: {$pattern}");
+            } else {
+                Cache::forget($pattern);
+            }
+        }
+    }
+
+    /**
+     * Get GPS data with optimized date and warehouse filtering (using devices_timestamp)
      */
     public function getFilteredDeviceData($deviceId, $startDate = null, $endDate = null, $warehouseId = null)
     {
+        $startTime = microtime(true);
+        
         try {
             $url = "{$this->baseUrl}/gps-tracks/device/{$deviceId}";
             $params = [];
             
-            // Add date filtering if provided
-            if ($startDate) {
-                $params['start_date'] = $startDate;
+            // Validate input parameters
+            if ($startDate && !strtotime($startDate)) {
+                Log::warning("Invalid start date format", ['start_date' => $startDate]);
+                $startDate = null;
             }
-            if ($endDate) {
-                $params['end_date'] = $endDate;
+            if ($endDate && !strtotime($endDate)) {
+                Log::warning("Invalid end date format", ['end_date' => $endDate]);
+                $endDate = null;
             }
             
-            Log::info("Fetching filtered GPS data from: {$url}", ['params' => $params]);
+            // Don't add date filtering to API params - we'll filter manually for better control
+            // This prevents the API from pre-filtering incorrectly
+            
+            Log::info("Fetching GPS data for filtering", [
+                'device_id' => $deviceId,
+                'start_date' => $startDate, 
+                'end_date' => $endDate, 
+                'warehouse_id' => $warehouseId
+            ]);
             
             $response = Http::timeout($this->timeout)
                 ->retry(3, 1000)
@@ -207,36 +271,347 @@ class GpsTrackerService
 
             if ($response->successful()) {
                 $data = $response->json();
+                $originalCount = 0;
                 
-                // Apply warehouse filtering if specified
-                if ($warehouseId && isset($data['data']) && is_array($data['data'])) {
-                    $data['data'] = $this->filterByWarehouse($data['data'], $warehouseId);
+                if (isset($data['data']) && is_array($data['data'])) {
+                    $originalCount = count($data['data']);
+                    
+                    // Apply our custom filtering
+                    $filteredData = $this->applyOptimizedFiltering(
+                        $data['data'], 
+                        $startDate, 
+                        $endDate, 
+                        $warehouseId
+                    );
+                    
+                    $data['data'] = $filteredData;
+                } else {
+                    Log::warning("Unexpected API response format", ['response' => $data]);
+                    $data = ['data' => []];
                 }
                 
-                Log::info("Filtered GPS data received for device {$deviceId}", [
-                    'data_count' => isset($data['data']) ? count($data['data']) : 'unknown',
+                $endTime = microtime(true);
+                $processingTime = round(($endTime - $startTime) * 1000, 2);
+                
+                Log::info("GPS data filtering completed", [
+                    'device_id' => $deviceId,
+                    'original_count' => $originalCount,
+                    'filtered_count' => count($data['data']),
                     'warehouse_filter' => $warehouseId,
-                    'date_range' => $startDate . ' to ' . $endDate
+                    'date_range' => ($startDate && $endDate) ? "{$startDate} to {$endDate}" : 'none',
+                    'processing_time_ms' => $processingTime
                 ]);
                 
                 return $data;
             } else {
-                Log::error("Failed to fetch filtered GPS data for device {$deviceId}", [
+                Log::error("Failed to fetch GPS data for filtering", [
+                    'device_id' => $deviceId,
                     'status' => $response->status(),
-                    'body' => $response->body(),
-                    'url' => $url,
-                    'params' => $params
+                    'body' => substr($response->body(), 0, 500), // Limit log size
+                    'url' => $url
                 ]);
-                return null;
+                return ['data' => []];
             }
         } catch (\Exception $e) {
-            Log::error("Exception while fetching filtered GPS data for device {$deviceId}: " . $e->getMessage());
-            return null;
+            Log::error("Exception while fetching filtered GPS data", [
+                'device_id' => $deviceId, 
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            return ['data' => []];
         }
     }
 
     /**
-     * Filter GPS data by warehouse area
+     * Apply optimized combined filtering (date + warehouse + sorting) - Fixed version
+     */
+    private function applyOptimizedFiltering($gpsData, $startDate = null, $endDate = null, $warehouseId = null)
+    {
+        if (empty($gpsData)) {
+            return $gpsData;
+        }
+
+        // Reduced logging for better performance
+        if (config('app.debug')) {
+            Log::info("Starting filtering", [
+                'total_records' => count($gpsData), 
+                'start_date' => $startDate, 
+                'end_date' => $endDate, 
+                'warehouse_id' => $warehouseId
+            ]);
+        }
+
+        // Step 1: Apply date filtering first (most selective filter)
+        $dateFiltered = $this->applyDateFilter($gpsData, $startDate, $endDate);
+        
+        // Step 2: Apply warehouse filtering if needed
+        $warehouseFiltered = $this->applyWarehouseFilter($dateFiltered, $warehouseId);
+        
+        if (config('app.debug')) {
+            Log::info("Filtering completed", [
+                'date_filtered' => count($dateFiltered),
+                'warehouse_filtered' => count($warehouseFiltered)
+            ]);
+        }
+
+        // Step 3: Sort by devices_timestamp (newest first)
+        if (!empty($warehouseFiltered)) {
+            $this->sortByDeviceTimestamp($warehouseFiltered);
+        }
+
+        return $warehouseFiltered;
+    }
+
+    /**
+     * Apply date filtering only
+     */
+    private function applyDateFilter($gpsData, $startDate = null, $endDate = null)
+    {
+        // If no date filter, return all data
+        if (!$startDate && !$endDate) {
+            return $gpsData;
+        }
+
+        $startTimestamp = $startDate ? strtotime($startDate . ' 00:00:00') : null;
+        $endTimestamp = $endDate ? strtotime($endDate . ' 23:59:59') : null;
+
+        $filtered = [];
+        foreach ($gpsData as $record) {
+            if (!isset($record['devices_timestamp'])) {
+                continue;
+            }
+
+            $recordTimestamp = strtotime($record['devices_timestamp']);
+            if ($recordTimestamp === false) {
+                continue;
+            }
+
+            // Check date range
+            if ($startTimestamp && $recordTimestamp < $startTimestamp) {
+                continue;
+            }
+            
+            if ($endTimestamp && $recordTimestamp > $endTimestamp) {
+                continue;
+            }
+
+            $filtered[] = $record;
+        }
+
+        return $filtered;
+    }
+
+    /**
+     * Apply warehouse filtering with caching and optimizations
+     */
+    private function applyWarehouseFilter($gpsData, $warehouseId)
+    {
+        // If no warehouse filter or 'all', return data as is
+        if (!$warehouseId || $warehouseId === 'all' || $warehouseId === '') {
+            return $gpsData;
+        }
+
+        // Cache warehouse data to avoid repeated DB queries
+        static $warehouseCache = [];
+        
+        if (!isset($warehouseCache[$warehouseId])) {
+            try {
+                $warehouseArea = \App\Models\WarehouseArea::find($warehouseId);
+                if (!$warehouseArea || !$warehouseArea->geojson || empty($warehouseArea->geojson)) {
+                    $warehouseCache[$warehouseId] = null;
+                    return $gpsData; // Return unfiltered data
+                }
+                
+                $warehouseCache[$warehouseId] = [
+                    'name' => $warehouseArea->name,
+                    'polygon' => $warehouseArea->geojson,
+                    'bounds' => $this->calculatePolygonBounds($warehouseArea->geojson['coordinates'][0] ?? [])
+                ];
+            } catch (\Exception $e) {
+                Log::error("Error loading warehouse area", ['warehouse_id' => $warehouseId, 'error' => $e->getMessage()]);
+                $warehouseCache[$warehouseId] = null;
+                return $gpsData;
+            }
+        }
+        
+        $warehouseData = $warehouseCache[$warehouseId];
+        if (!$warehouseData) {
+            return $gpsData;
+        }
+
+        // Pre-filter by bounds for better performance
+        $bounds = $warehouseData['bounds'];
+        $polygon = $warehouseData['polygon'];
+        
+        $filtered = [];
+        foreach ($gpsData as $record) {
+            if (!isset($record['latitude'], $record['longitude'])) {
+                continue;
+            }
+
+            $lat = (float)$record['latitude'];
+            $lng = (float)$record['longitude'];
+
+            // Quick bounds check first
+            if ($lat < $bounds['minLat'] || $lat > $bounds['maxLat'] || 
+                $lng < $bounds['minLng'] || $lng > $bounds['maxLng']) {
+                continue;
+            }
+
+            // Precise polygon check only for points within bounds
+            if ($this->isPointInPolygonFast($lat, $lng, $polygon)) {
+                $filtered[] = $record;
+            }
+        }
+
+        return $filtered;
+    }
+
+    /**
+     * Fast point-in-polygon check with better bounds handling
+     */
+    private function isPointInPolygonFast($latitude, $longitude, $polygon)
+    {
+        if ($polygon['type'] !== 'Polygon' || empty($polygon['coordinates'])) {
+            return false;
+        }
+
+        $vertices = $polygon['coordinates'][0]; // First ring (exterior)
+        if (count($vertices) < 4) {
+            return false; // Invalid polygon
+        }
+
+        // Quick bounds check
+        $bounds = $this->calculatePolygonBounds($vertices);
+        if ($latitude < $bounds['minLat'] || $latitude > $bounds['maxLat'] || 
+            $longitude < $bounds['minLng'] || $longitude > $bounds['maxLng']) {
+            return false;
+        }
+
+        // Ray casting algorithm
+        $inside = false;
+        $j = count($vertices) - 1;
+
+        for ($i = 0; $i < count($vertices); $i++) {
+            $xi = (float)$vertices[$i][0];
+            $yi = (float)$vertices[$i][1];
+            $xj = (float)$vertices[$j][0];
+            $yj = (float)$vertices[$j][1];
+
+            if ((($yi > $latitude) !== ($yj > $latitude)) && 
+                ($longitude < ($xj - $xi) * ($latitude - $yi) / ($yj - $yi) + $xi)) {
+                $inside = !$inside;
+            }
+            $j = $i;
+        }
+
+        return $inside;
+    }
+
+    /**
+     * Calculate polygon bounds for quick filtering
+     */
+    private function calculatePolygonBounds($vertices)
+    {
+        if (empty($vertices) || count($vertices) < 1) {
+            return ['minLat' => 0, 'maxLat' => 0, 'minLng' => 0, 'maxLng' => 0];
+        }
+
+        static $boundsCache = [];
+        $cacheKey = md5(serialize($vertices));
+        
+        if (isset($boundsCache[$cacheKey])) {
+            return $boundsCache[$cacheKey];
+        }
+
+        $minLat = $maxLat = (float)$vertices[0][1];
+        $minLng = $maxLng = (float)$vertices[0][0];
+        
+        foreach ($vertices as $vertex) {
+            if (!is_array($vertex) || count($vertex) < 2) {
+                continue;
+            }
+            $lat = (float)$vertex[1];
+            $lng = (float)$vertex[0];
+            $minLat = min($minLat, $lat);
+            $maxLat = max($maxLat, $lat);
+            $minLng = min($minLng, $lng);
+            $maxLng = max($maxLng, $lng);
+        }
+        
+        $bounds = [
+            'minLat' => $minLat,
+            'maxLat' => $maxLat,
+            'minLng' => $minLng,
+            'maxLng' => $maxLng
+        ];
+
+        $boundsCache[$cacheKey] = $bounds;
+        return $bounds;
+    }
+
+    /**
+     * Sort array by devices_timestamp in place
+     */
+    private function sortByDeviceTimestamp(&$data)
+    {
+        usort($data, function($a, $b) {
+            $timeA = strtotime($a['devices_timestamp'] ?? '1970-01-01');
+            $timeB = strtotime($b['devices_timestamp'] ?? '1970-01-01');
+            return $timeB - $timeA; // Newest first
+        });
+    }
+
+    /**
+     * Optimized point-in-polygon check with bounds optimization
+     */
+    private function isPointInPolygonOptimized($latitude, $longitude, $polygon)
+    {
+        if ($polygon['type'] !== 'Polygon' || empty($polygon['coordinates'])) {
+            return false;
+        }
+
+        $vertices = $polygon['coordinates'][0]; // First ring (exterior)
+        
+        // Quick bounds check first (much faster)
+        $minLat = $maxLat = $vertices[0][1];
+        $minLng = $maxLng = $vertices[0][0];
+        
+        foreach ($vertices as $vertex) {
+            $minLat = min($minLat, $vertex[1]);
+            $maxLat = max($maxLat, $vertex[1]);
+            $minLng = min($minLng, $vertex[0]);
+            $maxLng = max($maxLng, $vertex[0]);
+        }
+        
+        // If point is outside bounding box, it's definitely outside polygon
+        if ($latitude < $minLat || $latitude > $maxLat || 
+            $longitude < $minLng || $longitude > $maxLng) {
+            return false;
+        }
+
+        // Ray casting algorithm for precise check
+        $inside = false;
+        $j = count($vertices) - 1;
+
+        for ($i = 0; $i < count($vertices); $i++) {
+            $xi = $vertices[$i][0];
+            $yi = $vertices[$i][1];
+            $xj = $vertices[$j][0];
+            $yj = $vertices[$j][1];
+
+            if ((($yi > $latitude) !== ($yj > $latitude)) && 
+                ($longitude < ($xj - $xi) * ($latitude - $yi) / ($yj - $yi) + $xi)) {
+                $inside = !$inside;
+            }
+            $j = $i;
+        }
+
+        return $inside;
+    }
+
+    /**
+     * Filter GPS data by warehouse area (optimized version)
      */
     private function filterByWarehouse($gpsData, $warehouseId)
     {
@@ -250,16 +625,18 @@ class GpsTrackerService
             return $gpsData;
         }
 
-        return array_filter($gpsData, function($point) use ($warehouseArea) {
+        $polygon = $warehouseArea->geojson;
+        
+        return array_filter($gpsData, function($point) use ($polygon) {
             if (!isset($point['latitude']) || !isset($point['longitude'])) {
                 return false;
             }
 
-            // Check if point is within warehouse area
-            return $this->isPointInPolygon(
+            // Use optimized point-in-polygon check
+            return $this->isPointInPolygonOptimized(
                 (float)$point['latitude'],
                 (float)$point['longitude'],
-                $warehouseArea->geojson
+                $polygon
             );
         });
     }
@@ -296,7 +673,7 @@ class GpsTrackerService
     }
 
     /**
-     * Transform GPS tracker data to our format
+     * Transform GPS tracker data to our format (using devices_timestamp)
      */
     public function transformGpsData($gpsData, $deviceId)
     {
@@ -324,11 +701,11 @@ class GpsTrackerService
         // Convert course to heading (course is 0-360 degrees)
         $heading = isset($latestPoint['course']) ? (int)$latestPoint['course'] : 0;
 
-        // Handle timestamp conversion properly
-        $timestamp = $latestPoint['created_at'] ?? null;
+        // Handle timestamp conversion using devices_timestamp
+        $timestamp = $latestPoint['devices_timestamp'] ?? $latestPoint['created_at'] ?? null;
         if ($timestamp) {
             try {
-                // Convert timestamp to proper format, assuming API provides WIB (UTC+7)
+                // Convert devices_timestamp to proper format
                 $carbonTimestamp = \Carbon\Carbon::parse($timestamp);
                 
                 // If timestamp doesn't have timezone info, assume it's WIB (UTC+7)
@@ -340,7 +717,7 @@ class GpsTrackerService
                 $timestamp = $carbonTimestamp->utc()->toISOString();
             } catch (\Exception $e) {
                 $timestamp = now()->toISOString();
-                Log::warning("Failed to parse GPS timestamp for device {$deviceId}: " . $e->getMessage());
+                Log::warning("Failed to parse GPS devices_timestamp for device {$deviceId}: " . $e->getMessage());
             }
         } else {
             $timestamp = now()->toISOString();
@@ -353,13 +730,13 @@ class GpsTrackerService
             'longitude' => (float)($latestPoint['longitude'] ?? 0),
             'speed' => (float)($latestPoint['speed'] ?? 0),
             'heading' => $heading,
-            'timestamp' => $timestamp,
+            'timestamp' => $timestamp, // This will be stored as gps_timestamp
             'raw_data' => $latestPoint
         ];
     }
 
     /**
-     * Get all GPS track points for a device (for path tracking)
+     * Optimized GPS track history for a device (using devices_timestamp)
      */
     public function getDeviceTrackHistory($deviceId, $hours = 24, $startDate = null, $endDate = null)
     {
@@ -391,36 +768,46 @@ class GpsTrackerService
                     $dataArray = $responseData;
                 }
                 
-                // Transform each point in the track history
+                if (empty($dataArray)) {
+                    return [];
+                }
+                
+                // Pre-compute cutoff timestamp for faster comparison
+                $cutoffTimestamp = time() - ($hours * 3600);
+                
+                // Single pass filtering and transformation
                 $transformedPoints = [];
-                if (is_array($dataArray)) {
-                    // Filter for recent data only (last 24 hours)
-                    $cutoffTime = now()->subHours($hours);
+                foreach ($dataArray as $point) {
+                    // Quick validation
+                    if (!isset($point['devices_timestamp'])) {
+                        continue;
+                    }
                     
-                    foreach ($dataArray as $point) {
-                        // Check if point is recent enough
-                        if (isset($point['created_at'])) {
-                            try {
-                                $pointTime = \Carbon\Carbon::parse($point['created_at']);
-                                if ($pointTime->lt($cutoffTime)) {
-                                    continue; // Skip old data
-                                }
-                            } catch (\Exception $e) {
-                                // Continue if we can't parse the date
-                            }
-                        }
-                        
-                        $transformed = $this->transformSingleGpsPoint($point, $deviceId);
-                        if ($transformed) {
-                            $transformedPoints[] = $transformed;
-                        }
+                    // Optimized time filtering
+                    $pointTimestamp = strtotime($point['devices_timestamp']);
+                    if ($pointTimestamp === false || $pointTimestamp < $cutoffTimestamp) {
+                        continue;
+                    }
+                    
+                    // Transform point
+                    $transformed = $this->transformSingleGpsPointOptimized($point, $deviceId);
+                    if ($transformed) {
+                        $transformed['sort_timestamp'] = $pointTimestamp; // Pre-compute for sorting
+                        $transformedPoints[] = $transformed;
                     }
                 }
                 
-                // Sort by timestamp (oldest first for path tracing)
-                usort($transformedPoints, function($a, $b) {
-                    return strtotime($a['created_at']) - strtotime($b['created_at']);
-                });
+                // Optimized sorting by pre-computed timestamp (ascending for path tracing)
+                if (!empty($transformedPoints)) {
+                    usort($transformedPoints, function($a, $b) {
+                        return $a['sort_timestamp'] - $b['sort_timestamp'];
+                    });
+                    
+                    // Remove sort helper after sorting
+                    foreach ($transformedPoints as &$point) {
+                        unset($point['sort_timestamp']);
+                    }
+                }
                 
                 return $transformedPoints;
             } else {
@@ -436,40 +823,134 @@ class GpsTrackerService
     }
 
     /**
-     * Transform a single GPS point
+     * Optimized single GPS point transformation
      */
-    private function transformSingleGpsPoint($point, $deviceId)
+    private function transformSingleGpsPointOptimized($point, $deviceId)
     {
+        // Use devices_timestamp as primary timestamp source
+        $timestamp = $point['devices_timestamp'] ?? $point['created_at'] ?? null;
+        if (!$timestamp) {
+            return null;
+        }
+        
         return [
             'device_id' => $deviceId,
             'latitude' => (float)($point['latitude'] ?? 0),
             'longitude' => (float)($point['longitude'] ?? 0),
             'speed' => (float)($point['speed'] ?? 0),
             'heading' => (int)($point['course'] ?? 0),
-            'timestamp' => $point['created_at'] ?? null,
-            'created_at' => isset($point['created_at']) ? 
-                \Carbon\Carbon::parse($point['created_at'])->format('Y-m-d H:i:s') : 
+            'timestamp' => $timestamp,
+            'devices_timestamp' => $point['devices_timestamp'] ?? null,
+            'created_at' => date('Y-m-d H:i:s', strtotime($timestamp))
+        ];
+    }
+
+    /**
+     * Transform a single GPS point (using devices_timestamp)
+     */
+    private function transformSingleGpsPoint($point, $deviceId)
+    {
+        // Use devices_timestamp as primary timestamp source
+        $timestamp = $point['devices_timestamp'] ?? $point['created_at'] ?? null;
+        
+        return [
+            'device_id' => $deviceId,
+            'latitude' => (float)($point['latitude'] ?? 0),
+            'longitude' => (float)($point['longitude'] ?? 0),
+            'speed' => (float)($point['speed'] ?? 0),
+            'heading' => (int)($point['course'] ?? 0),
+            'timestamp' => $timestamp,
+            'devices_timestamp' => $point['devices_timestamp'] ?? null,
+            'created_at' => isset($timestamp) ? 
+                \Carbon\Carbon::parse($timestamp)->format('Y-m-d H:i:s') : 
                 now()->format('Y-m-d H:i:s')
         ];
     }
 
     /**
-     * Check if GPS data is recent (within specified minutes)
+     * Check if GPS data is recent (within specified minutes) - optimized
      */
     public function isDataRecent($gpsData, $maxAgeMinutes = 5)
     {
-        if (!$gpsData || !isset($gpsData['timestamp'])) {
+        if (!$gpsData) {
+            return false;
+        }
+
+        // Try devices_timestamp first, then timestamp, then fallback
+        $timestampField = $gpsData['devices_timestamp'] ?? $gpsData['timestamp'] ?? null;
+        
+        if (!$timestampField) {
             return false;
         }
 
         try {
-            $timestamp = \Carbon\Carbon::parse($gpsData['timestamp']);
-            $now = \Carbon\Carbon::now();
+            $timestamp = strtotime($timestampField);
+            if ($timestamp === false) {
+                return false;
+            }
             
-            return $now->diffInMinutes($timestamp) <= $maxAgeMinutes;
+            $maxAgeSeconds = $maxAgeMinutes * 60;
+            $currentTime = time();
+            
+            return ($currentTime - $timestamp) <= $maxAgeSeconds;
         } catch (\Exception $e) {
             Log::error("Error parsing GPS timestamp: " . $e->getMessage());
             return false;
+        }
+    }
+
+    /**
+     * Validate and optimize query parameters
+     */
+    public function validateAndOptimizeQuery($startDate, $endDate, $warehouseId, $deviceId)
+    {
+        $warnings = [];
+        $recommendations = [];
+        
+        // Validate date range
+        if ($startDate && $endDate) {
+            $daysDiff = (strtotime($endDate) - strtotime($startDate)) / (24 * 3600);
+            
+            if ($daysDiff > 30) {
+                $warnings[] = "Date range exceeds 30 days, this may result in slow performance";
+                $recommendations[] = "Consider using aggregated data or smaller date ranges";
+            }
+            
+            if ($daysDiff < 0) {
+                $warnings[] = "End date is before start date";
+            }
+        }
+        
+        // Estimate data volume for optimization suggestions
+        if ($warehouseId === 'all' || !$warehouseId) {
+            $recommendations[] = "Specify a warehouse filter to improve performance";
+        }
+        
+        return [
+            'is_valid' => empty($warnings),
+            'warnings' => $warnings,
+            'recommendations' => $recommendations,
+            'suggested_cache_time' => $this->getSuggestedCacheTime($startDate, $endDate)
+        ];
+    }
+
+    /**
+     * Get suggested cache time based on query parameters
+     */
+    private function getSuggestedCacheTime($startDate, $endDate)
+    {
+        if (!$startDate || !$endDate) {
+            return 1; // 1 minute for live data
+        }
+        
+        $daysDiff = (strtotime($endDate) - strtotime($startDate)) / (24 * 3600);
+        
+        if ($daysDiff <= 1) {
+            return 2; // 2 minutes for recent data
+        } elseif ($daysDiff <= 7) {
+            return 5; // 5 minutes for weekly data
+        } else {
+            return 15; // 15 minutes for historical data
         }
     }
 
@@ -525,6 +1006,204 @@ class GpsTrackerService
             
             Log::error("GPS API connection test failed", $error);
             return $error;
+        }
+    }
+
+    /**
+     * Get optimized filtered GPS data with batch processing
+     */
+    public function getBatchFilteredData($deviceIds, $startDate = null, $endDate = null, $warehouseId = null, $limit = 1000)
+    {
+        $allResults = [];
+        
+        foreach ($deviceIds as $deviceId) {
+            try {
+                $data = $this->getFilteredDeviceData($deviceId, $startDate, $endDate, $warehouseId);
+                
+                if (isset($data['data']) && is_array($data['data'])) {
+                    // Limit results to prevent memory issues
+                    $limitedData = array_slice($data['data'], 0, $limit);
+                    $allResults[$deviceId] = $limitedData;
+                } else {
+                    $allResults[$deviceId] = [];
+                }
+            } catch (\Exception $e) {
+                Log::error("Error fetching batch data for device {$deviceId}: " . $e->getMessage());
+                $allResults[$deviceId] = [];
+            }
+        }
+        
+        return $allResults;
+    }
+
+    /**
+     * Get aggregated GPS data for dashboard (optimized for performance)
+     */
+    public function getAggregatedData($deviceId, $startDate = null, $endDate = null, $intervalMinutes = 5)
+    {
+        try {
+            $data = $this->getFilteredDeviceData($deviceId, $startDate, $endDate);
+            
+            if (!isset($data['data']) || empty($data['data'])) {
+                return [];
+            }
+            
+            // Group data by time intervals to reduce dataset size
+            $grouped = [];
+            $intervalSeconds = $intervalMinutes * 60;
+            
+            foreach ($data['data'] as $point) {
+                if (!isset($point['devices_timestamp'])) {
+                    continue;
+                }
+                
+                $timestamp = strtotime($point['devices_timestamp']);
+                $intervalKey = floor($timestamp / $intervalSeconds) * $intervalSeconds;
+                $intervalTime = date('Y-m-d H:i:s', $intervalKey);
+                
+                if (!isset($grouped[$intervalTime])) {
+                    $grouped[$intervalTime] = [
+                        'timestamp' => $intervalTime,
+                        'points' => [],
+                        'avg_speed' => 0,
+                        'max_speed' => 0,
+                        'distance_traveled' => 0
+                    ];
+                }
+                
+                $grouped[$intervalTime]['points'][] = $point;
+            }
+            
+            // Calculate aggregated values for each interval
+            foreach ($grouped as &$interval) {
+                $points = $interval['points'];
+                $speedSum = 0;
+                $maxSpeed = 0;
+                
+                foreach ($points as $point) {
+                    $speed = (float)($point['speed'] ?? 0);
+                    $speedSum += $speed;
+                    $maxSpeed = max($maxSpeed, $speed);
+                }
+                
+                $interval['avg_speed'] = count($points) > 0 ? $speedSum / count($points) : 0;
+                $interval['max_speed'] = $maxSpeed;
+                $interval['point_count'] = count($points);
+                
+                // Keep only the representative point (latest in interval)
+                $interval['representative_point'] = end($points);
+                unset($interval['points']); // Remove raw points to save memory
+            }
+            
+            return array_values($grouped);
+            
+        } catch (\Exception $e) {
+            Log::error("Error getting aggregated GPS data for device {$deviceId}: " . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
+     * Debug method to test filtering with sample data
+     */
+    public function debugFiltering($deviceId, $startDate = null, $endDate = null, $warehouseId = null)
+    {
+        Log::info("=== DEBUG FILTERING START ===");
+        
+        // Get raw data first
+        $rawData = $this->getDeviceData($deviceId);
+        if (!$rawData || !isset($rawData['data'])) {
+            Log::error("No raw data available for debugging");
+            return ['error' => 'No raw data'];
+        }
+        
+        $originalData = $rawData['data'];
+        Log::info("Raw data sample", [
+            'total_records' => count($originalData),
+            'first_record' => $originalData[0] ?? null,
+            'last_record' => end($originalData) ?: null
+        ]);
+        
+        // Test date filtering
+        if ($startDate || $endDate) {
+            $dateFiltered = $this->applyDateFilter($originalData, $startDate, $endDate);
+            Log::info("Date filtering result", [
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'before_count' => count($originalData),
+                'after_count' => count($dateFiltered)
+            ]);
+            
+            if (!empty($dateFiltered)) {
+                Log::info("Date filtered sample", [
+                    'first_record_timestamp' => $dateFiltered[0]['devices_timestamp'] ?? 'missing',
+                    'last_record_timestamp' => end($dateFiltered)['devices_timestamp'] ?? 'missing'
+                ]);
+            }
+        } else {
+            $dateFiltered = $originalData;
+        }
+        
+        // Test warehouse filtering
+        if ($warehouseId && $warehouseId !== 'all') {
+            $warehouseFiltered = $this->applyWarehouseFilter($dateFiltered, $warehouseId);
+            Log::info("Warehouse filtering result", [
+                'warehouse_id' => $warehouseId,
+                'before_count' => count($dateFiltered),
+                'after_count' => count($warehouseFiltered)
+            ]);
+            
+            // Show some coordinates for debugging
+            if (!empty($dateFiltered)) {
+                $sampleCoords = array_slice($dateFiltered, 0, 5);
+                foreach ($sampleCoords as $i => $coord) {
+                    Log::info("Sample coordinate {$i}", [
+                        'lat' => $coord['latitude'] ?? 'missing',
+                        'lng' => $coord['longitude'] ?? 'missing',
+                        'timestamp' => $coord['devices_timestamp'] ?? 'missing'
+                    ]);
+                }
+            }
+        } else {
+            $warehouseFiltered = $dateFiltered;
+        }
+        
+        Log::info("=== DEBUG FILTERING END ===");
+        
+        return [
+            'original_count' => count($originalData),
+            'date_filtered_count' => count($dateFiltered),
+            'warehouse_filtered_count' => count($warehouseFiltered),
+            'sample_data' => array_slice($warehouseFiltered, 0, 3)
+        ];
+    }
+
+    /**
+     * Quick method to test if warehouse area is valid
+     */
+    public function testWarehouseArea($warehouseId)
+    {
+        try {
+            $warehouseArea = \App\Models\WarehouseArea::find($warehouseId);
+            if (!$warehouseArea) {
+                return ['error' => 'Warehouse not found'];
+            }
+            
+            $result = [
+                'id' => $warehouseArea->id,
+                'name' => $warehouseArea->name,
+                'has_geojson' => !empty($warehouseArea->geojson),
+                'geojson_type' => $warehouseArea->geojson['type'] ?? 'unknown'
+            ];
+            
+            if (!empty($warehouseArea->geojson)) {
+                $bounds = $this->calculatePolygonBounds($warehouseArea->geojson['coordinates'][0] ?? []);
+                $result['bounds'] = $bounds;
+            }
+            
+            return $result;
+        } catch (\Exception $e) {
+            return ['error' => $e->getMessage()];
         }
     }
 
