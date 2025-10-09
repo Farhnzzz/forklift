@@ -860,14 +860,14 @@
                         <div class="space-y-2">
                             <div class="flex justify-between items-center">
                                 <span class="text-orange-100 text-xs">Today</span>
-                                <span id="sidebar-total-stops" class="text-lg font-bold text-yellow-200">167</span>
+                                <span id="sidebar-total-stops" class="text-lg font-bold text-yellow-200">0</span>
                             </div>
                             <div class="flex justify-between items-center">
                                 <span class="text-orange-100 text-xs">Duration</span>
-                                <span id="stops-duration" class="text-xs font-semibold">2.5h</span>
+                                <span id="stops-duration" class="text-xs font-semibold">0h</span>
                             </div>
                             <div class="w-full bg-white bg-opacity-30 rounded-full h-2 mt-2">
-                                <div id="stops-indicator" class="bg-white bg-opacity-80 rounded-full h-2" style="width: 45%"></div>
+                                <div id="stops-indicator" class="bg-white bg-opacity-80 rounded-full h-2" style="width: 0%"></div>
                             </div>
                         </div>
                     </div>
@@ -1197,9 +1197,15 @@
             try {
                 console.log(`🔍 Applying filters - Warehouse: ${warehouseName}, Date Range: ${startDate} to ${endDate}`);
                 
-                // Stop auto-updates when filter is applied
-                isFilterActive = true;
-                console.log('🛑 Auto-update stopped - filter applied');
+                // Stop auto-updates when filter is applied (except for live view)
+                const isLiveView = warehouseName === 'all' && !startDate && !endDate;
+                if (!isLiveView) {
+                    isFilterActive = true;
+                    console.log('🛑 Auto-update stopped - filter applied');
+                } else {
+                    isFilterActive = false;
+                    console.log('✅ Live view - auto-update remains active');
+                }
                 
                 // Show loading state
                 showLoadingState(true);
@@ -1258,12 +1264,13 @@
         }
 
         // Function to reset filter and resume real-time updates
-        function resetFilter() {
+        async function resetFilter() {
             console.log('🔄 Resetting filter - resuming real-time updates');
             
             // Reset filter status
             isFilterActive = false;
             filteredTrackingData = null;
+            selectedWarehouseId = ''; // Reset warehouse filter variable
             
             // Clear filtered data from map
             clearAllPaths();
@@ -1277,9 +1284,6 @@
             const todayStr = new Date().toISOString().split('T')[0];
             clearTrackingCache('all', todayStr, todayStr);
             
-            // Resume real-time updates
-            startRealTimeUpdates();
-            
             // Reset form to default values (TODAY only)
             document.getElementById('warehouse-filter').value = 'all';
             
@@ -1292,11 +1296,18 @@
             // Update button visibility
             updateFilterButtons();
             
-            // Force reload today's data immediately
-            updateForkliftPositions();
-            loadDashboardStats();
+            // Force immediate refresh of today's data
+            console.log('🔄 Force refreshing live data...');
+            await updateForkliftPositions();
+            await loadDashboardStats();
             
-            console.log('✅ Filter reset complete - showing today\'s data');
+            // Load today's tracking data to update widgets
+            await applyWarehouseFilter('all', null, null);
+            
+            // Resume real-time updates after immediate refresh
+            startRealTimeUpdates();
+            
+            console.log('✅ Filter reset complete - live view active with fresh data');
         }
 
         // Function to update button visibility based on filter status
@@ -1885,10 +1896,10 @@
 
         async function updateForkliftPositions() {
             try {
-                // Build URL with warehouse filter
-                let url = '/forklift/positions';
+                // Build URL with warehouse filter and skip sync for performance
+                let url = '/forklift/positions?skip_sync=1';
                 if (selectedWarehouseId) {
-                    url += `?warehouse_id=${selectedWarehouseId}`;
+                    url += `&warehouse_id=${selectedWarehouseId}`;
                     console.log(`Updating positions for warehouse ID: ${selectedWarehouseId}`);
                 } else {
                     console.log('Updating all forklift positions (no filter)');
