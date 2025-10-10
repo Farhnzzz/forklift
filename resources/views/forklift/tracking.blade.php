@@ -69,6 +69,10 @@
             animation: pulse-green 2s infinite;
         }
 
+        .status-idle {
+            animation: pulse-red 2s infinite;
+        }
+
         @keyframes pulse-green {
             0% {
                 box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
@@ -78,6 +82,18 @@
             }
             100% {
                 box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+            }
+        }
+
+        @keyframes pulse-red {
+            0% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
             }
         }
 
@@ -782,9 +798,9 @@
                                 <div class="widget-icon bg-blue-100 text-blue-600 mr-3">
                                     <i class="fas fa-truck text-base"></i>
                                 </div>
-                                <h3 class="text-base font-bold text-gray-800">Active Unit</h3>
+                                <h3 class="text-base font-bold text-gray-800">Forklift Unit</h3>
                             </div>
-                            <div class="status-active w-3 h-3 bg-green-500 rounded-full"></div>
+                            <div id="forklift-status-indicator" class="status-active w-3 h-3 bg-green-500 rounded-full"></div>
                         </div>
                         <div class="space-y-2">
                             <div class="flex justify-between items-center">
@@ -1861,6 +1877,15 @@
             document.getElementById('active-forklift-id').textContent = unitId;
             document.getElementById('active-forklift-operator').textContent = forklift.operator;
             document.getElementById('active-forklift-area').textContent = areaName;
+            
+            // Update status indicator with appropriate color and animation
+            const statusIndicator = document.getElementById('forklift-status-indicator');
+            const isActive = forklift.status === 'active';
+            if (statusIndicator) {
+                statusIndicator.className = isActive 
+                    ? 'status-active w-3 h-3 bg-green-500 rounded-full' 
+                    : 'status-idle w-3 h-3 bg-red-500 rounded-full';
+            }
             
             // Only update speed and area widgets if filter is not active
             if (!isFilterActive) {
