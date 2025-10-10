@@ -838,10 +838,8 @@ class ForkliftController extends Controller
         $startDate = $request->input('start_date');
         $endDate = $request->input('end_date');
 
-        // Create cache key for consistent data with all filter parameters
-        $cacheKey = 'tracking_data_' . md5($warehouseName . '_' . $startDate . '_' . $endDate . '_' . request()->ip());
-
-        try {
+            // Create cache key for consistent data with all filter parameters
+            $cacheKey = 'tracking_data_' . md5($warehouseName . '_' . $startDate . '_' . $endDate);        try {
             // Check cache first for consistency (cache for 30 seconds)
             if (cache()->has($cacheKey)) {
                 return response()->json(cache()->get($cacheKey));
@@ -864,7 +862,8 @@ class ForkliftController extends Controller
             // Query forklift locations directly from database instead of GPS API
             $locationsQuery = ForkliftLocation::with(['forklift', 'area'])
                 ->orderBy('gps_timestamp', 'asc')
-                ->orderBy('id', 'asc');
+                ->orderBy('id', 'asc')
+                ->whereNotNull('gps_timestamp');
 
             // Apply warehouse filtering if specific warehouse is selected
             if ($selectedArea) {
@@ -912,6 +911,13 @@ class ForkliftController extends Controller
             // Get the locations
             $locations = $locationsQuery->get();
 
+            \Log::info("Locations found for filter", [
+                'warehouse' => $warehouseName,
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'count' => $locations->count()
+            ]);
+
             // Process locations for frontend consumption
             $processedData = $this->processDatabaseTrackingData($locations, $selectedArea, $warehouseName);
 
@@ -935,7 +941,7 @@ class ForkliftController extends Controller
         if (!isset($gpsData['data']) || empty($gpsData['data'])) {
             return [
                 'warehouse_filter' => $warehouseName,
-                'polyline' => [],
+                'polyline' => null,
                 'speed' => ['current' => 0, 'average' => 0],
                 'journey' => ['total_distance' => 0, 'total_time' => '00:00:00', 'points_count' => 0],
                 'area_info' => [],
@@ -1110,7 +1116,7 @@ class ForkliftController extends Controller
 
         return [
             'warehouse_filter' => $warehouseName,
-            'polyline' => $polyline,
+            'polyline' => count($polyline) > 0 ? $polyline : null,
             'speed' => [
                 'current' => round($currentSpeed, 2),
                 'average' => round($averageSpeed, 2)
@@ -1139,7 +1145,7 @@ class ForkliftController extends Controller
         if ($locations->isEmpty()) {
             return [
                 'warehouse_filter' => $warehouseName,
-                'polyline' => [],
+                'polyline' => null,
                 'speed' => ['current' => 0, 'average' => 0],
                 'journey' => ['total_distance' => 0, 'total_time' => '00:00:00', 'points_count' => 0],
                 'area_info' => [],
@@ -1302,7 +1308,7 @@ class ForkliftController extends Controller
 
         return [
             'warehouse_filter' => $warehouseName,
-            'polyline' => $polylineCoordinates,
+            'polyline' => count($polylineCoordinates) > 0 ? $polylineCoordinates : null,
             'speed' => [
                 'current' => round($currentSpeed, 2),
                 'average' => round($averageSpeed, 2)
@@ -1420,7 +1426,7 @@ class ForkliftController extends Controller
         if ($locations->isEmpty()) {
             return [
                 'warehouse_filter' => $selectedArea ? $selectedArea->name : 'all',
-                'polyline' => [],
+                'polyline' => null,
                 'speed' => ['current' => 0, 'average' => 0],
                 'journey' => ['total_distance' => 0, 'total_time' => '00:00:00', 'points_count' => 0],
                 'area_info' => [],
@@ -1547,7 +1553,7 @@ class ForkliftController extends Controller
         // Prepare response data
         $response = [
             'warehouse_filter' => $selectedArea ? $selectedArea->name : 'all',
-            'polyline' => $polylineCoordinates,
+            'polyline' => count($polylineCoordinates) > 0 ? $polylineCoordinates : null,
             'speed' => [
                 'current' => round($currentSpeed, 2),
                 'average' => round($averageSpeed, 2)
