@@ -1349,9 +1349,7 @@
             clearAllPaths();
             
             // Load path for active forklift when filter is applied (for historical view)
-            if (activeForkliftId && data.warehouse_filter !== 'all') {
-                loadForkliftPath(activeForkliftId);
-            }
+            // Removed: loadForkliftPath is not needed when filtered data is shown
             
             // Add filtered polyline if data exists
             if (data.polyline && data.polyline.length > 0) {
