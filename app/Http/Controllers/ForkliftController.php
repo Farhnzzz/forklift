@@ -111,8 +111,8 @@ class ForkliftController extends Controller
      */
     private function updateOfflineStatus()
     {
-        // Consider forklift offline if no update for more than 5 minutes
-        $offlineThreshold = now()->subMinutes(5);
+        // Consider forklift offline if no update for more than 10 minutes
+        $offlineThreshold = now()->subMinutes(10);
         
         $forklifts = Forklift::where('status', '!=', 'offline')
             ->where(function($query) use ($offlineThreshold) {
@@ -129,6 +129,47 @@ class ForkliftController extends Controller
         
         if ($forklifts->count() > 0) {
             \Log::info("Updated {$forklifts->count()} forklifts to offline status");
+        }
+
+        // Update idle status for forklifts that haven't moved for 10 minutes but still sending data
+        $this->updateIdleStatus();
+    }
+
+    /**
+     * Update status to idle for forklifts that haven't moved for 10 minutes but still sending data
+     */
+    private function updateIdleStatus()
+    {
+        $idleThreshold = now()->subMinutes(10);
+        
+        $forklifts = Forklift::where('status', 'active')
+            ->where('last_active_at', '>=', $idleThreshold)
+            ->get();
+
+        foreach ($forklifts as $forklift) {
+            // Check if forklift hasn't moved significantly in the last 10 minutes
+            $recentLocations = ForkliftLocation::where('forklift_id', $forklift->id)
+                ->where('gps_timestamp', '>=', $idleThreshold)
+                ->orderBy('gps_timestamp', 'desc')
+                ->take(2)
+                ->get();
+
+            if ($recentLocations->count() >= 2) {
+                $latest = $recentLocations->first();
+                $previous = $recentLocations->last();
+                
+                // Calculate distance moved
+                $distance = $this->calculateDistance(
+                    $latest->latitude, $latest->longitude,
+                    $previous->latitude, $previous->longitude
+                );
+                
+                // If moved less than 10 meters in 10 minutes, set to idle
+                if ($distance < 0.01) { // 10 meters
+                    $forklift->update(['status' => 'idle']);
+                    \Log::info("Forklift {$forklift->unit_id} set to idle - no significant movement in last 10 minutes");
+                }
+            }
         }
     }
 
@@ -555,8 +596,8 @@ class ForkliftController extends Controller
         // Calculate average speed
         $averageSpeed = $todayLocations->where('speed', '>', 0)->avg('speed') ?: 0;
 
-        // Count stops (locations where speed < 0.01 km/h)
-        $stopsCount = $todayLocations->where('speed', '<', 0.01)->count();
+        // Count stops based on no movement for 10 minutes (not speed)
+        $stopsCount = $this->calculateStopsByMovementGap($forklift->id);
 
         // Current area info
         $currentArea = $forklift->currentArea ? $forklift->currentArea->name : 'Unknown';
@@ -612,13 +653,11 @@ class ForkliftController extends Controller
     {
         \Log::info("getOverview called at " . now());
         
-        $activeForklifts = Forklift::where('status', 'active')->count();
+        $activeForklifts = Forklift::whereIn('status', ['active', 'idle'])->count();
         $warehouseAreas = \App\Models\WarehouseArea::count();
         
-        // Get today's total stops across all forklifts (speed < 0.01 km/h)
-        $totalStops = ForkliftLocation::whereDate('gps_timestamp', today())
-            ->where('speed', '<', 0.01)
-            ->count();
+        // Get today's total stops across all forklifts (based on 10-minute movement gaps)
+        $totalStops = $this->calculateTotalStopsByMovementGap();
         
         \Log::info("getOverview: totalStops calculated as {$totalStops} for date " . today()->format('Y-m-d'));
 
@@ -1896,5 +1935,51 @@ class ForkliftController extends Controller
             Log::error('Error calculating stop duration from locations: ' . $e->getMessage());
             return '0.0h';
         }
+    }
+
+    /**
+     * Calculate stops count based on no movement for 10 minutes (gap in GPS data)
+     */
+    private function calculateStopsByMovementGap($forkliftId)
+    {
+        $todayLocations = ForkliftLocation::where('forklift_id', $forkliftId)
+            ->whereDate('gps_timestamp', today())
+            ->orderBy('gps_timestamp', 'asc')
+            ->get();
+
+        $stopsCount = 0;
+        $previousTimestamp = null;
+        $gapThreshold = 10 * 60; // 10 minutes in seconds
+
+        foreach ($todayLocations as $location) {
+            if ($previousTimestamp) {
+                $currentTime = strtotime($location->gps_timestamp);
+                $prevTime = strtotime($previousTimestamp);
+                
+                // If gap between GPS points > 10 minutes, count as a stop
+                if (($currentTime - $prevTime) > $gapThreshold) {
+                    $stopsCount++;
+                    \Log::info("Stop detected for forklift {$forkliftId}: gap > 10 minutes between GPS points");
+                }
+            }
+            $previousTimestamp = $location->gps_timestamp;
+        }
+
+        return $stopsCount;
+    }
+
+    /**
+     * Calculate total stops across all forklifts based on movement gaps
+     */
+    private function calculateTotalStopsByMovementGap()
+    {
+        $forklifts = Forklift::all();
+        $totalStops = 0;
+
+        foreach ($forklifts as $forklift) {
+            $totalStops += $this->calculateStopsByMovementGap($forklift->id);
+        }
+
+        return $totalStops;
     }
 }

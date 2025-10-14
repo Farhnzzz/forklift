@@ -73,6 +73,10 @@
             animation: pulse-red 2s infinite;
         }
 
+        .status-offline {
+            /* No animation for offline */
+        }
+
         @keyframes pulse-green {
             0% {
                 box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
@@ -910,6 +914,10 @@
                                     <span class="text-xs font-medium text-gray-700">Active</span>
                                 </div>
                                 <div class="flex items-center stats-card px-2 py-1 rounded-lg">
+                                    <div class="w-2 h-2 bg-yellow-500 rounded-full mr-2 animate-pulse"></div>
+                                    <span class="text-xs font-medium text-gray-700">Idle</span>
+                                </div>
+                                <div class="flex items-center stats-card px-2 py-1 rounded-lg">
                                     <div class="w-2 h-2 bg-red-500 rounded-full mr-2"></div>
                                     <span class="text-xs font-medium text-gray-700">Offline</span>
                                 </div>
@@ -928,7 +936,7 @@
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="text-center">
                     <div id="active-forklifts" class="text-2xl lg:text-3xl font-bold text-blue-600 mb-1">3</div>
-                    <div class="text-gray-600 text-xs lg:text-sm font-medium mb-2">Active Forklifts</div>
+                    <div class="text-gray-600 text-xs lg:text-sm font-medium mb-2">Online Forklifts</div>
                     <div class="progress-bar bg-blue-100">
                         <div class="progress-fill bg-blue-500" style="width: 60%"></div>
                     </div>
@@ -1658,7 +1666,7 @@
                 return;
             }
 
-            const iconColor = forklift.status === 'active' ? 'green' : 'red';
+            const iconColor = forklift.status === 'active' ? 'green' : (forklift.status === 'idle' ? 'yellow' : 'red');
 
             const marker = L.marker([lat, lng], {
                 icon: L.divIcon({
@@ -1671,7 +1679,7 @@
                             <div class="absolute -bottom-7 left-1/2 transform -translate-x-1/2 bg-white px-2 py-1 rounded text-xs font-bold shadow-md whitespace-nowrap border border-gray-200">
                                 ${unitId}
                             </div>
-                            ${forklift.status === 'active' ? '<div class="absolute -top-1 -right-1 w-3 h-3 bg-green-400 rounded-full animate-pulse"></div>' : ''}
+                            ${forklift.status === 'active' ? '<div class="absolute -top-1 -right-1 w-3 h-3 bg-green-400 rounded-full animate-pulse"></div>' : forklift.status === 'idle' ? '<div class="absolute -top-1 -right-1 w-3 h-3 bg-yellow-400 rounded-full animate-pulse"></div>' : ''}
                         </div>
                     `,
                     iconSize: [32, 32],
@@ -1773,7 +1781,7 @@
         }
 
         function updateMarkerPopup(marker, forklift) {
-            const iconColor = forklift.status === 'active' ? 'green' : 'red';
+            const iconColor = forklift.status === 'active' ? 'green' : (forklift.status === 'idle' ? 'yellow' : 'red');
                 
             const unitId = forklift.id || forklift.unit_id;
             const speed = parseFloat(forklift.speed || forklift.current_speed || 0);
@@ -1804,7 +1812,7 @@
             
             if (!marker || !forklift) return;
             
-            const iconColor = forklift.status === 'active' ? 'green' : 'red';
+            const iconColor = forklift.status === 'active' ? 'green' : (forklift.status === 'idle' ? 'yellow' : 'red');
             
             const unitId = forklift.id || forklift.unit_id;
 
@@ -1878,11 +1886,15 @@
             
             // Update status indicator with appropriate color and animation
             const statusIndicator = document.getElementById('forklift-status-indicator');
-            const isActive = forklift.status === 'active';
+            const status = forklift.status;
             if (statusIndicator) {
-                statusIndicator.className = isActive 
-                    ? 'status-active w-3 h-3 bg-green-500 rounded-full' 
-                    : 'status-idle w-3 h-3 bg-red-500 rounded-full';
+                if (status === 'active') {
+                    statusIndicator.className = 'status-active w-3 h-3 bg-green-500 rounded-full';
+                } else if (status === 'idle') {
+                    statusIndicator.className = 'status-idle w-3 h-3 bg-yellow-500 rounded-full';
+                } else {
+                    statusIndicator.className = 'w-3 h-3 bg-red-500 rounded-full';
+                }
             }
             
             // Only update speed and area widgets if filter is not active
