@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Log;
 
 class ContinuousGpsSync extends Command
 {
-    protected $signature = 'gps:continuous-sync {--interval=30 : Sync interval in seconds} {--device=* : Specific device to sync} {--all : Sync all devices}';
+    protected $signature = 'gps:continuous-sync {--interval=10 : Sync interval in seconds (minimum 5)} {--device=* : Specific device to sync} {--all : Sync all devices}';
     protected $description = 'Continuously sync GPS data from external tracker API at specified intervals';
 
     private $gpsService;
@@ -101,17 +101,37 @@ class ContinuousGpsSync extends Command
         $this->line("Syncing data for device: {$deviceId}");
 
         try {
-            // Get only new GPS data that hasn't been synced yet
+            // Get only new GPS data that hasn't been synced yet (now optimized with time filtering)
             $gpsData = $this->gpsService->getNewDeviceData($deviceId);
-            
-            if (!$gpsData) {
+
+            if (!$gpsData || !isset($gpsData['data']) || empty($gpsData['data'])) {
                 $this->line("No new GPS data for device {$deviceId}");
                 return;
             }
 
-            // Transform the data
-            $transformedData = $this->gpsService->transformGpsData($gpsData, $deviceId);
-            
+            $newRecords = $gpsData['data'];
+            $this->line("Found " . count($newRecords) . " new GPS records for device {$deviceId}");
+
+            // Process each new record
+            foreach ($newRecords as $record) {
+                $this->processGpsRecord($deviceId, $record);
+            }
+
+        } catch (\Exception $e) {
+            $this->error("Error syncing device {$deviceId}: " . $e->getMessage());
+            Log::error("GPS continuous sync error for device {$deviceId}", [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+        }
+    }
+
+    private function processGpsRecord($deviceId, $record)
+    {
+        try {
+            // Transform the single record
+            $transformedData = $this->gpsService->transformSingleGpsRecord($record, $deviceId);
+
             if (!$transformedData || !$transformedData['latitude'] || !$transformedData['longitude']) {
                 $this->warn("Invalid GPS data for device {$deviceId}");
                 return;
@@ -119,7 +139,7 @@ class ContinuousGpsSync extends Command
 
             // Find the forklift by GPS device ID
             $forklift = Forklift::where('gps_device_id', $deviceId)->first();
-            
+
             if (!$forklift) {
                 $this->warn("No forklift found for GPS device {$deviceId}");
                 return;
@@ -130,7 +150,7 @@ class ContinuousGpsSync extends Command
             $existingLocation = ForkliftLocation::where('forklift_id', $forklift->id)
                 ->where('gps_timestamp', $gpsTimestamp)
                 ->first();
-            
+
             if ($existingLocation) {
                 $this->line("GPS data already exists for {$forklift->unit_id} at {$gpsTimestamp}");
                 return;
@@ -138,19 +158,19 @@ class ContinuousGpsSync extends Command
 
             // Also check if this is duplicate data based on coordinates and recent time
             $latestLocation = $forklift->latestLocation;
-            if ($latestLocation && 
+            if ($latestLocation &&
                 abs($latestLocation->latitude - $transformedData['latitude']) < 0.0001 &&
                 abs($latestLocation->longitude - $transformedData['longitude']) < 0.0001 &&
-                $latestLocation->gps_timestamp && 
+                $latestLocation->gps_timestamp &&
                 abs(strtotime($latestLocation->gps_timestamp) - strtotime($gpsTimestamp)) < 60) {
-                
+
                 $this->line("No new position data for {$forklift->unit_id} (same coordinates within 1 minute)");
                 return;
             }
 
             // Update forklift area first to get the correct area_id
             $this->updateForkliftArea($forklift, $transformedData['latitude'], $transformedData['longitude']);
-            
+
             // Refresh forklift to get updated area_id
             $forklift->refresh();
 
@@ -172,7 +192,7 @@ class ContinuousGpsSync extends Command
 
             // Update forklift status and current data
             $status = $this->gpsService->getForkliftStatus($transformedData);
-            
+
             $forklift->update([
                 'current_latitude' => $transformedData['latitude'],
                 'current_longitude' => $transformedData['longitude'],
@@ -185,10 +205,10 @@ class ContinuousGpsSync extends Command
             $this->info("✓ Updated {$forklift->unit_id}: lat={$transformedData['latitude']}, lng={$transformedData['longitude']}, speed={$transformedData['speed']}, status={$statusText}");
 
         } catch (\Exception $e) {
-            $this->error("Error syncing device {$deviceId}: " . $e->getMessage());
-            Log::error("GPS continuous sync error for device {$deviceId}", [
+            $this->error("Error processing GPS record for device {$deviceId}: " . $e->getMessage());
+            Log::error("GPS record processing error for device {$deviceId}", [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'record' => $record
             ]);
         }
     }

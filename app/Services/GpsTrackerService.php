@@ -60,29 +60,45 @@ class GpsTrackerService
     }
 
     /**
-     * Get only new GPS data that hasn't been synced yet
+     * Get only new GPS data that hasn't been synced yet (optimized version)
      */
     public function getNewDeviceData($deviceId)
     {
         try {
-            // Get latest GPS timestamp from database for this device (based on devices_timestamp)
+            // Get latest GPS timestamp from database for this device
             $forklift = \App\Models\Forklift::where('gps_device_id', $deviceId)->first();
             $lastSyncedTimestamp = null;
-            
+
             if ($forklift && $forklift->latestLocation) {
                 $lastSyncedTimestamp = $forklift->latestLocation->gps_timestamp;
             }
 
-            // Get all GPS data from API
-            $allGpsData = $this->getDeviceData($deviceId);
-            
-            if (!$allGpsData) {
+            // Calculate time window for API call (get data from last sync or last 30 minutes if no sync)
+            $startTime = null;
+            if ($lastSyncedTimestamp) {
+                // Get data from 5 minutes before last sync to catch any missed data
+                $startTime = \Carbon\Carbon::parse($lastSyncedTimestamp)->subMinutes(5);
+            } else {
+                // First time sync - get last 30 minutes of data
+                $startTime = now()->subMinutes(30);
+            }
+
+            $endTime = now()->addMinutes(5); // Include some future data in case of time sync issues
+
+            // Get GPS data from API with time filtering
+            $gpsData = $this->getDeviceData(
+                $deviceId,
+                $startTime->format('Y-m-d H:i:s'),
+                $endTime->format('Y-m-d H:i:s')
+            );
+
+            if (!$gpsData) {
                 return null;
             }
 
-            // Filter out data that we already have (using devices_timestamp)
-            return $this->filterNewGpsData($allGpsData, $lastSyncedTimestamp);
-            
+            // Filter out data that we already have and return only new data
+            return $this->filterNewGpsData($gpsData, $lastSyncedTimestamp);
+
         } catch (\Exception $e) {
             Log::error("Exception while fetching new GPS data for device {$deviceId}: " . $e->getMessage());
             return null;
@@ -91,6 +107,7 @@ class GpsTrackerService
 
     /**
      * Optimized filter for new GPS data (using devices_timestamp)
+     * Now works with pre-filtered data from API
      */
     private function filterNewGpsData($gpsData, $lastSyncedTimestamp)
     {
@@ -108,62 +125,39 @@ class GpsTrackerService
             return null;
         }
 
-        // Pre-compute timestamps for faster comparison
-        $todayStart = strtotime('today');
-        $yesterdayStart = strtotime('yesterday');
         $lastSyncedTime = $lastSyncedTimestamp ? strtotime($lastSyncedTimestamp) : 0;
+        $newRecords = [];
 
-        // Single pass filtering and finding latest
-        $latestRecord = null;
-        $latestTimestamp = 0;
-
+        // Filter records that are newer than last sync
         foreach ($dataArray as $record) {
             if (!isset($record['devices_timestamp'])) {
                 continue;
             }
-            
+
             $recordTimestamp = strtotime($record['devices_timestamp']);
             if ($recordTimestamp === false) {
                 continue;
             }
 
-            // Only consider recent data (today or yesterday)
-            if ($recordTimestamp < $yesterdayStart) {
-                continue;
-            }
-
-            // Find the latest record
-            if ($recordTimestamp > $latestTimestamp) {
-                $latestTimestamp = $recordTimestamp;
-                $latestRecord = $record;
+            // Only include records newer than last sync
+            if ($recordTimestamp > $lastSyncedTime) {
+                $newRecords[] = $record;
             }
         }
 
-        // No recent data found
-        if (!$latestRecord) {
+        if (empty($newRecords)) {
             return null;
         }
 
-        // If no last synced timestamp, return latest record if it's from today
-        if (!$lastSyncedTimestamp) {
-            if ($latestTimestamp >= $todayStart) {
-                return [
-                    'success' => true,
-                    'data' => [$latestRecord]
-                ];
-            }
-            return null; // Don't sync old data
-        }
+        // Sort by timestamp ascending (oldest first for sequential processing)
+        usort($newRecords, function($a, $b) {
+            return strtotime($a['devices_timestamp']) - strtotime($b['devices_timestamp']);
+        });
 
-        // Only return if the latest record is newer than what we have AND from today
-        if ($latestTimestamp > $lastSyncedTime && $latestTimestamp >= $todayStart) {
-            return [
-                'success' => true,
-                'data' => [$latestRecord]
-            ];
-        }
-
-        return null; // No new data or data is too old
+        return [
+            'success' => true,
+            'data' => $newRecords
+        ];
     }
 
     /**
@@ -772,8 +766,11 @@ class GpsTrackerService
                     return [];
                 }
                 
-                // Pre-compute cutoff timestamp for faster comparison
-                $cutoffTimestamp = time() - ($hours * 3600);
+                // Determine filtering approach
+                $useDateRange = !empty($startDate) && !empty($endDate);
+                $startTimestamp = $useDateRange ? strtotime($startDate) : null;
+                $endTimestamp = $useDateRange ? strtotime($endDate) : null;
+                $cutoffTimestamp = $useDateRange ? null : (time() - ($hours * 3600));
                 
                 // Single pass filtering and transformation
                 $transformedPoints = [];
@@ -785,8 +782,21 @@ class GpsTrackerService
                     
                     // Optimized time filtering
                     $pointTimestamp = strtotime($point['devices_timestamp']);
-                    if ($pointTimestamp === false || $pointTimestamp < $cutoffTimestamp) {
+                    if ($pointTimestamp === false) {
                         continue;
+                    }
+                    
+                    // Apply appropriate time filter
+                    if ($useDateRange) {
+                        // Use date range filtering when start/end dates are provided
+                        if ($pointTimestamp < $startTimestamp || $pointTimestamp > $endTimestamp) {
+                            continue;
+                        }
+                    } else {
+                        // Use hours-based filtering as fallback
+                        if ($pointTimestamp < $cutoffTimestamp) {
+                            continue;
+                        }
                     }
                     
                     // Transform point
@@ -846,25 +856,43 @@ class GpsTrackerService
     }
 
     /**
-     * Transform a single GPS point (using devices_timestamp)
+     * Transform a single GPS point (public method for continuous sync)
      */
-    private function transformSingleGpsPoint($point, $deviceId)
+    public function transformSingleGpsRecord($point, $deviceId)
     {
         // Use devices_timestamp as primary timestamp source
         $timestamp = $point['devices_timestamp'] ?? $point['created_at'] ?? null;
-        
-        return [
-            'device_id' => $deviceId,
-            'latitude' => (float)($point['latitude'] ?? 0),
-            'longitude' => (float)($point['longitude'] ?? 0),
-            'speed' => (float)($point['speed'] ?? 0),
-            'heading' => (int)($point['course'] ?? 0),
-            'timestamp' => $timestamp,
-            'devices_timestamp' => $point['devices_timestamp'] ?? null,
-            'created_at' => isset($timestamp) ? 
-                \Carbon\Carbon::parse($timestamp)->format('Y-m-d H:i:s') : 
-                now()->format('Y-m-d H:i:s')
-        ];
+        if (!$timestamp) {
+            return null;
+        }
+
+        try {
+            // Parse and convert timestamp to proper format
+            $carbonTimestamp = \Carbon\Carbon::parse($timestamp);
+
+            // If timestamp doesn't have timezone info, assume it's WIB (UTC+7)
+            if (!$carbonTimestamp->getTimezone() || $carbonTimestamp->getTimezone()->getName() === 'UTC') {
+                $carbonTimestamp = \Carbon\Carbon::parse($timestamp, 'Asia/Jakarta');
+            }
+
+            // Convert to UTC for database storage
+            $utcTimestamp = $carbonTimestamp->utc()->toISOString();
+
+            return [
+                'device_id' => $deviceId,
+                'latitude' => (float)($point['latitude'] ?? 0),
+                'longitude' => (float)($point['longitude'] ?? 0),
+                'speed' => (float)($point['speed'] ?? 0),
+                'heading' => (int)($point['course'] ?? 0),
+                'timestamp' => $utcTimestamp,
+                'devices_timestamp' => $point['devices_timestamp'] ?? null,
+                'raw_data' => $point,
+                'created_at' => $carbonTimestamp->format('Y-m-d H:i:s')
+            ];
+        } catch (\Exception $e) {
+            Log::warning("Failed to parse GPS timestamp for device {$deviceId}: " . $e->getMessage());
+            return null;
+        }
     }
 
     /**
@@ -1221,8 +1249,15 @@ class GpsTrackerService
             return 'offline';
         }
 
-        // Only active status when receiving GPS data
-        // Offline status will be determined by time-based check in controller
+        // Determine status based on speed
+        $speed = (float) ($gpsData['speed'] ?? 0);
+
+        // Idle if speed is below 0.5 km/h and data is still being sent
+        if ($speed < 0.5) {
+            return 'idle';
+        }
+
+        // Active if speed is 0.5 km/h or above
         return 'active';
     }
 }
