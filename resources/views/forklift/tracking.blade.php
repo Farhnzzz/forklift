@@ -1384,8 +1384,8 @@
                 // Store reference for cleanup
                 forkliftPaths['filtered'] = polyline;
                 
-                // Fit map to polyline bounds if not 'all'
-                if (data.warehouse_filter !== 'all' && polyline.getBounds().isValid()) {
+                // Fit map to polyline bounds when filter is applied
+                if (polyline.getBounds().isValid()) {
                     map.fitBounds(polyline.getBounds(), { padding: [20, 20] });
                 }
             }
@@ -1618,7 +1618,8 @@
                         }
                         
                         addForkliftMarker(forklift);
-                        // Skip loading historical path on initial load - start with real-time data only
+                        // Load today's path for each forklift on initial load
+                        loadForkliftPath(forklift.id);
                         
                         // Load detailed stats for active forklift
                         if (forklift.id === activeForkliftId) {
@@ -2102,6 +2103,32 @@
                 document.getElementById('warehouse-areas').textContent = overview.warehouse_areas || '0';
                 document.getElementById('operation-hours').textContent = (overview.operation_hours || 0).toFixed(1) + 'h';
                 
+                // Update Total Stops widget with today's data
+                const sidebarTotalStopsElement = document.getElementById('sidebar-total-stops');
+                const stopsDurationElement = document.getElementById('stops-duration');
+                const stopsIndicatorElement = document.getElementById('stops-indicator');
+                
+                if (sidebarTotalStopsElement) {
+                    sidebarTotalStopsElement.textContent = overview.total_stops || '0';
+                }
+                if (stopsDurationElement) {
+                    // Use actual calculated stops duration from backend
+                    if (overview.stops_duration) {
+                        stopsDurationElement.textContent = overview.stops_duration;
+                    } else {
+                        // Fallback: more realistic estimation (2 minutes per stop average)
+                        const estimatedHours = Math.round(((overview.total_stops || 0) * 2) / 60 * 100) / 100;
+                        stopsDurationElement.textContent = `${estimatedHours}h`;
+                    }
+                }
+                if (stopsIndicatorElement) {
+                    // Calculate stops percentage (max 500 stops for scale)
+                    const stopsPercent = Math.min(((overview.total_stops || 0) / 500) * 100, 100);
+                    stopsIndicatorElement.style.width = `${stopsPercent}%`;
+                }
+                
+                console.log(`✅ Updated dashboard stats - Active forklifts: ${overview.active_forklifts}, Total stops: ${overview.total_stops}`);
+                
                 // Update Last GPS Update
                 updateLastGpsUpdate(overview.last_gps_update);
                 
@@ -2496,9 +2523,9 @@
             // Initialize date range picker
             initializeDateRangePicker();
             
-            // Start in real-time mode - show only current positions without historical paths
-            // Historical paths will be loaded only when user applies filters
-            console.log('🚀 Starting in real-time mode - showing current day data only');
+            // Start in real-time mode - show current positions with today's paths
+            // Historical paths for other dates will be loaded when user applies filters
+            console.log('🚀 Starting in real-time mode - showing current day data with paths');
         });
 
         window.addEventListener('beforeunload', function() {
