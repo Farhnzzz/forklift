@@ -2003,4 +2003,55 @@ class ForkliftController extends Controller
 
         return $stopsCount;
     }
+    
+    /**
+     * Get current real-time speed for a specific forklift
+     */
+    public function getCurrentSpeed($unitId)
+    {
+        try {
+            $forklift = Forklift::where('unit_id', $unitId)->first();
+            
+            if (!$forklift) {
+                return response()->json([
+                    'error' => 'Forklift not found',
+                    'unit_id' => $unitId
+                ], 404);
+            }
+            
+            // Get the most recent location data
+            $latestLocation = $forklift->todayLatestLocation;
+            
+            // Use GPS coordinates and speed from forklift table (most current) or fall back to location table
+            $currentSpeed = $forklift->current_speed ?? ($latestLocation ? $latestLocation->speed : 0);
+            $lastUpdate = $forklift->last_active_at ?? ($latestLocation ? $latestLocation->gps_timestamp : now());
+            
+            // Calculate average speed for today
+            $todayLocations = ForkliftLocation::where('forklift_id', $forklift->id)
+                ->whereDate('gps_timestamp', today())
+                ->whereNotNull('speed')
+                ->get();
+                
+            $averageSpeed = 0;
+            if ($todayLocations->count() > 0) {
+                $averageSpeed = $todayLocations->avg('speed');
+            }
+            
+            return response()->json([
+                'unit_id' => $unitId,
+                'current_speed' => round((float)$currentSpeed, 2),
+                'average_speed' => round((float)$averageSpeed, 2),
+                'last_update' => $lastUpdate ? $lastUpdate->toDateTimeString() : null,
+                'is_real_time' => true,
+                'timestamp' => now()->toDateTimeString()
+            ]);
+            
+        } catch (Exception $e) {
+            \Log::error("Error getting current speed for {$unitId}: " . $e->getMessage());
+            return response()->json([
+                'error' => 'Failed to get current speed',
+                'message' => $e->getMessage()
+            ], 500);
+        }
+    }
 }

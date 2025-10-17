@@ -804,20 +804,20 @@
                                 </div>
                                 <h3 class="text-base font-bold text-gray-800">Forklift Unit</h3>
                             </div>
-                            <div id="forklift-status-indicator" class="status-active w-3 h-3 bg-green-500 rounded-full"></div>
+                            <div id="forklift-status-indicator" class="w-3 h-3 bg-red-500 rounded-full"></div>
                         </div>
                         <div class="space-y-2">
                             <div class="flex justify-between items-center">
                                 <span class="text-gray-600 text-xs font-medium">ID</span>
-                                <span id="active-forklift-id" class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded">FL-001</span>
+                                <span id="active-forklift-id" class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded">No Data</span>
                             </div>
                             <div class="flex justify-between items-center">
                                 <span class="text-gray-600 text-xs font-medium">Operator</span>
-                                <span id="active-forklift-operator" class="text-xs font-semibold text-gray-800">Wetan</span>
+                                <span id="active-forklift-operator" class="text-xs font-semibold text-gray-800">No Data</span>
                             </div>
                             <div class="flex justify-between items-center">
                                 <span class="text-gray-600 text-xs font-medium">Area</span>
-                                <span id="active-forklift-area" class="text-xs font-semibold text-green-600 bg-green-50 px-2 py-1 rounded">Warehouse A</span>
+                                <span id="active-forklift-area" class="text-xs font-semibold text-green-600 bg-green-50 px-2 py-1 rounded">No Data</span>
                             </div>
                         </div>
                     </div>
@@ -828,19 +828,22 @@
                             <div class="widget-icon bg-white bg-opacity-20 text-white mr-3">
                                 <i class="fas fa-tachometer-alt text-base"></i>
                             </div>
-                            <h3 class="text-base font-bold">Speed</h3>
+                            <div>
+                                <h3 class="text-base font-bold">Speed</h3>
+                                <span id="speed-mode-indicator" class="text-xs opacity-75">Live</span>
+                            </div>
                         </div>
                         <div class="space-y-2">
                             <div class="flex justify-between items-center">
                                 <span class="text-green-100 text-xs">Current</span>
-                                <span id="current-speed" class="text-lg font-bold text-yellow-200">3.2 km/h</span>
+                                <span id="current-speed" class="text-lg font-bold text-yellow-200">0.0 km/h</span>
                             </div>
                             <div class="flex justify-between items-center">
                                 <span class="text-green-100 text-xs">Average</span>
-                                <span id="avg-speed" class="text-sm font-bold">2.8 km/h</span>
+                                <span id="avg-speed" class="text-sm font-bold">0.0 km/h</span>
                             </div>
                             <div class="w-full bg-white bg-opacity-30 rounded-full h-2 mt-2">
-                                <div id="speed-indicator" class="speed-bar rounded-full h-2" style="width: 20%"></div>
+                                <div id="speed-indicator" class="speed-bar rounded-full h-2" style="width: 0%"></div>
                             </div>
                         </div>
                     </div>
@@ -980,6 +983,52 @@
         let filteredTrackingData = null; // Store filtered tracking data
         let currentSelectedArea = null; // Store current selected area data
         let isFilterActive = false; // Track if filter is active to stop auto-updates
+        
+        // Speed tracking variables
+        let realTimeSpeed = {
+            current: 0,
+            average: 0,
+            lastUpdate: null
+        };
+        let filteredSpeed = {
+            current: 0,
+            average: 0
+        };
+        
+        // Average speed cache to prevent flickering
+        let averageSpeedCache = {
+            value: 0,
+            timestamp: null,
+            isStable: false
+        };
+        
+        // Function to update average speed with stability check
+        function updateAverageSpeed(newAvgSpeed) {
+            const now = new Date();
+            const threshold = 0.1; // Only update if difference > 0.1 km/h
+            
+            // If this is the first update or significant change
+            if (!averageSpeedCache.timestamp || 
+                Math.abs(newAvgSpeed - averageSpeedCache.value) > threshold ||
+                (now - averageSpeedCache.timestamp) > 30000) { // Force update every 30 seconds
+                
+                averageSpeedCache.value = newAvgSpeed;
+                averageSpeedCache.timestamp = now;
+                averageSpeedCache.isStable = true;
+                
+                // Update display
+                const avgSpeedElement = document.getElementById('avg-speed');
+                if (avgSpeedElement) {
+                    avgSpeedElement.textContent = `${newAvgSpeed.toFixed(1)} km/h`;
+                }
+                
+                console.log(`📊 Average speed updated: ${newAvgSpeed.toFixed(1)} km/h`);
+                return true;
+            }
+            
+            console.log(`📊 Average speed stable, not updating: ${newAvgSpeed.toFixed(1)} km/h (cached: ${averageSpeedCache.value.toFixed(1)})`);
+            return false;
+        }
 
          // Map control variables
         let isFullscreen = false;
@@ -1296,6 +1345,9 @@
             filteredTrackingData = null;
             selectedWarehouseId = ''; // Reset warehouse filter variable
             
+            // Reset speed tracking to live mode
+            resetSpeedToLiveMode();
+            
             // Clear filtered data from map
             clearAllPaths();
             if (currentSelectedArea && window.selectedAreaLayer && map.hasLayer(window.selectedAreaLayer)) {
@@ -1332,6 +1384,39 @@
             startRealTimeUpdates();
             
             console.log('✅ Filter reset complete - live view active with fresh data');
+        }
+        
+        // Function to reset speed display to live mode
+        function resetSpeedToLiveMode() {
+            console.log('🔄 Resetting speed display to live mode');
+            
+            // Reset speed mode indicator
+            const speedModeIndicator = document.getElementById('speed-mode-indicator');
+            if (speedModeIndicator) {
+                speedModeIndicator.textContent = 'Live';
+                speedModeIndicator.style.color = '#86efac'; // Green for live mode
+            }
+            
+            // Update with most recent real-time data if available
+            if (realTimeSpeed.current !== undefined && realTimeSpeed.average !== undefined) {
+                const currentSpeedElement = document.getElementById('current-speed');
+                
+                if (currentSpeedElement) {
+                    currentSpeedElement.textContent = `${realTimeSpeed.current.toFixed(1)} km/h`;
+                }
+                
+                // Use stable average speed update
+                updateAverageSpeed(realTimeSpeed.average);
+                
+                // Update speed indicator
+                const speedIndicatorElement = document.getElementById('speed-indicator');
+                if (speedIndicatorElement) {
+                    const speedPercent = Math.min((realTimeSpeed.current / 20) * 100, 100);
+                    speedIndicatorElement.style.width = `${speedPercent}%`;
+                }
+            }
+            
+            console.log('✅ Speed display reset to live mode');
         }
 
         // Function to update button visibility based on filter status
@@ -1403,29 +1488,36 @@
                 data.speed = { current: 0, average: 0 };
             }
             
-            // Update speed widgets with proper formatting and validation
-            const currentSpeed = Math.max(0, parseFloat(data.speed.current || 0));
-            const avgSpeed = Math.max(0, parseFloat(data.speed.average || 0));
+            // Update filtered speed tracking
+            filteredSpeed.current = Math.max(0, parseFloat(data.speed.current || 0));
+            filteredSpeed.average = Math.max(0, parseFloat(data.speed.average || 0));
             
-            // Update speed display elements
+            // Update speed mode indicator
+            const speedModeIndicator = document.getElementById('speed-mode-indicator');
+            if (speedModeIndicator) {
+                speedModeIndicator.textContent = 'Filtered';
+                speedModeIndicator.style.color = '#fbbf24'; // Yellow color for filtered mode
+            }
+            
+            // Update speed display elements with filtered data
             const currentSpeedElement = document.getElementById('current-speed');
             const avgSpeedElement = document.getElementById('avg-speed');
             const speedIndicatorElement = document.getElementById('speed-indicator');
             
             if (currentSpeedElement) {
-                currentSpeedElement.textContent = `${currentSpeed.toFixed(1)} km/h`;
+                currentSpeedElement.textContent = `${filteredSpeed.current.toFixed(1)} km/h`;
             }
             if (avgSpeedElement) {
-                avgSpeedElement.textContent = `${avgSpeed.toFixed(1)} km/h`;
+                avgSpeedElement.textContent = `${filteredSpeed.average.toFixed(1)} km/h`;
             }
             
             // Update speed indicator bar (max speed 20 km/h for scale)
             if (speedIndicatorElement) {
-                const speedPercent = Math.min((currentSpeed / 20) * 100, 100);
+                const speedPercent = Math.min((filteredSpeed.current / 20) * 100, 100);
                 speedIndicatorElement.style.width = `${speedPercent}%`;
             }
             
-            console.log(`✅ Speed widgets updated - Current: ${currentSpeed.toFixed(1)} km/h, Average: ${avgSpeed.toFixed(1)} km/h`);
+            console.log(`✅ Speed widgets updated (FILTERED) - Current: ${filteredSpeed.current.toFixed(1)} km/h, Average: ${filteredSpeed.average.toFixed(1)} km/h`);
             
             // Ensure journey data exists
             if (!data.journey || typeof data.journey !== 'object') {
@@ -1727,12 +1819,7 @@
 
         async function loadForkliftPath(forkliftId) {
             try {
-                // Remove existing path if any
-                if (forkliftPaths[forkliftId]) {
-                    map.removeLayer(forkliftPaths[forkliftId]);
-                }
-
-                // Fetch forklift locations from database
+                // Fetch forklift locations from database (today's data only)
                 const response = await fetch(`/forklift/${forkliftId}/path`);
                 if (!response.ok) {
                     console.log(`No path data available for forklift ${forkliftId}`);
@@ -1742,42 +1829,57 @@
                 const locations = await response.json();
                 console.log(`Loaded ${locations.length} path points for ${forkliftId}`);
 
-                if (locations && locations.length > 1) {
+                if (locations && locations.length > 0) {
                     // Create array of coordinates for polyline
                     const pathCoordinates = locations.map(location => [
                         location.latitude,
                         location.longitude
                     ]);
 
-                    // Create polyline with styling
-                    const pathPolyline = L.polyline(pathCoordinates, {
-                        color: forkliftId === activeForkliftId ? '#FF6B35' : '#3B82F6',
-                        weight: forkliftId === activeForkliftId ? 4 : 3,
-                        opacity: forkliftId === activeForkliftId ? 0.8 : 0.6,
-                        smoothFactor: 1,
-                        className: `forklift-path-${forkliftId}`
-                    }).addTo(map);
-
-                    // Add popup to show path info
-                    pathPolyline.bindPopup(`
-                        <div class="p-2">
-                            <h4 class="font-bold text-base mb-1">${forkliftId} Path</h4>
-                            <p class="text-sm text-gray-600">
-                                ${locations.length} tracking points<br>
-                                From: ${new Date(locations[0].created_at).toLocaleString()}<br>
-                                To: ${new Date(locations[locations.length-1].created_at).toLocaleString()}
-                            </p>
-                        </div>
-                    `);
-
-                    // Store reference to polyline
-                    forkliftPaths[forkliftId] = pathPolyline;
-
-                    // Bring to back so it doesn't cover markers
-                    pathPolyline.bringToBack();
+                    // Use the new function to create/update path
+                    createOrUpdateForkliftPath(forkliftId, pathCoordinates);
                 }
             } catch (error) {
                 console.error(`Error loading path for forklift ${forkliftId}:`, error);
+            }
+        }
+
+        function createOrUpdateForkliftPath(forkliftId, newPoints) {
+            try {
+                // Remove existing path if any
+                if (forkliftPaths[forkliftId]) {
+                    map.removeLayer(forkliftPaths[forkliftId]);
+                }
+
+                // Create polyline with new points
+                const pathPolyline = L.polyline(newPoints, {
+                    color: forkliftId === activeForkliftId ? '#FF6B35' : '#3B82F6',
+                    weight: forkliftId === activeForkliftId ? 4 : 3,
+                    opacity: forkliftId === activeForkliftId ? 0.8 : 0.6,
+                    smoothFactor: 1,
+                    className: `forklift-path-${forkliftId}`
+                }).addTo(map);
+
+                // Add popup to show path info
+                pathPolyline.bindPopup(`
+                    <div class="p-2">
+                        <h4 class="font-bold text-base mb-1">${forkliftId} Path</h4>
+                        <p class="text-sm text-gray-600">
+                            ${newPoints.length} tracking points<br>
+                            Real-time path tracking
+                        </p>
+                    </div>
+                `);
+
+                // Store reference to polyline
+                forkliftPaths[forkliftId] = pathPolyline;
+
+                // Bring to back so it doesn't cover markers
+                pathPolyline.bringToBack();
+
+                console.log(`Created/updated path for ${forkliftId} with ${newPoints.length} points`);
+            } catch (error) {
+                console.error(`Error creating/updating path for forklift ${forkliftId}:`, error);
             }
         }
 
@@ -1880,6 +1982,10 @@
             const speed = parseFloat(forklift.speed || forklift.current_speed || 0);
             const areaName = forklift.area || forkliftAreaCache[unitId] || 'Unknown';
             
+            // Update real-time speed tracking
+            realTimeSpeed.current = speed;
+            realTimeSpeed.lastUpdate = new Date();
+            
             // Always update the Active Unit widget (top widget)
             document.getElementById('active-forklift-id').textContent = unitId;
             document.getElementById('active-forklift-operator').textContent = forklift.operator;
@@ -1898,9 +2004,27 @@
                 }
             }
             
-            // Only update speed and area widgets if filter is not active
-            if (!isFilterActive) {
-                document.getElementById('current-speed').textContent = speed.toFixed(3) + ' km/h';
+            // Always update current speed display with real-time data
+            // When filter is active, show both real-time and filtered context
+            if (isFilterActive) {
+                // Update speed mode indicator to show both modes
+                const speedModeIndicator = document.getElementById('speed-mode-indicator');
+                if (speedModeIndicator) {
+                    speedModeIndicator.textContent = `Filtered (Live: ${speed.toFixed(1)} km/h)`;
+                    speedModeIndicator.style.color = '#fbbf24'; // Keep yellow for filtered mode
+                }
+                
+                console.log(`🔄 Filter active - displaying filtered speed but tracking live: ${speed.toFixed(1)} km/h`);
+            } else {
+                // No filter active - show real-time speed
+                document.getElementById('current-speed').textContent = speed.toFixed(1) + ' km/h';
+                
+                // Update speed mode indicator
+                const speedModeIndicator = document.getElementById('speed-mode-indicator');
+                if (speedModeIndicator) {
+                    speedModeIndicator.textContent = 'Live';
+                    speedModeIndicator.style.color = '#86efac'; // Green for live mode
+                }
                 
                 // Update Area Info widget with current area data
                 document.getElementById('current-area-name').textContent = areaName;
@@ -1908,8 +2032,8 @@
                 // Update speed indicator (adjusted for higher speeds now - max 5 km/h)
                 const speedPercentage = Math.min(100, (speed / 5) * 100); // Max 5 km/h for scale
                 document.getElementById('speed-indicator').style.width = `${speedPercentage}%`;
-            } else {
-                console.log('⏸️ Skipping speed and area widget updates - filter is active');
+                
+                console.log(`✅ Live speed updated: ${speed.toFixed(1)} km/h`);
             }
         }
 
@@ -1919,12 +2043,25 @@
                 clearInterval(trackingInterval);
             }
             
+            let updateCounter = 0;
+            
             trackingInterval = setInterval(() => {
-                // Only update if filter is not active
+                updateCounter++;
+                
+                // Only update positions and stats if filter is not active
                 if (!isFilterActive) {
                     updateForkliftPositions();
                     loadDashboardStats();
+                    
+                    // Fetch real-time speed less frequently (every 15 seconds) to avoid conflicts
+                    if (updateCounter % 3 === 0) {
+                        fetchRealTimeSpeed();
+                    }
                 } else {
+                    // When filter is active, still track real-time speed but less frequently
+                    if (updateCounter % 6 === 0) {
+                        fetchRealTimeSpeed();
+                    }
                     console.log('⏸️ Auto-update paused - filter is active');
                 }
             }, 5000); // Update every 5 seconds for more responsive GPS tracking
@@ -1984,8 +2121,38 @@
                     if (forkliftMarkers[unitId]) {
                         // Update existing marker
                         const marker = forkliftMarkers[unitId];
+                        const oldLatLng = marker.getLatLng();
+                        const newLatLng = [lat, lng];
+                        
                         if (lat && lng) {
-                            marker.setLatLng([lat, lng]);
+                            // Check if position actually changed (to avoid duplicate points)
+                            const positionChanged = !oldLatLng || 
+                                Math.abs(oldLatLng.lat - lat) > 0.00001 || 
+                                Math.abs(oldLatLng.lng - lng) > 0.00001;
+                            
+                            if (positionChanged) {
+                                // Update marker position
+                                marker.setLatLng(newLatLng);
+                                
+                                // Add new point to existing polyline for real-time path tracking
+                                if (forkliftPaths[unitId]) {
+                                    const pathPolyline = forkliftPaths[unitId];
+                                    const currentLatLngs = pathPolyline.getLatLngs();
+                                    
+                                    // Add new point to the end of the path
+                                    currentLatLngs.push(newLatLng);
+                                    pathPolyline.setLatLngs(currentLatLngs);
+                                    
+                                    console.log(`Added new point to path for ${unitId}: ${lat}, ${lng}`);
+                                } else {
+                                    // If no path exists, create one with current position
+                                    console.log(`Creating new path for moving forklift ${unitId}`);
+                                    createOrUpdateForkliftPath(unitId, [newLatLng]);
+                                }
+                            } else {
+                                // Position didn't change significantly, just update marker
+                                marker.setLatLng(newLatLng);
+                            }
                         }
                         
                         if (forklift.area) {
@@ -2044,12 +2211,41 @@
                 const stats = await response.json();
                 console.log('Received forklift stats:', stats);
                 
-                // Update Speed widget
+                // Update Speed widget with live data
                 const avgSpeed = parseFloat(stats.average_speed || 0);
                 const currentSpeed = parseFloat(stats.current_speed || 0);
                 
-                document.getElementById('avg-speed').textContent = avgSpeed.toFixed(1) + ' km/h';
-                document.getElementById('current-speed').textContent = currentSpeed.toFixed(1) + ' km/h';
+                // Update real-time speed tracking
+                const now = new Date();
+                
+                // Update average speed using stable function
+                realTimeSpeed.average = avgSpeed;
+                updateAverageSpeed(avgSpeed);
+                
+                // Only update current speed if we don't have fresher data from fetchRealTimeSpeed
+                if (!realTimeSpeed.lastUpdate || (now - realTimeSpeed.lastUpdate) > 10000) {
+                    realTimeSpeed.current = currentSpeed;
+                    // Update current speed display
+                    document.getElementById('current-speed').textContent = currentSpeed.toFixed(1) + ' km/h';
+                    
+                    // Update speed indicator
+                    const speedIndicatorElement = document.getElementById('speed-indicator');
+                    if (speedIndicatorElement) {
+                        const speedPercent = Math.min((currentSpeed / 20) * 100, 100);
+                        speedIndicatorElement.style.width = `${speedPercent}%`;
+                    }
+                } else {
+                    console.log('📈 Using fresher current speed from fetchRealTimeSpeed');
+                }
+                
+                // Ensure live mode indicator is displayed
+                const speedModeIndicator = document.getElementById('speed-mode-indicator');
+                if (speedModeIndicator) {
+                    speedModeIndicator.textContent = 'Live';
+                    speedModeIndicator.style.color = '#86efac'; // Green for live mode
+                }
+                
+                console.log(`✅ Live speed stats updated - Current: ${realTimeSpeed.current.toFixed(1)} km/h, Average: ${avgSpeed.toFixed(1)} km/h`);
                 
                 // Update Area Info widget with detailed information
                 const currentArea = stats.current_area || 'Unknown';
@@ -2509,6 +2705,64 @@
                 }, 3000);
             } else {
                 alert('No active forklift selected or forklift not found.');
+            }
+        }
+        
+        // Function to fetch real-time speed for active forklift
+        async function fetchRealTimeSpeed() {
+            if (!activeForkliftId || isFilterActive) {
+                return; // Skip if no active forklift or filter is active
+            }
+            
+            try {
+                const response = await fetch(`/forklift/current-speed/${activeForkliftId}`);
+                
+                if (!response.ok) {
+                    console.warn(`Failed to fetch real-time speed for ${activeForkliftId}`);
+                    return;
+                }
+                
+                const speedData = await response.json();
+                console.log('📈 Real-time speed data:', speedData);
+                
+                // Update real-time speed tracking
+                realTimeSpeed.current = speedData.current_speed;
+                // Don't update average speed here to avoid conflict with loadForkliftStats
+                realTimeSpeed.lastUpdate = new Date(speedData.timestamp);
+                
+                // Update display only if filter is not active
+                if (!isFilterActive) {
+                    const currentSpeedElement = document.getElementById('current-speed');
+                    const speedIndicatorElement = document.getElementById('speed-indicator');
+                    const speedModeIndicator = document.getElementById('speed-mode-indicator');
+                    
+                    // Only update current speed, let loadForkliftStats handle average speed
+                    if (currentSpeedElement) {
+                        currentSpeedElement.textContent = `${speedData.current_speed.toFixed(1)} km/h`;
+                    }
+                    if (speedIndicatorElement) {
+                        const speedPercent = Math.min((speedData.current_speed / 20) * 100, 100);
+                        speedIndicatorElement.style.width = `${speedPercent}%`;
+                    }
+                    if (speedModeIndicator) {
+                        speedModeIndicator.textContent = 'Live';
+                        speedModeIndicator.style.color = '#86efac'; // Green for live mode
+                    }
+                    
+                    console.log(`✅ Real-time current speed updated: ${speedData.current_speed.toFixed(1)} km/h`);
+                } else {
+                    // Even if filter is active, show live speed in the mode indicator
+                    const speedModeIndicator = document.getElementById('speed-mode-indicator');
+                    if (speedModeIndicator) {
+                        speedModeIndicator.textContent = `Filtered (Live: ${speedData.current_speed.toFixed(1)} km/h)`;
+                        speedModeIndicator.style.color = '#fbbf24'; // Yellow for filtered mode with live data
+                    }
+                    
+                    console.log(`🔄 Live current speed tracked while filter active: ${speedData.current_speed.toFixed(1)} km/h`);
+                }
+                
+            } catch (error) {
+                console.error('Error fetching real-time speed:', error);
             }
         }
 
