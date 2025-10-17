@@ -60,9 +60,9 @@ class GpsTrackerService
     }
 
     /**
-     * Get only new GPS data that hasn't been synced yet (optimized version)
+     * Get only new GPS data that hasn't been synced yet (optimized version with backlog detection)
      */
-    public function getNewDeviceData($deviceId)
+    public function getNewDeviceData($deviceId, $maxBacklogHours = 24)
     {
         try {
             // Get latest GPS timestamp from database for this device
@@ -73,17 +73,42 @@ class GpsTrackerService
                 $lastSyncedTimestamp = $forklift->latestLocation->gps_timestamp;
             }
 
-            // Calculate time window for API call (get data from last sync or last 30 minutes if no sync)
+            // Calculate time window for API call
             $startTime = null;
             if ($lastSyncedTimestamp) {
-                // Get data from 5 minutes before last sync to catch any missed data
-                $startTime = \Carbon\Carbon::parse($lastSyncedTimestamp)->subMinutes(5);
+                $lastSyncTime = \Carbon\Carbon::parse($lastSyncedTimestamp);
+                $now = now();
+                
+                // Detect potential backlog - if last sync is more than 15 minutes ago
+                $minutesSinceLastSync = $lastSyncTime->diffInMinutes($now);
+                
+                if ($minutesSinceLastSync > 15) {
+                    // Possible backlog detected - fetch wider time range
+                    Log::warning("Potential GPS data backlog detected for device {$deviceId}", [
+                        'last_sync' => $lastSyncedTimestamp,
+                        'minutes_since_last_sync' => $minutesSinceLastSync
+                    ]);
+                    
+                    // Limit backlog fetch to prevent overwhelming the system
+                    $maxBacklogTime = $now->copy()->subHours($maxBacklogHours);
+                    $startTime = $lastSyncTime->isBefore($maxBacklogTime) ? $maxBacklogTime : $lastSyncTime->subMinutes(5);
+                } else {
+                    // Normal operation - get data from 5 minutes before last sync
+                    $startTime = $lastSyncTime->subMinutes(5);
+                }
             } else {
                 // First time sync - get last 30 minutes of data
                 $startTime = now()->subMinutes(30);
             }
 
             $endTime = now()->addMinutes(5); // Include some future data in case of time sync issues
+
+            Log::info("Fetching GPS data with backlog detection", [
+                'device_id' => $deviceId,
+                'start_time' => $startTime->format('Y-m-d H:i:s'),
+                'end_time' => $endTime->format('Y-m-d H:i:s'),
+                'time_range_hours' => $startTime->diffInHours($endTime)
+            ]);
 
             // Get GPS data from API with time filtering
             $gpsData = $this->getDeviceData(
@@ -101,6 +126,82 @@ class GpsTrackerService
 
         } catch (\Exception $e) {
             Log::error("Exception while fetching new GPS data for device {$deviceId}: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Get backlog GPS data for a specific time range
+     * Useful for recovering missed data when device was offline
+     */
+    public function getBacklogData($deviceId, $startTime, $endTime)
+    {
+        try {
+            Log::info("Fetching backlog GPS data", [
+                'device_id' => $deviceId,
+                'start_time' => $startTime,
+                'end_time' => $endTime
+            ]);
+
+            // Get GPS data from API
+            $gpsData = $this->getDeviceData(
+                $deviceId,
+                $startTime,
+                $endTime
+            );
+
+            if (!$gpsData) {
+                return null;
+            }
+
+            // Get forklift's last synced timestamp for filtering
+            $forklift = \App\Models\Forklift::where('gps_device_id', $deviceId)->first();
+            $lastSyncedTimestamp = null;
+
+            if ($forklift && $forklift->latestLocation) {
+                $lastSyncedTimestamp = $forklift->latestLocation->gps_timestamp;
+            }
+
+            // Filter and return only new data
+            return $this->filterNewGpsData($gpsData, $lastSyncedTimestamp);
+
+        } catch (\Exception $e) {
+            Log::error("Exception while fetching backlog GPS data for device {$deviceId}: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Detect if there's a data gap that needs backlog recovery
+     * Returns array with gap info or null if no significant gap
+     */
+    public function detectDataGap($deviceId, $thresholdMinutes = 15)
+    {
+        try {
+            $forklift = \App\Models\Forklift::where('gps_device_id', $deviceId)->first();
+            
+            if (!$forklift || !$forklift->latestLocation) {
+                return null;
+            }
+
+            $lastSyncTime = \Carbon\Carbon::parse($forklift->latestLocation->gps_timestamp);
+            $now = now();
+            $minutesSinceLastSync = $lastSyncTime->diffInMinutes($now);
+
+            if ($minutesSinceLastSync > $thresholdMinutes) {
+                return [
+                    'has_gap' => true,
+                    'gap_minutes' => $minutesSinceLastSync,
+                    'last_sync' => $lastSyncTime->format('Y-m-d H:i:s'),
+                    'current_time' => $now->format('Y-m-d H:i:s'),
+                    'device_id' => $deviceId
+                ];
+            }
+
+            return null;
+
+        } catch (\Exception $e) {
+            Log::error("Exception while detecting data gap for device {$deviceId}: " . $e->getMessage());
             return null;
         }
     }
@@ -699,22 +800,30 @@ class GpsTrackerService
         $timestamp = $latestPoint['devices_timestamp'] ?? $latestPoint['created_at'] ?? null;
         if ($timestamp) {
             try {
-                // Convert devices_timestamp to proper format
+                // Parse the timestamp - API likely provides timestamps in WIB (UTC+7)
+                // If it's already in ISO format with timezone, parse it directly
                 $carbonTimestamp = \Carbon\Carbon::parse($timestamp);
-                
-                // If timestamp doesn't have timezone info, assume it's WIB (UTC+7)
-                if (!$carbonTimestamp->getTimezone() || $carbonTimestamp->getTimezone()->getName() === 'UTC') {
-                    $carbonTimestamp = \Carbon\Carbon::parse($timestamp, 'Asia/Jakarta');
+
+                // Check if the timestamp already has timezone information
+                if ($carbonTimestamp->getTimezone() && $carbonTimestamp->getTimezone()->getName() !== 'UTC') {
+                    // If it has a timezone (not UTC), convert to UTC first, then add 7 hours
+                    $carbonTimestamp = $carbonTimestamp->utc()->addHours(7);
+                    $timestamp = $carbonTimestamp->toISOString();
+                } elseif (strpos($timestamp, '+') === false && strpos($timestamp, 'Z') === false) {
+                    // If no timezone info in the string, assume it's WIB (UTC+7) and add 7 hours
+                    $carbonTimestamp = \Carbon\Carbon::parse($timestamp, 'Asia/Jakarta')->addHours(7);
+                    $timestamp = $carbonTimestamp->toISOString();
+                } else {
+                    // Already has timezone info, add 7 hours
+                    $carbonTimestamp = $carbonTimestamp->addHours(7);
+                    $timestamp = $carbonTimestamp->toISOString();
                 }
-                
-                // Convert to UTC for database storage
-                $timestamp = $carbonTimestamp->utc()->toISOString();
             } catch (\Exception $e) {
-                $timestamp = now()->toISOString();
-                Log::warning("Failed to parse GPS devices_timestamp for device {$deviceId}: " . $e->getMessage());
+                Log::warning("Failed to parse GPS devices_timestamp for device {$deviceId}: " . $e->getMessage() . " | Raw timestamp: {$timestamp}");
+                $timestamp = now()->addHours(7)->toISOString();
             }
         } else {
-            $timestamp = now()->toISOString();
+            $timestamp = now()->addHours(7)->toISOString();
         }
 
         // Transform the data structure based on the actual API response format
@@ -867,16 +976,24 @@ class GpsTrackerService
         }
 
         try {
-            // Parse and convert timestamp to proper format
+            // Parse the timestamp - API likely provides timestamps in WIB (UTC+7)
+            // If it's already in ISO format with timezone, parse it directly
             $carbonTimestamp = \Carbon\Carbon::parse($timestamp);
 
-            // If timestamp doesn't have timezone info, assume it's WIB (UTC+7)
-            if (!$carbonTimestamp->getTimezone() || $carbonTimestamp->getTimezone()->getName() === 'UTC') {
-                $carbonTimestamp = \Carbon\Carbon::parse($timestamp, 'Asia/Jakarta');
+            // Check if the timestamp already has timezone information
+            if ($carbonTimestamp->getTimezone() && $carbonTimestamp->getTimezone()->getName() !== 'UTC') {
+                // If it has a timezone (not UTC), convert to UTC first, then add 7 hours
+                $carbonTimestamp = $carbonTimestamp->utc()->addHours(7);
+                $utcTimestamp = $carbonTimestamp->toISOString();
+            } elseif (strpos($timestamp, '+') === false && strpos($timestamp, 'Z') === false) {
+                // If no timezone info in the string, assume it's WIB (UTC+7) and add 7 hours
+                $carbonTimestamp = \Carbon\Carbon::parse($timestamp, 'Asia/Jakarta')->addHours(7);
+                $utcTimestamp = $carbonTimestamp->toISOString();
+            } else {
+                // Already has timezone info, add 7 hours
+                $carbonTimestamp = $carbonTimestamp->addHours(7);
+                $utcTimestamp = $carbonTimestamp->toISOString();
             }
-
-            // Convert to UTC for database storage
-            $utcTimestamp = $carbonTimestamp->utc()->toISOString();
 
             return [
                 'device_id' => $deviceId,

@@ -5,6 +5,7 @@ Sistem GPS sync untuk forklift tracking telah diperbaiki dengan fitur-fitur beri
 - **Anti-duplikasi data**: Tidak akan menyimpan data GPS yang sama berulang kali
 - **Deteksi berhenti 10 menit**: Forklift dianggap berhenti jika tidak bergerak selama 10 menit
 - **Sync berkelanjutan**: Command untuk melakukan sinkronisasi otomatis dengan interval tertentu
+- **🆕 Automatic Backlog Recovery**: Otomatis mendeteksi dan mengambil data yang hilang saat device reconnect
 
 ## Available Commands
 
@@ -19,17 +20,23 @@ php artisan gps:sync --all
 - `--device=DEVICE_ID`: Sync device tertentu (bisa digunakan multiple: `--device=ATL001 --device=ATL002`)
 - `--all`: Sync semua device yang terdaftar di database
 
-### 2. GPS Continuous Sync (New!)
+### 2. GPS Continuous Sync (With Backlog Detection!) 🔥
 ```bash
 php artisan gps:continuous-sync --device=ATL001 --interval=30
 php artisan gps:continuous-sync --all --interval=10
 ```
-**Deskripsi**: Melakukan sinkronisasi GPS secara berkelanjutan dengan interval tertentu.
+**Deskripsi**: Melakukan sinkronisasi GPS secara berkelanjutan dengan interval tertentu. **Sekarang dengan deteksi backlog otomatis!**
 
 **Options**:
 - `--device=DEVICE_ID`: Sync device tertentu (bisa multiple)
 - `--all`: Sync semua device
 - `--interval=SECONDS`: Interval dalam detik (minimum 5 detik, default 30 detik)
+
+**Fitur Baru - Automatic Backlog Recovery:**
+- ✅ Deteksi otomatis jika ada gap data (>15 menit)
+- ✅ Fetch semua data yang hilang saat device reconnect
+- ✅ Progress tracking untuk batch besar
+- ✅ Warning jika gap terlalu besar (>2 jam)
 
 **Cara menghentikan**: Tekan `Ctrl+C`
 
@@ -95,7 +102,7 @@ Interval: 10 seconds
 Devices: ATL001
 Press Ctrl+C to stop
 
---- Sync #1 at 2025-10-03 06:35:00 ---
+--- Sync #1 at 2025-10-16 10:35:00 ---
 Syncing data for device: ATL001
 ✓ Updated FL-001: lat=-6.9919317, lng=110.3674427, speed=0.01852, status=MOVING
 Waiting 8.78 seconds until next sync...

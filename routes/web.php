@@ -33,6 +33,7 @@ Route::prefix('forklift')->group(function () {
     // New filtered tracking endpoint
     Route::get('/tracking/filtered', [ForkliftController::class, 'getFilteredTrackingData']);
     Route::get('/tracking/clear-cache', [ForkliftController::class, 'clearTrackingCache']);
+    Route::get('/current-speed/{unitId}', [ForkliftController::class, 'getCurrentSpeed']);
 });
 
 

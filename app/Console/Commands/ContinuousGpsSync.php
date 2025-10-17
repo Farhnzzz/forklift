@@ -101,8 +101,21 @@ class ContinuousGpsSync extends Command
         $this->line("Syncing data for device: {$deviceId}");
 
         try {
-            // Get only new GPS data that hasn't been synced yet (now optimized with time filtering)
-            $gpsData = $this->gpsService->getNewDeviceData($deviceId);
+            // Check for data gaps before syncing
+            $gap = $this->gpsService->detectDataGap($deviceId, 15);
+            if ($gap && $gap['has_gap']) {
+                $this->warn("⚠ Data gap detected for device {$deviceId}: {$gap['gap_minutes']} minutes since last sync");
+                $this->warn("  Last sync: {$gap['last_sync']}");
+                
+                // If gap is very large (>2 hours), recommend manual recovery
+                if ($gap['gap_minutes'] > 120) {
+                    $this->error("  Gap is too large! Consider running: php artisan gps:recover-backlog --device={$deviceId}");
+                }
+            }
+
+            // Get only new GPS data that hasn't been synced yet
+            // This now automatically fetches backlog data if gap is detected
+            $gpsData = $this->gpsService->getNewDeviceData($deviceId, 24); // Max 24 hours backlog
 
             if (!$gpsData || !isset($gpsData['data']) || empty($gpsData['data'])) {
                 $this->line("No new GPS data for device {$deviceId}");
@@ -110,11 +123,39 @@ class ContinuousGpsSync extends Command
             }
 
             $newRecords = $gpsData['data'];
-            $this->line("Found " . count($newRecords) . " new GPS records for device {$deviceId}");
+            $recordCount = count($newRecords);
+            $this->line("Found {$recordCount} new GPS records for device {$deviceId}");
 
-            // Process each new record
+            // Show warning if processing many records (possible backlog)
+            if ($recordCount > 100) {
+                $this->warn("  Processing large backlog ({$recordCount} records) - this may take a while...");
+            }
+
+            // Process each new record with progress indicator for large batches
+            $processed = 0;
+            $skipped = 0;
+            $errors = 0;
+
             foreach ($newRecords as $record) {
-                $this->processGpsRecord($deviceId, $record);
+                $result = $this->processGpsRecord($deviceId, $record);
+                
+                if ($result === true) {
+                    $processed++;
+                } elseif ($result === false) {
+                    $skipped++;
+                } else {
+                    $errors++;
+                }
+
+                // Show progress for large batches
+                if ($recordCount > 50 && ($processed + $skipped + $errors) % 20 == 0) {
+                    $this->line("  Progress: {$processed} processed, {$skipped} skipped, {$errors} errors...");
+                }
+            }
+
+            // Summary
+            if ($recordCount > 10) {
+                $this->info("✓ Sync complete for {$deviceId}: {$processed} processed, {$skipped} skipped, {$errors} errors");
             }
 
         } catch (\Exception $e) {
@@ -134,7 +175,7 @@ class ContinuousGpsSync extends Command
 
             if (!$transformedData || !$transformedData['latitude'] || !$transformedData['longitude']) {
                 $this->warn("Invalid GPS data for device {$deviceId}");
-                return;
+                return null; // Invalid data
             }
 
             // Find the forklift by GPS device ID
@@ -142,7 +183,7 @@ class ContinuousGpsSync extends Command
 
             if (!$forklift) {
                 $this->warn("No forklift found for GPS device {$deviceId}");
-                return;
+                return null; // No forklift found
             }
 
             // Check if this GPS data already exists based on gps_timestamp
@@ -152,8 +193,8 @@ class ContinuousGpsSync extends Command
                 ->first();
 
             if ($existingLocation) {
-                $this->line("GPS data already exists for {$forklift->unit_id} at {$gpsTimestamp}");
-                return;
+                // $this->line("GPS data already exists for {$forklift->unit_id} at {$gpsTimestamp}");
+                return false; // Skipped - duplicate
             }
 
             // Also check if this is duplicate data based on coordinates and recent time
@@ -164,8 +205,8 @@ class ContinuousGpsSync extends Command
                 $latestLocation->gps_timestamp &&
                 abs(strtotime($latestLocation->gps_timestamp) - strtotime($gpsTimestamp)) < 60) {
 
-                $this->line("No new position data for {$forklift->unit_id} (same coordinates within 1 minute)");
-                return;
+                // $this->line("No new position data for {$forklift->unit_id} (same coordinates within 1 minute)");
+                return false; // Skipped - same position
             }
 
             // Update forklift area first to get the correct area_id
@@ -203,6 +244,8 @@ class ContinuousGpsSync extends Command
 
             $statusText = $isStoppedStatus ? 'STOPPED' : 'MOVING';
             $this->info("✓ Updated {$forklift->unit_id}: lat={$transformedData['latitude']}, lng={$transformedData['longitude']}, speed={$transformedData['speed']}, status={$statusText}");
+            
+            return true; // Successfully processed
 
         } catch (\Exception $e) {
             $this->error("Error processing GPS record for device {$deviceId}: " . $e->getMessage());
@@ -210,6 +253,7 @@ class ContinuousGpsSync extends Command
                 'error' => $e->getMessage(),
                 'record' => $record
             ]);
+            return null; // Error
         }
     }
 
