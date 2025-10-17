@@ -136,44 +136,17 @@ class ForkliftController extends Controller
     }
 
     /**
-     * Update status to idle for forklifts that haven't moved for 10 minutes but still sending data
+     * Update status to idle for forklifts that are sending data but with low speed (< 0.5 km/h)
+     * This method is now simplified since idle status is primarily determined by GPS service
      */
     private function updateIdleStatus()
     {
-        $idleThreshold = now()->subMinutes(10);
-        
-        $forklifts = Forklift::where('status', 'active')
-            ->where('last_active_at', '>=', $idleThreshold)
-            ->get();
+        // Idle status is now determined directly in getForkliftStatus() based on speed
+        // This method can be used for additional logic if needed in the future
 
-        foreach ($forklifts as $forklift) {
-            // Check if forklift hasn't moved significantly in the last 10 minutes
-            $recentLocations = ForkliftLocation::where('forklift_id', $forklift->id)
-                ->where('gps_timestamp', '>=', $idleThreshold)
-                ->orderBy('gps_timestamp', 'desc')
-                ->take(2)
-                ->get();
-
-            if ($recentLocations->count() >= 2) {
-                $latest = $recentLocations->first();
-                $previous = $recentLocations->last();
-                
-                // Calculate distance moved
-                $distance = $this->calculateDistance(
-                    $latest->latitude, $latest->longitude,
-                    $previous->latitude, $previous->longitude
-                );
-                
-                // If moved less than 10 meters in 10 minutes, set to idle
-                if ($distance < 0.01) { // 10 meters
-                    $forklift->update(['status' => 'idle']);
-                    \Log::info("Forklift {$forklift->unit_id} set to idle - no significant movement in last 10 minutes");
-                }
-            }
-        }
-    }
-
-    /**
+        // For now, we can leave it as is or remove the complex distance calculation
+        // since idle is determined by speed < 0.5 km/h when data is being sent
+    }    /**
      * Sync GPS data for a single forklift
      */
     private function syncForkliftData($forklift)
@@ -535,16 +508,25 @@ class ForkliftController extends Controller
     public function getPath($unitId)
     {
         $forklift = Forklift::where('unit_id', $unitId)->first();
-        
+
         if (!$forklift) {
             return response()->json([], 404);
         }
 
-        // Try to get fresh GPS track history if device ID is available
+        // Try to get fresh GPS track history if device ID is available - only today's data
         if ($forklift->gps_device_id) {
             try {
-                $gpsTrackHistory = $this->gpsService->getDeviceTrackHistory($forklift->gps_device_id, 24);
-                
+                // Get today's date range for filtering
+                $today = now()->startOfDay();
+                $tomorrow = now()->endOfDay();
+
+                $gpsTrackHistory = $this->gpsService->getDeviceTrackHistory(
+                    $forklift->gps_device_id,
+                    24, // Keep 24 hours for API compatibility
+                    $today->format('Y-m-d H:i:s'), // Start of today
+                    $tomorrow->format('Y-m-d H:i:s') // End of today
+                );
+
                 if (!empty($gpsTrackHistory)) {
                     return response()->json($gpsTrackHistory);
                 }
@@ -605,18 +587,29 @@ class ForkliftController extends Controller
         // Time in current area (improved calculation)
         $timeInArea = '00:00:00';
         if ($forklift->current_area_id) {
+            // Calculate time spent in the current specific area
             $areaLocations = $todayLocations->where('area_id', $forklift->current_area_id)
                 ->sortBy('gps_timestamp');
             
             if ($areaLocations->count() > 0) {
                 // Calculate total time spent in this area today
                 $firstInArea = $areaLocations->first()->gps_timestamp;
+                $lastInArea = $areaLocations->last()->gps_timestamp;
                 
-                // If forklift is still in the same area, calculate time until now
-                // Otherwise, calculate time until last record in area
-                $endTime = now(); // Current time (assuming still in area)
+                $totalMinutes = $firstInArea->diffInMinutes($lastInArea);
+                $hours = intval($totalMinutes / 60);
+                $minutes = $totalMinutes % 60;
+                $seconds = 0; // We don't track seconds precisely
                 
-                $totalMinutes = $firstInArea->diffInMinutes($endTime);
+                $timeInArea = sprintf('%02d:%02d:%02d', $hours, $minutes, $seconds);
+            }
+        } else {
+            // If no current area (Unknown or inside polygon), show time based on today's data
+            if ($todayLocations->count() > 0) {
+                $firstLocation = $todayLocations->first()->gps_timestamp;
+                $lastLocation = $todayLocations->last()->gps_timestamp;
+                
+                $totalMinutes = $firstLocation->diffInMinutes($lastLocation);
                 $hours = intval($totalMinutes / 60);
                 $minutes = $totalMinutes % 60;
                 $seconds = 0; // We don't track seconds precisely
@@ -1046,7 +1039,6 @@ class ForkliftController extends Controller
         $polyline = [];
         $speeds = [];
         $totalDistance = 0;
-        $totalStops = 0;
         $areaStopsInfo = [];
         $previousPoint = null;
 
@@ -1072,11 +1064,6 @@ class ForkliftController extends Controller
                     $point['longitude']
                 );
                 $totalDistance += $distance;
-            }
-
-            // Count stops (speed less than 0.5)
-            if ($speed < 0.5) {
-                $totalStops++;
             }
 
             // Determine area for this point (with warehouse filtering)
@@ -1106,6 +1093,9 @@ class ForkliftController extends Controller
 
             $previousPoint = $point;
         }
+
+        // Calculate total stops using movement gap method (consistent with overview)
+        $totalStops = $this->calculateStopsByMovementGapForGpsData($dataPoints);
 
         // Calculate time span
         $firstTimestamp = reset($dataPoints)['devices_timestamp'] ?? null;
@@ -1200,7 +1190,6 @@ class ForkliftController extends Controller
         $polylineCoordinates = [];
         $speeds = [];
         $areaStopsInfo = [];
-        $totalStops = 0;
         $totalDistance = 0;
         $previousPoint = null;
 
@@ -1229,11 +1218,6 @@ class ForkliftController extends Controller
                 $totalDistance += $distance;
             }
 
-            // Count stops (forklift stopped if speed < 0.01 km/h)
-            if ($location->speed < 0.01) {
-                $totalStops++;
-            }
-
             // Determine area for this point
             $areaName = $location->area ? $location->area->name : $this->determineAreaForPoint($location->latitude, $location->longitude);
 
@@ -1260,6 +1244,9 @@ class ForkliftController extends Controller
 
             $previousPoint = $location;
         }
+
+        // Calculate total stops using movement gap method (consistent with overview)
+        $totalStops = $this->calculateStopsByMovementGapForLocations($locations);
 
         // Calculate time span - only calculate actual active journey time within reasonable working hours
         $sortedLocations = $locations->sortBy('gps_timestamp');
@@ -1760,80 +1747,67 @@ class ForkliftController extends Controller
     }
 
     /**
-     * Calculate actual stop duration based on consecutive stopped location records
+     * Calculate actual stop duration based on gaps in GPS data (no data for 10+ minutes)
      */
     private function calculateActualStopDuration()
     {
         try {
-            // Get all stopped locations from today, ordered by time
-            $stoppedLocations = ForkliftLocation::whereDate('gps_timestamp', today())
-                ->where('speed', '<', 0.01)
-                ->orderBy('gps_timestamp')
-                ->orderBy('id')
-                ->get();
-
-            if ($stoppedLocations->isEmpty()) {
-                return '0.0h';
-            }
-
+            // Get all forklifts
+            $forklifts = Forklift::all();
             $totalStopMinutes = 0;
-            $currentStopStart = null;
-            $previousLocation = null;
 
-            foreach ($stoppedLocations as $location) {
-                if ($currentStopStart === null) {
-                    // Starting a new stop period
-                    $currentStopStart = Carbon::parse($location->gps_timestamp);
-                    $previousLocation = $location;
-                    continue;
+            foreach ($forklifts as $forklift) {
+                // Get today's location records for this forklift, ordered by time
+                $locations = ForkliftLocation::where('forklift_id', $forklift->id)
+                    ->whereDate('gps_timestamp', today())
+                    ->orderBy('gps_timestamp')
+                    ->get();
+
+                if ($locations->count() < 2) {
+                    continue; // Need at least 2 records to detect gaps
                 }
 
-                $currentTime = Carbon::parse($location->gps_timestamp);
-                
-                // Check if this is a continuation of the same stop (within 15 minutes gap)
-                if ($previousLocation && $currentTime->diffInMinutes(Carbon::parse($previousLocation->gps_timestamp)) <= 15) {
-                    // Continue the current stop period
-                    $previousLocation = $location;
-                } else {
-                    // Gap too large, end previous stop and start new one
-                    if ($previousLocation) {
-                        $stopDuration = Carbon::parse($previousLocation->gps_timestamp)->diffInMinutes($currentStopStart);
-                        $totalStopMinutes += $stopDuration;
+                $previousTimestamp = null;
+                $gapThreshold = 10 * 60; // 10 minutes in seconds
+
+                foreach ($locations as $location) {
+                    if ($previousTimestamp) {
+                        $currentTime = strtotime($location->gps_timestamp);
+                        $prevTime = strtotime($previousTimestamp);
+
+                        // If gap between GPS points > 10 minutes, count as stop time
+                        $gap = $currentTime - $prevTime;
+                        if ($gap > $gapThreshold) {
+                            $stopMinutes = ($gap - $gapThreshold) / 60; // Only count time beyond 10 minutes
+                            $totalStopMinutes += max(0, $stopMinutes);
+
+                            \Log::info("Stop duration detected for forklift {$forklift->id}: gap > 10 minutes", [
+                                'gap_minutes' => $gap / 60,
+                                'stop_minutes_added' => $stopMinutes,
+                                'from' => $previousTimestamp,
+                                'to' => $location->gps_timestamp
+                            ]);
+                        }
                     }
-                    
-                    // Start new stop period
-                    $currentStopStart = $currentTime;
-                    $previousLocation = $location;
+                    $previousTimestamp = $location->gps_timestamp;
                 }
-            }
-
-            // Add the final stop period if exists
-            if ($currentStopStart && $previousLocation) {
-                $stopDuration = Carbon::parse($previousLocation->gps_timestamp)->diffInMinutes($currentStopStart);
-                $totalStopMinutes += $stopDuration;
             }
 
             // Convert to hours and format
             $totalStopHours = round($totalStopMinutes / 60, 1);
-            
+
             return $totalStopHours . 'h';
 
         } catch (Exception $e) {
-            Log::error('Error calculating actual stop duration: ' . $e->getMessage());
-            
-            // Fallback: estimate based on stops count (but more realistic)
-            $totalStops = ForkliftLocation::whereDate('gps_timestamp', today())
-                ->where('speed', '<', 0.01)
-                ->count();
-            
-            // More realistic estimate: average 2 minutes per stop
-            $estimatedHours = round(($totalStops * 2) / 60, 1);
-            return $estimatedHours . 'h';
+            \Log::error('Error calculating actual stop duration: ' . $e->getMessage());
+
+            // Fallback: return 0
+            return '0.0h';
         }
     }
 
     /**
-     * Calculate stop duration from GPS data points
+     * Calculate stop duration from GPS data points based on data gaps
      */
     private function calculateStopDurationFromData($dataPoints)
     {
@@ -1843,33 +1817,26 @@ class ForkliftController extends Controller
 
         try {
             $totalStopMinutes = 0;
-            $currentStopStart = null;
-            $previousPoint = null;
+            $previousTimestamp = null;
+            $gapThreshold = 10 * 60; // 10 minutes in seconds
 
             foreach ($dataPoints as $point) {
-                $speed = (float) ($point['speed'] ?? 0);
-                $timestamp = $point['devices_timestamp'];
+                if (!isset($point['devices_timestamp'])) {
+                    continue;
+                }
 
-                if ($speed < 0.5) { // Stopped
-                    if ($currentStopStart === null) {
-                        // Starting a new stop period
-                        $currentStopStart = $timestamp;
-                    }
-                    $previousPoint = $point;
-                } else { // Moving
-                    if ($currentStopStart !== null && $previousPoint !== null) {
-                        // End of stop period
-                        $stopDuration = (strtotime($previousPoint['devices_timestamp']) - strtotime($currentStopStart)) / 60; // in minutes
-                        $totalStopMinutes += max(0, $stopDuration);
-                        $currentStopStart = null;
+                if ($previousTimestamp) {
+                    $currentTime = strtotime($point['devices_timestamp']);
+                    $prevTime = strtotime($previousTimestamp);
+
+                    // If gap between GPS points > 10 minutes, count as stop time
+                    $gap = $currentTime - $prevTime;
+                    if ($gap > $gapThreshold) {
+                        $stopMinutes = ($gap - $gapThreshold) / 60; // Only count time beyond 10 minutes
+                        $totalStopMinutes += max(0, $stopMinutes);
                     }
                 }
-            }
-
-            // Handle final stop period if still ongoing
-            if ($currentStopStart !== null && $previousPoint !== null) {
-                $stopDuration = (strtotime($previousPoint['devices_timestamp']) - strtotime($currentStopStart)) / 60;
-                $totalStopMinutes += max(0, $stopDuration);
+                $previousTimestamp = $point['devices_timestamp'];
             }
 
             // Convert to hours and format
@@ -1883,7 +1850,7 @@ class ForkliftController extends Controller
     }
 
     /**
-     * Calculate stop duration from ForkliftLocation collection
+     * Calculate stop duration from ForkliftLocation collection based on GPS data gaps
      */
     private function calculateStopDurationFromLocations($locations)
     {
@@ -1893,8 +1860,8 @@ class ForkliftController extends Controller
 
         try {
             $totalStopMinutes = 0;
-            $currentStopStart = null;
-            $previousLocation = null;
+            $previousTimestamp = null;
+            $gapThreshold = 10 * 60; // 10 minutes in seconds
 
             // Sort locations by timestamp
             $sortedLocations = $locations->sortBy([
@@ -1903,28 +1870,18 @@ class ForkliftController extends Controller
             ]);
 
             foreach ($sortedLocations as $location) {
-                if ($location->speed < 0.01) {
-                    if ($currentStopStart === null) {
-                        // Starting a new stop period
-                        $currentStopStart = Carbon::parse($location->gps_timestamp);
-                    }
-                    $previousLocation = $location;
-                } else {
-                    if ($currentStopStart !== null && $previousLocation !== null) {
-                        // End of stop period
-                        $stopEnd = Carbon::parse($previousLocation->gps_timestamp);
-                        $stopDuration = $stopEnd->diffInMinutes($currentStopStart);
-                        $totalStopMinutes += $stopDuration;
-                        $currentStopStart = null;
+                if ($previousTimestamp) {
+                    $currentTime = strtotime($location->gps_timestamp);
+                    $prevTime = strtotime($previousTimestamp);
+
+                    // If gap between GPS points > 10 minutes, count as stop time
+                    $gap = $currentTime - $prevTime;
+                    if ($gap > $gapThreshold) {
+                        $stopMinutes = ($gap - $gapThreshold) / 60; // Only count time beyond 10 minutes
+                        $totalStopMinutes += max(0, $stopMinutes);
                     }
                 }
-            }
-
-            // Handle final stop period if still ongoing
-            if ($currentStopStart !== null && $previousLocation !== null) {
-                $stopEnd = Carbon::parse($previousLocation->gps_timestamp);
-                $stopDuration = $stopEnd->diffInMinutes($currentStopStart);
-                $totalStopMinutes += $stopDuration;
+                $previousTimestamp = $location->gps_timestamp;
             }
 
             // Convert to hours and format
@@ -1981,5 +1938,120 @@ class ForkliftController extends Controller
         }
 
         return $totalStops;
+    }
+
+    /**
+     * Calculate stops by movement gap for a collection of locations (used in filtered tracking)
+     */
+    private function calculateStopsByMovementGapForLocations($locations)
+    {
+        if ($locations->isEmpty()) {
+            return 0;
+        }
+
+        $stopsCount = 0;
+        $previousTimestamp = null;
+        $gapThreshold = 10 * 60; // 10 minutes in seconds
+
+        foreach ($locations as $location) {
+            if ($previousTimestamp) {
+                $currentTime = strtotime($location->gps_timestamp);
+                $prevTime = strtotime($previousTimestamp);
+
+                // If gap between GPS points > 10 minutes, count as a stop
+                if (($currentTime - $prevTime) > $gapThreshold) {
+                    $stopsCount++;
+                    \Log::info("Stop detected in filtered data: gap > 10 minutes between GPS points");
+                }
+            }
+            $previousTimestamp = $location->gps_timestamp;
+        }
+
+        return $stopsCount;
+    }
+
+    /**
+     * Calculate stops by movement gap for GPS data array (used in GPS API tracking)
+     */
+    private function calculateStopsByMovementGapForGpsData($dataPoints)
+    {
+        if (empty($dataPoints)) {
+            return 0;
+        }
+
+        $stopsCount = 0;
+        $previousTimestamp = null;
+        $gapThreshold = 10 * 60; // 10 minutes in seconds
+
+        foreach ($dataPoints as $point) {
+            if (!isset($point['devices_timestamp'])) {
+                continue;
+            }
+
+            if ($previousTimestamp) {
+                $currentTime = strtotime($point['devices_timestamp']);
+                $prevTime = strtotime($previousTimestamp);
+
+                // If gap between GPS points > 10 minutes, count as a stop
+                if (($currentTime - $prevTime) > $gapThreshold) {
+                    $stopsCount++;
+                    \Log::info("Stop detected in GPS data: gap > 10 minutes between GPS points");
+                }
+            }
+            $previousTimestamp = $point['devices_timestamp'];
+        }
+
+        return $stopsCount;
+    }
+    
+    /**
+     * Get current real-time speed for a specific forklift
+     */
+    public function getCurrentSpeed($unitId)
+    {
+        try {
+            $forklift = Forklift::where('unit_id', $unitId)->first();
+            
+            if (!$forklift) {
+                return response()->json([
+                    'error' => 'Forklift not found',
+                    'unit_id' => $unitId
+                ], 404);
+            }
+            
+            // Get the most recent location data
+            $latestLocation = $forklift->todayLatestLocation;
+            
+            // Use GPS coordinates and speed from forklift table (most current) or fall back to location table
+            $currentSpeed = $forklift->current_speed ?? ($latestLocation ? $latestLocation->speed : 0);
+            $lastUpdate = $forklift->last_active_at ?? ($latestLocation ? $latestLocation->gps_timestamp : now());
+            
+            // Calculate average speed for today
+            $todayLocations = ForkliftLocation::where('forklift_id', $forklift->id)
+                ->whereDate('gps_timestamp', today())
+                ->whereNotNull('speed')
+                ->get();
+                
+            $averageSpeed = 0;
+            if ($todayLocations->count() > 0) {
+                $averageSpeed = $todayLocations->avg('speed');
+            }
+            
+            return response()->json([
+                'unit_id' => $unitId,
+                'current_speed' => round((float)$currentSpeed, 2),
+                'average_speed' => round((float)$averageSpeed, 2),
+                'last_update' => $lastUpdate ? $lastUpdate->toDateTimeString() : null,
+                'is_real_time' => true,
+                'timestamp' => now()->toDateTimeString()
+            ]);
+            
+        } catch (Exception $e) {
+            \Log::error("Error getting current speed for {$unitId}: " . $e->getMessage());
+            return response()->json([
+                'error' => 'Failed to get current speed',
+                'message' => $e->getMessage()
+            ], 500);
+        }
     }
 }
