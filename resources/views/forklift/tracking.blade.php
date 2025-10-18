@@ -228,8 +228,11 @@
 
         /* Enhanced compact widgets - vertical stacking only */
         .compact-widget {
-            min-height: 130px;
+            height: 170px;
             margin-bottom: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
         }
 
         .compact-widget:last-child {
@@ -237,12 +240,13 @@
         }
 
         .widget-icon {
-            width: 36px;
-            height: 36px;
+            width: 40px;
+            height: 40px;
             display: flex;
             align-items: center;
             justify-content: center;
-            border-radius: 8px;
+            border-radius: 10px;
+            flex-shrink: 0;
         }
 
         /* Progress bars */
@@ -256,6 +260,98 @@
             height: 100%;
             transition: width 0.3s ease;
             border-radius: 2px;
+        }
+
+        /* Floating Stats Cards on Map */
+        .floating-stats-container {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            gap: 12px;
+            pointer-events: none;
+        }
+
+        .floating-stat-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 12px 16px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+            border: 2px solid rgba(255, 255, 255, 0.8);
+            min-width: 120px;
+            transition: all 0.3s ease;
+            pointer-events: auto;
+            cursor: default;
+        }
+
+        .floating-stat-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+            border-color: rgba(59, 130, 246, 0.5);
+        }
+
+        .floating-stat-card .stat-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 8px;
+        }
+
+        .floating-stat-card .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            line-height: 1;
+            margin-bottom: 4px;
+        }
+
+        .floating-stat-card .stat-label {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #6b7280;
+        }
+
+        .floating-stat-card .mini-progress {
+            height: 3px;
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 2px;
+            margin-top: 6px;
+            overflow: hidden;
+        }
+
+        .floating-stat-card .mini-progress-fill {
+            height: 100%;
+            border-radius: 2px;
+            transition: width 0.3s ease;
+        }
+
+        /* Responsive floating cards */
+        @media (max-width: 768px) {
+            .floating-stats-container {
+                flex-direction: column;
+                bottom: 10px;
+                right: 10px;
+                gap: 8px;
+            }
+
+            .floating-stat-card {
+                min-width: 100px;
+                padding: 10px 12px;
+            }
+
+            .floating-stat-card .stat-value {
+                font-size: 20px;
+            }
+
+            .floating-stat-card .stat-label {
+                font-size: 10px;
+            }
         }
 
         /* Custom Map Controls Styling */
@@ -448,8 +544,13 @@
 
         @media (max-width: 768px) {
             .compact-widget {
-                min-height: 120px;
+                height: 160px;
                 margin-bottom: 10px;
+            }
+            
+            .widget-icon {
+                width: 36px;
+                height: 36px;
             }
             
             .sidebar-container {
@@ -797,16 +898,16 @@
                 <div class="sidebar-container">
                     <!-- Active Forklift Widget -->
                     <div class="tracking-widget bg-white bg-opacity-90 rounded-xl shadow-lg p-4 compact-widget">
-                        <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center justify-between">
                             <div class="flex items-center">
                                 <div class="widget-icon bg-blue-100 text-blue-600 mr-3">
-                                    <i class="fas fa-truck text-base"></i>
+                                    <i class="fas fa-truck text-lg"></i>
                                 </div>
                                 <h3 class="text-base font-bold text-gray-800">Forklift Unit</h3>
                             </div>
                             <div id="forklift-status-indicator" class="w-3 h-3 bg-red-500 rounded-full"></div>
                         </div>
-                        <div class="space-y-2">
+                        <div class="space-y-2 flex-grow flex flex-col justify-center">
                             <div class="flex justify-between items-center">
                                 <span class="text-gray-600 text-xs font-medium">ID</span>
                                 <span id="active-forklift-id" class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded">No Data</span>
@@ -824,16 +925,16 @@
 
                     <!-- Speed Monitor Widget -->
                     <div class="tracking-widget bg-gradient-to-br from-green-500 to-green-600 text-white rounded-xl shadow-lg p-4 compact-widget">
-                        <div class="flex items-center mb-3">
+                        <div class="flex items-center">
                             <div class="widget-icon bg-white bg-opacity-20 text-white mr-3">
-                                <i class="fas fa-tachometer-alt text-base"></i>
+                                <i class="fas fa-tachometer-alt text-lg"></i>
                             </div>
                             <div>
                                 <h3 class="text-base font-bold">Speed</h3>
                                 <span id="speed-mode-indicator" class="text-xs opacity-75">Live</span>
                             </div>
                         </div>
-                        <div class="space-y-2">
+                        <div class="space-y-2 flex-grow flex flex-col justify-center">
                             <div class="flex justify-between items-center">
                                 <span class="text-green-100 text-xs">Current</span>
                                 <span id="current-speed" class="text-lg font-bold text-yellow-200">0.0 km/h</span>
@@ -850,13 +951,13 @@
 
                     <!-- Area Info Widget -->
                     <div class="tracking-widget bg-gradient-to-br from-purple-500 to-purple-600 text-white rounded-xl shadow-lg p-4 compact-widget">
-                        <div class="flex items-center mb-3">
+                        <div class="flex items-center">
                             <div class="widget-icon bg-white bg-opacity-20 text-white mr-3">
-                                <i class="fas fa-map-marker-alt text-base"></i>
+                                <i class="fas fa-map-marker-alt text-lg"></i>
                             </div>
                             <h3 class="text-base font-bold">Area Info</h3>
                         </div>
-                        <div class="space-y-2">
+                        <div class="space-y-2 flex-grow flex flex-col justify-center">
                             <div class="flex justify-between items-center">
                                 <span class="text-purple-100 text-xs">Name</span>
                                 <span id="current-area-name" class="text-xs font-semibold">Warehouse A</span>
@@ -874,13 +975,13 @@
 
                     <!-- Total Stops Widget -->
                     <div class="tracking-widget bg-gradient-to-br from-orange-500 to-orange-600 text-white rounded-xl shadow-lg p-4 compact-widget">
-                        <div class="flex items-center mb-3">
+                        <div class="flex items-center">
                             <div class="widget-icon bg-white bg-opacity-20 text-white mr-3">
-                                <i class="fas fa-stop-circle text-base"></i>
+                                <i class="fas fa-stop-circle text-lg"></i>
                             </div>
                             <h3 class="text-base font-bold">Total Stops</h3>
                         </div>
-                        <div class="space-y-2">
+                        <div class="space-y-2 flex-grow flex flex-col justify-center">
                             <div class="flex justify-between items-center">
                                 <span class="text-orange-100 text-xs">Today</span>
                                 <span id="sidebar-total-stops" class="text-lg font-bold text-yellow-200">0</span>
@@ -902,15 +1003,29 @@
                 <div class="bg-white bg-opacity-95 rounded-xl lg:rounded-2xl shadow-xl overflow-hidden">
                     <div class="bg-gradient-to-r from-gray-50 to-gray-100 p-4 lg:p-5 border-b border-gray-200">
                         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-                            <div class="flex items-center">
-                                <div class="bg-blue-100 p-2 lg:p-3 rounded-xl mr-3">
+                            <div class="flex items-center gap-4">
+                                <div class="bg-blue-100 p-2 lg:p-3 rounded-xl">
                                     <i class="fas fa-satellite text-blue-600 text-lg lg:text-xl"></i>
                                 </div>
                                 <div>
                                     <h3 class="text-lg lg:text-xl font-bold text-gray-900">Live Tracking Map</h3>
                                     <p class="text-sm lg:text-base text-gray-600">Real-time forklift monitoring</p>
                                 </div>
+                                
+                                <!-- Highlighted Last GPS Update -->
+                                <div class="bg-gradient-to-r from-green-500 to-green-600 px-4 py-2 rounded-xl shadow-lg border-2 border-green-400 ml-4">
+                                    <div class="flex items-center gap-2">
+                                        <div class="bg-white bg-opacity-20 p-2 rounded-lg">
+                                            <i class="fas fa-satellite-dish text-white text-lg animate-pulse"></i>
+                                        </div>
+                                        <div class="flex flex-col">
+                                            <span class="text-xs font-semibold text-green-100">Last GPS Update</span>
+                                            <span id="last-gps-update-header" class="text-sm font-bold text-white">Just now</span>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
+                            
                             <div class="flex items-center space-x-3 lg:space-x-4">
                                 <div class="flex items-center stats-card px-2 py-1 rounded-lg">
                                     <div class="w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse"></div>
@@ -927,42 +1042,47 @@
                             </div>
                         </div>
                     </div>
-                    <div class="map-container">
-                        <div id="map"></div>
-                    </div>
-                </div>
-            </div>
-        </div>
+                    <div class="map-container" style="position: relative;">
+                        <!-- Floating Stats Cards -->
+                        <div class="floating-stats-container">
+                            <!-- Online Forklifts Card -->
+                            <div class="floating-stat-card">
+                                <div class="stat-icon bg-blue-100 text-blue-600">
+                                    <i class="fas fa-truck text-lg"></i>
+                                </div>
+                                <div id="active-forklifts" class="stat-value text-blue-600">0</div>
+                                <div class="stat-label text-blue-700">Online Forklifts</div>
+                                <div class="mini-progress">
+                                    <div class="mini-progress-fill bg-blue-500" style="width: 60%"></div>
+                                </div>
+                            </div>
 
-        <!-- Compact Bottom Stats -->
-        <div class="mt-6 bg-white bg-opacity-90 rounded-xl lg:rounded-2xl shadow-lg p-4 lg:p-6">
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="text-center">
-                    <div id="active-forklifts" class="text-2xl lg:text-3xl font-bold text-blue-600 mb-1">3</div>
-                    <div class="text-gray-600 text-xs lg:text-sm font-medium mb-2">Online Forklifts</div>
-                    <div class="progress-bar bg-blue-100">
-                        <div class="progress-fill bg-blue-500" style="width: 60%"></div>
-                    </div>
-                </div>
-                <div class="text-center">
-                    <div id="warehouse-areas" class="text-2xl lg:text-3xl font-bold text-green-600 mb-1">24</div>
-                    <div class="text-gray-600 text-xs lg:text-sm font-medium mb-2">Warehouse Areas</div>
-                    <div class="progress-bar bg-green-100">
-                        <div class="progress-fill bg-green-500" style="width: 80%"></div>
-                    </div>
-                </div>
-                <div class="text-center">
-                    <div id="operation-hours" class="text-2xl lg:text-3xl font-bold text-purple-600 mb-1">8.5h</div>
-                    <div class="text-gray-600 text-xs lg:text-sm font-medium mb-2">Operation Time</div>
-                    <div class="progress-bar bg-purple-100">
-                        <div class="progress-fill bg-purple-500" style="width: 70%"></div>
-                    </div>
-                </div>
-                <div class="text-center">
-                    <div id="last-gps-update" class="text-2xl lg:text-3xl font-bold text-green-600 mb-1">Just now</div>
-                    <div class="text-gray-600 text-xs lg:text-sm font-medium mb-2">Last GPS Update</div>
-                    <div class="progress-bar bg-green-100">
-                        <div id="gps-freshness-bar" class="progress-fill bg-green-500" style="width: 100%"></div>
+                            <!-- Warehouse Areas Card -->
+                            <div class="floating-stat-card">
+                                <div class="stat-icon bg-green-100 text-green-600">
+                                    <i class="fas fa-warehouse text-lg"></i>
+                                </div>
+                                <div id="warehouse-areas" class="stat-value text-green-600">0</div>
+                                <div class="stat-label text-green-700">Warehouse Areas</div>
+                                <div class="mini-progress">
+                                    <div class="mini-progress-fill bg-green-500" style="width: 80%"></div>
+                                </div>
+                            </div>
+
+                            <!-- Operation Time Card -->
+                            <div class="floating-stat-card">
+                                <div class="stat-icon bg-purple-100 text-purple-600">
+                                    <i class="fas fa-clock text-lg"></i>
+                                </div>
+                                <div id="operation-hours" class="stat-value text-purple-600">0h</div>
+                                <div class="stat-label text-purple-700">Operation Time</div>
+                                <div class="mini-progress">
+                                    <div class="mini-progress-fill bg-purple-500" style="width: 70%"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="map"></div>
                     </div>
                 </div>
             </div>
@@ -2334,13 +2454,10 @@
         }
 
         function updateLastGpsUpdate(lastUpdateTime) {
-            const lastGpsElement = document.getElementById('last-gps-update');
-            const freshnessBar = document.getElementById('gps-freshness-bar');
+            const lastGpsElementHeader = document.getElementById('last-gps-update-header');
             
             if (!lastUpdateTime) {
-                lastGpsElement.textContent = 'No data';
-                freshnessBar.style.width = '0%';
-                freshnessBar.className = 'progress-fill bg-red-500';
+                if (lastGpsElementHeader) lastGpsElementHeader.textContent = 'No data';
                 return;
             }
             
@@ -2348,34 +2465,18 @@
             const lastUpdate = new Date(lastUpdateTime);
             const diffInMinutes = Math.floor((now - lastUpdate) / (1000 * 60));
             
-            let displayText, barWidth, barColor;
+            let displayText;
             
             if (diffInMinutes < 1) {
                 displayText = 'Just now';
-                barWidth = 100;
-                barColor = 'bg-green-500';
-            } else if (diffInMinutes < 5) {
-                displayText = `${diffInMinutes}m ago`;
-                barWidth = 80;
-                barColor = 'bg-green-500';
-            } else if (diffInMinutes < 15) {
-                displayText = `${diffInMinutes}m ago`;
-                barWidth = 60;
-                barColor = 'bg-yellow-500';
             } else if (diffInMinutes < 60) {
                 displayText = `${diffInMinutes}m ago`;
-                barWidth = 30;
-                barColor = 'bg-orange-500';
             } else {
                 const hours = Math.floor(diffInMinutes / 60);
                 displayText = `${hours}h ago`;
-                barWidth = 10;
-                barColor = 'bg-red-500';
             }
             
-            lastGpsElement.textContent = displayText;
-            freshnessBar.style.width = `${barWidth}%`;
-            freshnessBar.className = `progress-fill ${barColor}`;
+            if (lastGpsElementHeader) lastGpsElementHeader.textContent = displayText;
         }
 
         function updateTime() {
