@@ -435,35 +435,49 @@
         }
 
         /* Custom Map Controls Styling */
+        .leaflet-control-custom {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
         .custom-map-control {
-            background: rgba(255, 255, 255, 0.95);
+            background: rgba(255, 255, 255, 0.8);
             border: none;
-            border-radius: 8px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            border-radius: 10px;
+            box-shadow: 
+                0 4px 16px rgba(0, 0, 0, 0.15),
+                0 2px 8px rgba(0, 0, 0, 0.1);
             cursor: pointer;
-            width: 34px;
-            height: 34px;
+            width: 38px;
+            height: 38px;
             display: flex;
             align-items: center;
             justify-content: center;
-            margin: 5px;
+            margin: 0;
             transition: all 0.3s ease;
-            backdrop-filter: blur(10px);
+            backdrop-filter: blur(12px);
         }
 
         .custom-map-control:hover {
-            background: rgba(255, 255, 255, 1);
-            transform: scale(1.05);
+            background: rgba(255, 255, 255, 0.95);
+            transform: scale(1.1);
+            box-shadow: 
+                0 6px 20px rgba(0, 0, 0, 0.2),
+                0 3px 10px rgba(0, 0, 0, 0.15);
         }
 
         .custom-map-control i {
-            font-size: 14px;
+            font-size: 16px;
             color: #374151;
         }
 
         .custom-map-control.active {
-            background: #3B82F6;
+            background: rgba(59, 130, 246, 0.9);
             color: white;
+            box-shadow: 
+                0 6px 20px rgba(59, 130, 246, 0.3),
+                0 3px 10px rgba(59, 130, 246, 0.2);
         }
 
         .custom-map-control.active i {
@@ -919,12 +933,12 @@
                             Live monitoring - CV. Atlas Digital Cipta Teknologi
                         </p>
                     </div>
-                    <div class="flex flex-wrap items-center space-x-2 lg:space-x-3 gap-1">
+                    <div class="flex flex-wrap items-center space-x-3 lg:space-x-4 gap-2">
                         <!-- Warehouse Filter Select -->
-                        <div class="stats-card px-2 py-1 rounded-md">
-                            <div class="flex items-center text-xs">
-                                <i class="fas fa-warehouse mr-1 text-blue-200"></i>
-                                <select id="warehouse-filter" class="bg-transparent text-white font-medium border-none outline-none cursor-pointer text-xs">
+                        <div class="stats-card px-3 py-2 rounded-md">
+                            <div class="flex items-center text-sm">
+                                <i class="fas fa-warehouse mr-2 text-blue-200"></i>
+                                <select id="warehouse-filter" class="bg-transparent text-white font-medium border-none outline-none cursor-pointer text-sm">
                                     <option value="all" class="bg-gray-800 text-white">All Warehouses</option>
                                     @foreach($warehouseAreas as $area)
                                         <option value="{{ $area->name }}" class="bg-gray-800 text-white">{{ $area->name }}</option>
@@ -934,35 +948,35 @@
                         </div>
 
                         <!-- Date Range Filter -->
-                        <div class="stats-card px-2 py-1 rounded-md">
-                            <div class="flex items-center text-xs">
-                                <i class="fas fa-calendar-alt mr-1 text-blue-200"></i>
-                                <input type="text" id="daterange-picker" class="bg-transparent text-white font-medium border-none outline-none text-xs cursor-pointer"
+                        <div class="stats-card px-3 py-2 rounded-md">
+                            <div class="flex items-center text-sm">
+                                <i class="fas fa-calendar-alt mr-2 text-blue-200"></i>
+                                <input type="text" id="daterange-picker" class="bg-transparent text-white font-medium border-none outline-none text-sm cursor-pointer"
                                        value="{{ date('m/d/Y') }} - {{ date('m/d/Y') }}" title="Select Date Range" readonly>
                             </div>
                         </div>
 
                         <!-- Apply Filter Button -->
-                        <div class="stats-card px-2 py-1 rounded-md hover:bg-opacity-80 cursor-pointer transition-all"
+                        <div class="stats-card px-3 py-2 rounded-md hover:bg-opacity-80 cursor-pointer transition-all"
                              onclick="applyDateFilter()" id="apply-filter-btn">
-                            <div class="flex items-center text-xs">
-                                <i class="fas fa-search mr-1 text-blue-200"></i>
+                            <div class="flex items-center text-sm">
+                                <i class="fas fa-search mr-2 text-blue-200"></i>
                                 <span class="font-medium">Apply Filter</span>
                             </div>
                         </div>
 
                         <!-- Reset to Live View Button (hidden by default) -->
-                        <div class="stats-card px-2 py-1 rounded-md hover:bg-opacity-80 cursor-pointer transition-all bg-orange-500 bg-opacity-70"
+                        <div class="stats-card px-3 py-2 rounded-md hover:bg-opacity-80 cursor-pointer transition-all bg-orange-500 bg-opacity-70"
                              onclick="resetFilter()" id="reset-filter-btn" style="display: none;">
-                            <div class="flex items-center text-xs">
-                                <i class="fas fa-undo mr-1 text-white"></i>
+                            <div class="flex items-center text-sm">
+                                <i class="fas fa-undo mr-2 text-white"></i>
                                 <span class="font-medium text-white">Live View</span>
                             </div>
                         </div>
 
-                        <div class="stats-card px-2 py-1 rounded-md">
-                            <div class="flex items-center text-xs">
-                                <i class="fas fa-clock mr-1 text-blue-200"></i>
+                        <div class="stats-card px-3 py-2 rounded-md">
+                            <div class="flex items-center text-sm">
+                                <i class="fas fa-clock mr-2 text-blue-200"></i>
                                 <span id="current-time" class="font-medium">{{ date('H:i:s') }}</span>
                             </div>
                         </div>
