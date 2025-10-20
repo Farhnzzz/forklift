@@ -827,11 +827,16 @@ class GpsTrackerService
         }
 
         // Transform the data structure based on the actual API response format
+        $rawSpeed = (float)($latestPoint['speed'] ?? 0);
+        
+        // Apply speed threshold to filter out GPS noise (speeds below 0.5 km/h are considered stationary)
+        $filteredSpeed = $rawSpeed < 0.5 ? 0 : $rawSpeed;
+        
         return [
             'device_id' => $deviceId,
             'latitude' => (float)($latestPoint['latitude'] ?? 0),
             'longitude' => (float)($latestPoint['longitude'] ?? 0),
-            'speed' => (float)($latestPoint['speed'] ?? 0),
+            'speed' => $filteredSpeed,
             'heading' => $heading,
             'timestamp' => $timestamp, // This will be stored as gps_timestamp
             'raw_data' => $latestPoint
@@ -956,7 +961,7 @@ class GpsTrackerService
             'device_id' => $deviceId,
             'latitude' => (float)($point['latitude'] ?? 0),
             'longitude' => (float)($point['longitude'] ?? 0),
-            'speed' => (float)($point['speed'] ?? 0),
+            'speed' => (float)($point['speed'] ?? 0) < 0.5 ? 0 : (float)($point['speed'] ?? 0),
             'heading' => (int)($point['course'] ?? 0),
             'timestamp' => $timestamp,
             'devices_timestamp' => $point['devices_timestamp'] ?? null,
@@ -999,7 +1004,7 @@ class GpsTrackerService
                 'device_id' => $deviceId,
                 'latitude' => (float)($point['latitude'] ?? 0),
                 'longitude' => (float)($point['longitude'] ?? 0),
-                'speed' => (float)($point['speed'] ?? 0),
+                'speed' => (float)($point['speed'] ?? 0) < 0.5 ? 0 : (float)($point['speed'] ?? 0),
                 'heading' => (int)($point['course'] ?? 0),
                 'timestamp' => $utcTimestamp,
                 'devices_timestamp' => $point['devices_timestamp'] ?? null,
