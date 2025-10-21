@@ -146,6 +146,13 @@
             box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.25);
         }
 
+        /* Mobile responsiveness for map container */
+        @media (max-width: 768px) {
+            .map-container {
+                overflow: visible;
+            }
+        }
+
         /* Stats cards */
         .stats-card {
             background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%);
@@ -638,6 +645,11 @@
         }
 
         @media (max-width: 768px) {
+            #map {
+                height: 40vh;
+                min-height: 300px;
+            }
+            
             .compact-widget {
                 height: 110px;
                 margin-bottom: 6px;
@@ -650,6 +662,17 @@
             
             .sidebar-container {
                 max-height: 400px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            #map {
+                height: 35vh;
+                min-height: 250px;
+            }
+            
+            .sidebar-container {
+                max-height: 350px;
             }
         }
 
@@ -897,6 +920,7 @@
                     </div>
                 </div>
                 
+                <!-- Desktop Navigation -->
                 <div class="hidden lg:flex items-center space-x-6">
                     <a href="{{ route('forklift.tracking') }}" class="bg-white bg-opacity-20 text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-opacity-30 hover:scale-105">
                         <i class="fas fa-map-marker-alt mr-2"></i>
@@ -912,15 +936,63 @@
                     </a>
                 </div>
                 
-                <div class="icon-container px-3 py-2 rounded-xl">
+                <!-- Mobile Navigation -->
+                <div class="lg:hidden flex items-center space-x-2">
+                    <!-- Hamburger Menu Button -->
+                    <button id="mobile-menu-btn" class="icon-container p-2 rounded-xl hover:bg-white hover:bg-opacity-10 transition-all duration-300">
+                        <i class="fas fa-bars text-xl"></i>
+                    </button>
+                    
+                    <!-- User Menu -->
+                    <div class="icon-container px-3 py-2 rounded-xl">
+                        <i class="fas fa-user-circle text-xl"></i>
+                    </div>
+                </div>
+                
+                <!-- Desktop User Menu -->
+                <div class="hidden lg:flex icon-container px-3 py-2 rounded-xl">
                     <span class="hidden lg:inline mr-3 font-medium">Admin User</span>
                     <i class="fas fa-user-circle text-xl lg:text-2xl"></i>
+                </div>
+            </div>
+            
+            <!-- Mobile Menu Dropdown -->
+            <div id="mobile-menu" class="lg:hidden hidden mt-4 bg-white bg-opacity-95 backdrop-filter backdrop-blur-lg rounded-xl shadow-xl border border-white border-opacity-20 overflow-hidden">
+                <div class="py-2">
+                    <a href="{{ route('forklift.tracking') }}" class="flex items-center px-4 py-3 text-gray-800 hover:bg-blue-50 transition-colors duration-200">
+                        <i class="fas fa-map-marker-alt mr-3 text-blue-600"></i>
+                        <span class="font-medium">GPS Tracking</span>
+                    </a>
+                    <a href="{{ route('warehouse.areas') }}" class="flex items-center px-4 py-3 text-gray-800 hover:bg-blue-50 transition-colors duration-200">
+                        <i class="fas fa-warehouse mr-3 text-blue-600"></i>
+                        <span class="font-medium">Warehouse Areas</span>
+                    </a>
+                    <a href="{{ route('fleet.status') }}" class="flex items-center px-4 py-3 text-gray-800 hover:bg-blue-50 transition-colors duration-200">
+                        <i class="fas fa-chart-bar mr-3 text-blue-600"></i>
+                        <span class="font-medium">Fleet Status</span>
+                    </a>
+                    <div class="border-t border-gray-200 mt-2 pt-2 px-4">
+                        <div class="flex items-center py-2 text-gray-600">
+                            <i class="fas fa-user-circle mr-3 text-gray-500"></i>
+                            <span class="font-medium">Admin User</span>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
     </nav>
 
     <div class="p-3 lg:p-6" style="max-height: calc(100vh - 70px); overflow: hidden;">
+        <!-- Mobile responsiveness styles -->
+        <style>
+            @media (max-width: 768px) {
+                .p-3.lg\:p-6 {
+                    overflow-y: auto !important;
+                    overflow-x: hidden;
+                    -webkit-overflow-scrolling: touch;
+                }
+            }
+        </style>
         <!-- Compact Page Header -->
         <div class="mb-4 header-gradient rounded-lg lg:rounded-xl p-3 lg:p-4 text-white relative">
             <div class="relative z-10">
@@ -933,12 +1005,12 @@
                             CV. Atlas Digital Cipta Teknologi
                         </p>
                     </div>
-                    <div class="flex flex-wrap items-center space-x-3 lg:space-x-4 gap-2">
+                    <div class="flex flex-col sm:flex-row lg:flex-row items-start sm:items-center lg:items-center space-y-2 sm:space-y-0 sm:space-x-3 lg:space-x-4 gap-2">
                         <!-- Warehouse Filter Select -->
-                        <div class="stats-card px-3 py-2 rounded-md">
-                            <div class="flex items-center text-sm">
-                                <i class="fas fa-warehouse mr-2 text-blue-200"></i>
-                                <select id="warehouse-filter" class="bg-transparent text-white font-medium border-none outline-none cursor-pointer text-sm">
+                        <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 rounded-md w-full sm:w-auto">
+                            <div class="flex items-center text-xs sm:text-sm">
+                                <i class="fas fa-warehouse mr-1 sm:mr-2 text-blue-200"></i>
+                                <select id="warehouse-filter" class="bg-transparent text-white font-medium border-none outline-none cursor-pointer text-xs sm:text-sm w-full sm:w-auto">
                                     <option value="all" class="bg-gray-800 text-white">All Warehouses</option>
                                     @foreach($warehouseAreas as $area)
                                         <option value="{{ $area->name }}" class="bg-gray-800 text-white">{{ $area->name }}</option>
@@ -948,35 +1020,35 @@
                         </div>
 
                         <!-- Date Range Filter -->
-                        <div class="stats-card px-3 py-2 rounded-md">
-                            <div class="flex items-center text-sm">
-                                <i class="fas fa-calendar-alt mr-2 text-blue-200"></i>
-                                <input type="text" id="daterange-picker" class="bg-transparent text-white font-medium border-none outline-none text-sm cursor-pointer"
+                        <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 rounded-md w-full sm:w-auto">
+                            <div class="flex items-center text-xs sm:text-sm">
+                                <i class="fas fa-calendar-alt mr-1 sm:mr-2 text-blue-200"></i>
+                                <input type="text" id="daterange-picker" class="bg-transparent text-white font-medium border-none outline-none text-xs sm:text-sm cursor-pointer w-full sm:w-auto"
                                        value="{{ date('m/d/Y') }} - {{ date('m/d/Y') }}" title="Select Date Range" readonly>
                             </div>
                         </div>
 
                         <!-- Apply Filter Button -->
-                        <div class="stats-card px-3 py-2 rounded-md hover:bg-opacity-80 cursor-pointer transition-all"
+                        <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 rounded-md hover:bg-opacity-80 cursor-pointer transition-all w-full sm:w-auto"
                              onclick="applyDateFilter()" id="apply-filter-btn">
-                            <div class="flex items-center text-sm">
-                                <i class="fas fa-search mr-2 text-blue-200"></i>
+                            <div class="flex items-center justify-center text-xs sm:text-sm">
+                                <i class="fas fa-search mr-1 sm:mr-2 text-blue-200"></i>
                                 <span class="font-medium">Apply Filter</span>
                             </div>
                         </div>
 
                         <!-- Reset to Live View Button (hidden by default) -->
-                        <div class="stats-card px-3 py-2 rounded-md hover:bg-opacity-80 cursor-pointer transition-all bg-orange-500 bg-opacity-70"
+                        <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 rounded-md hover:bg-opacity-80 cursor-pointer transition-all bg-orange-500 bg-opacity-70 w-full sm:w-auto"
                              onclick="resetFilter()" id="reset-filter-btn" style="display: none;">
-                            <div class="flex items-center text-sm">
-                                <i class="fas fa-undo mr-2 text-white"></i>
+                            <div class="flex items-center justify-center text-xs sm:text-sm">
+                                <i class="fas fa-undo mr-1 sm:mr-2 text-white"></i>
                                 <span class="font-medium text-white">Live View</span>
                             </div>
                         </div>
 
-                        <div class="stats-card px-3 py-2 rounded-md">
-                            <div class="flex items-center text-sm">
-                                <i class="fas fa-clock mr-2 text-blue-200"></i>
+                        <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 rounded-md w-full sm:w-auto">
+                            <div class="flex items-center justify-center text-xs sm:text-sm">
+                                <i class="fas fa-clock mr-1 sm:mr-2 text-blue-200"></i>
                                 <span id="current-time" class="font-medium">{{ date('H:i:s') }}</span>
                             </div>
                         </div>
@@ -2997,6 +3069,38 @@
             
             // Initialize date range picker
             initializeDateRangePicker();
+            
+            // Mobile menu toggle functionality
+            const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+            const mobileMenu = document.getElementById('mobile-menu');
+            
+            if (mobileMenuBtn && mobileMenu) {
+                mobileMenuBtn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    mobileMenu.classList.toggle('hidden');
+                    
+                    // Toggle hamburger icon
+                    const icon = mobileMenuBtn.querySelector('i');
+                    if (icon) {
+                        if (mobileMenu.classList.contains('hidden')) {
+                            icon.className = 'fas fa-bars text-xl';
+                        } else {
+                            icon.className = 'fas fa-times text-xl';
+                        }
+                    }
+                });
+                
+                // Close menu when clicking outside
+                document.addEventListener('click', function(e) {
+                    if (!mobileMenuBtn.contains(e.target) && !mobileMenu.contains(e.target)) {
+                        mobileMenu.classList.add('hidden');
+                        const icon = mobileMenuBtn.querySelector('i');
+                        if (icon) {
+                            icon.className = 'fas fa-bars text-xl';
+                        }
+                    }
+                });
+            }
             
             // Start in real-time mode - show current positions with today's paths
             // Historical paths for other dates will be loaded when user applies filters
