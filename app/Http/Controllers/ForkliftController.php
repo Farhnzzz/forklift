@@ -52,14 +52,29 @@ class ForkliftController extends Controller
             $location = $forklift->todayLatestLocation;            // Always ensure the area information is included
             $areaName = $forklift->currentArea ? $forklift->currentArea->name : null;
             
-            // Use GPS coordinates from forklift table (most current) or fall back to location table
-            $latitude = $forklift->current_latitude ?? ($location ? $location->latitude : 0);
-            $longitude = $forklift->current_longitude ?? ($location ? $location->longitude : 0);
-            $speed = $forklift->current_speed ?? ($location ? $location->speed : 0);
-            $heading = $location ? $location->heading : 0;
+            // Only use today's data for speed and coordinates
+            // If no data today, show 0 for speed
+            $latitude = 0;
+            $longitude = 0;
+            $speed = 0;
+            $heading = 0;
+            
+            if ($location) {
+                // We have data for today, use it
+                $latitude = $location->latitude;
+                $longitude = $location->longitude;
+                $speed = $location->speed ?? 0;
+                $heading = $location->heading ?? 0;
+            } else {
+                // No data today, check if forklift table has coordinates (but speed should be 0)
+                $latitude = $forklift->current_latitude ?? 0;
+                $longitude = $forklift->current_longitude ?? 0;
+                $speed = 0; // Always 0 if no data today
+                $heading = 0;
+            }
             
             // Log for debugging with GPS coordinates
-            \Log::info("Sending forklift data: {$forklift->unit_id}, GPS coords: {$latitude}, {$longitude}, area: {$areaName}");
+            \Log::info("Sending forklift data: {$forklift->unit_id}, GPS coords: {$latitude}, {$longitude}, area: {$areaName}, speed: {$speed}");
             
             return [
                 'id' => $forklift->unit_id,
@@ -575,8 +590,16 @@ class ForkliftController extends Controller
             $journeyTime = sprintf('%02d:%02d:%02d', $diff->h, $diff->i, $diff->s);
         }
 
-        // Calculate average speed
+        // Calculate average speed - only if there's data today
         $averageSpeed = $todayLocations->where('speed', '>', 0)->avg('speed') ?: 0;
+        
+        // Get current speed - only use if there's data today, otherwise set to 0
+        $currentSpeed = 0;
+        if ($todayLocations->count() > 0) {
+            // Get the latest location's speed from today
+            $latestLocation = $todayLocations->last();
+            $currentSpeed = $latestLocation->speed ?? 0;
+        }
 
         // Count stops based on no movement for 10 minutes (not speed)
         $stopsCount = $this->calculateStopsByMovementGap($forklift->id);
@@ -628,7 +651,7 @@ class ForkliftController extends Controller
         $stats = [
             'journey_time' => $journeyTime,
             'average_speed' => round($averageSpeed, 3),
-            'current_speed' => $forklift->current_speed ?: 0,
+            'current_speed' => round($currentSpeed, 3), // Use calculated current speed from today's data
             'stops_count' => $stopsCount,
             'current_area' => $currentArea,
             'time_in_area' => $timeInArea,
@@ -2019,12 +2042,18 @@ class ForkliftController extends Controller
                 ], 404);
             }
             
-            // Get the most recent location data
+            // Get the most recent location data from TODAY only
             $latestLocation = $forklift->todayLatestLocation;
             
-            // Use GPS coordinates and speed from forklift table (most current) or fall back to location table
-            $currentSpeed = $forklift->current_speed ?? ($latestLocation ? $latestLocation->speed : 0);
-            $lastUpdate = $forklift->last_active_at ?? ($latestLocation ? $latestLocation->gps_timestamp : now());
+            // Only use speed if there's data for today
+            $currentSpeed = 0;
+            $lastUpdate = null;
+            
+            if ($latestLocation) {
+                // We have data for today
+                $currentSpeed = $latestLocation->speed ?? 0;
+                $lastUpdate = $latestLocation->gps_timestamp;
+            }
             
             // Calculate average speed for today
             $todayLocations = ForkliftLocation::where('forklift_id', $forklift->id)
@@ -2043,6 +2072,7 @@ class ForkliftController extends Controller
                 'average_speed' => round((float)$averageSpeed, 2),
                 'last_update' => $lastUpdate ? $lastUpdate->toDateTimeString() : null,
                 'is_real_time' => true,
+                'has_data_today' => $latestLocation !== null,
                 'timestamp' => now()->toDateTimeString()
             ]);
             

@@ -360,8 +360,9 @@
 
         .map-stats-item .stat-content {
             display: flex;
-            flex-direction: column;
-            align-items: flex-start;
+            flex-direction: row;
+            align-items: center;
+            gap: 4px;
         }
 
         .map-stats-item .stat-value {
@@ -926,11 +927,10 @@
                 <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
                     <div>
                         <h1 class="text-xl lg:text-2xl font-bold mb-1 bg-gradient-to-r from-white to-blue-100 bg-clip-text text-transparent">
-                            Forklift GPS Tracking
+                            Dashboard Monitoring
                         </h1>
                         <p class="text-xs lg:text-sm text-blue-100 flex items-center">
-                            <span class="live-indicator bg-green-400 w-2 h-2 rounded-full mr-2"></span>
-                            Live monitoring - CV. Atlas Digital Cipta Teknologi
+                            CV. Atlas Digital Cipta Teknologi
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center space-x-3 lg:space-x-4 gap-2">
@@ -1099,12 +1099,26 @@
                         <div class="flex flex-col lg:flex-row lg:items-center gap-2">
                             <!-- Left Section: Map Title -->
                             <div class="flex items-center gap-2">
-                                <div class="bg-blue-100 p-1.5 lg:p-2 rounded-lg">
-                                    <i class="fas fa-satellite text-blue-600 text-sm lg:text-base"></i>
+                                <div class="bg-blue-100 p-1.5 lg:p-2 rounded-lg -mt-6">
+                                    <i class="fas fa-satellite text-blue-600 text-lg lg:text-xl"></i>
                                 </div>
                                 <div>
-                                    <h3 class="text-sm lg:text-base font-bold text-gray-900">Live Tracking Map</h3>
+                                    <h3 class="text-sm lg:text-base font-bold text-gray-900">Live Tracking</h3>
                                     <p class="text-xs lg:text-sm text-gray-600">Real-time forklift monitoring</p>
+                                    <div class="flex items-center space-x-2 lg:space-x-3 mt-1">
+                                        <div class="flex items-center stats-card px-1.5 py-0.5 rounded-md">
+                                            <div class="w-1.5 h-1.5 bg-green-500 rounded-full mr-1 animate-pulse"></div>
+                                            <span class="text-xs font-medium text-gray-700">Active</span>
+                                        </div>
+                                        <div class="flex items-center stats-card px-1.5 py-0.5 rounded-md">
+                                            <div class="w-1.5 h-1.5 bg-yellow-500 rounded-full mr-1 animate-pulse"></div>
+                                            <span class="text-xs font-medium text-gray-700">Idle</span>
+                                        </div>
+                                        <div class="flex items-center stats-card px-1.5 py-0.5 rounded-md">
+                                            <div class="w-1.5 h-1.5 bg-red-500 rounded-full mr-1"></div>
+                                            <span class="text-xs font-medium text-gray-700">Offline</span>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
 
@@ -1160,20 +1174,7 @@
                             </div>
 
                             <!-- Right Section: Status Indicators -->
-                            <div class="flex items-center space-x-2 lg:space-x-3">
-                                <div class="flex items-center stats-card px-1.5 py-0.5 rounded-md">
-                                    <div class="w-1.5 h-1.5 bg-green-500 rounded-full mr-1 animate-pulse"></div>
-                                    <span class="text-xs font-medium text-gray-700">Active</span>
-                                </div>
-                                <div class="flex items-center stats-card px-1.5 py-0.5 rounded-md">
-                                    <div class="w-1.5 h-1.5 bg-yellow-500 rounded-full mr-1 animate-pulse"></div>
-                                    <span class="text-xs font-medium text-gray-700">Idle</span>
-                                </div>
-                                <div class="flex items-center stats-card px-1.5 py-0.5 rounded-md">
-                                    <div class="w-1.5 h-1.5 bg-red-500 rounded-full mr-1"></div>
-                                    <span class="text-xs font-medium text-gray-700">Offline</span>
-                                </div>
-                            </div>
+                            
                         </div>
                     </div>
                     <div class="map-container" style="position: relative;">
@@ -2197,7 +2198,8 @@
             const speed = parseFloat(forklift.speed || forklift.current_speed || 0);
             const areaName = forklift.area || forkliftAreaCache[unitId] || 'Unknown';
             
-            // Update real-time speed tracking
+            // Update real-time speed tracking only if speed > 0 (indicating valid data)
+            // If speed is 0 and it's because there's no data today, keep it at 0
             realTimeSpeed.current = speed;
             realTimeSpeed.lastUpdate = new Date();
             
@@ -2920,6 +2922,29 @@
                 
                 const speedData = await response.json();
                 console.log('📈 Real-time speed data:', speedData);
+                
+                // Only update if there's data today
+                if (!speedData.has_data_today) {
+                    console.log('⚠️ No data today - setting speed to 0');
+                    realTimeSpeed.current = 0;
+                    realTimeSpeed.average = 0;
+                    
+                    // Update display to show 0
+                    const currentSpeedElement = document.getElementById('current-speed');
+                    const avgSpeedElement = document.getElementById('avg-speed');
+                    const speedIndicatorElement = document.getElementById('speed-indicator');
+                    
+                    if (currentSpeedElement) {
+                        currentSpeedElement.textContent = '0.0 km/h';
+                    }
+                    if (avgSpeedElement) {
+                        avgSpeedElement.textContent = '0.0 km/h';
+                    }
+                    if (speedIndicatorElement) {
+                        speedIndicatorElement.style.width = '0%';
+                    }
+                    return;
+                }
                 
                 // Update real-time speed tracking
                 realTimeSpeed.current = speedData.current_speed;

@@ -283,9 +283,6 @@
                             <p class="text-gray-600 text-sm">Interactive view of all defined warehouse zones</p>
                         </div>
                     </div>
-                    <div class="bg-blue-50 px-3 py-1 rounded-full">
-                        <span class="text-blue-700 text-sm font-medium">Satellite View</span>
-                    </div>
                 </div>
             </div>
             <div class="map-container">
