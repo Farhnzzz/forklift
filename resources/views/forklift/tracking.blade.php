@@ -944,15 +944,18 @@
                 
                 <!-- Desktop Navigation -->
                 <div class="hidden lg:flex items-center space-x-6">
-                    <a href="{{ route('forklift.tracking') }}" class="bg-transparant bg-opacity-20 text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-opacity-30 hover:scale-105">
+                    <a href="{{ route('forklift.tracking') }}"
+                    class="bg-gradient-to-br from-blue-400 text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:from-blue-500 hover:scale-105 shadow-md">
                         <i class="fas fa-map-marker-alt mr-2"></i>
                         <span class="font-medium">GPS Tracking</span>
                     </a>
-                    <a href="{{ route('warehouse.areas') }}" class="hover:text-blue-200 flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-white hover:bg-opacity-10">
+                    <a href="{{ route('warehouse.areas') }}"
+                    class="text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-gradient-to-br hover:from-blue-500 hover:to-indigo-600">
                         <i class="fas fa-warehouse mr-2"></i>
                         <span class="font-medium">Warehouse Areas</span>
                     </a>
-                    <a href="{{ route('fleet.status') }}" class="hover:text-blue-200 flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-white hover:bg-opacity-10">
+                    <a href="{{ route('fleet.status') }}"
+                    class="text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-gradient-to-br hover:from-blue-500 hover:to-indigo-600">
                         <i class="fas fa-chart-bar mr-2"></i>
                         <span class="font-medium">Fleet Status</span>
                     </a>
@@ -1114,7 +1117,7 @@
                     <!-- Speed Monitor Widget -->
                     <div class="tracking-widget bg-gradient-to-br from-green-500 to-green-600 text-white rounded-lg shadow-lg p-2 compact-widget">
                         <div class="flex items-center">
-                            <div class="widget-icon bg-white bg-opacity-20 text-white mr-2">
+                            <div class="widget-icon bg-green-400 bg-opacity-20 text-white mr-2">
                                 <i class="fas fa-tachometer-alt text-sm"></i>
                             </div>
                             <div>
@@ -1131,7 +1134,7 @@
                                 <span class="text-green-100 text-xs">Average</span>
                                 <span id="avg-speed" class="text-xs font-bold">0.0 km/h</span>
                             </div>
-                            <div class="w-full bg-white bg-opacity-30 rounded-full h-1.5 mt-1">
+                            <div class="w-full bg-green-300 bg-opacity-50 rounded-full h-1.5 mt-1">
                                 <div id="speed-indicator" class="speed-bar rounded-full h-1.5" style="width: 0%"></div>
                             </div>
                         </div>
@@ -1140,7 +1143,7 @@
                     <!-- Area Info Widget -->
                     <div class="tracking-widget bg-gradient-to-br from-purple-500 to-purple-600 text-white rounded-lg shadow-lg p-2 compact-widget">
                         <div class="flex items-center">
-                            <div class="widget-icon bg-white bg-opacity-20 text-white mr-2">
+                            <div class="widget-icon bg-purple-400 bg-opacity-30 text-white mr-2">
                                 <i class="fas fa-map-marker-alt text-sm"></i>
                             </div>
                             <h3 class="text-sm font-bold">Area Info</h3>
@@ -1164,7 +1167,7 @@
                     <!-- Total Stops Widget -->
                     <div class="tracking-widget bg-gradient-to-br from-orange-500 to-orange-600 text-white rounded-lg shadow-lg p-2 compact-widget">
                         <div class="flex items-center">
-                            <div class="widget-icon bg-white bg-opacity-20 text-white mr-2">
+                            <div class="widget-icon bg-orange-400 bg-opacity-40 text-white mr-2">
                                 <i class="fas fa-stop-circle text-sm"></i>
                             </div>
                             <h3 class="text-sm font-bold">Total Stops</h3>
@@ -1178,7 +1181,7 @@
                                 <span class="text-orange-100 text-xs">Duration</span>
                                 <span id="stops-duration" class="text-xs font-semibold">0h</span>
                             </div>
-                            <div class="w-full bg-white bg-opacity-30 rounded-full h-1.5 mt-1">
+                            <div class="w-full bg-orange-300 bg-opacity-40 rounded-full h-1.5 mt-1">
                                 <div id="stops-indicator" class="bg-white bg-opacity-80 rounded-full h-1.5" style="width: 0%"></div>
                             </div>
                         </div>
