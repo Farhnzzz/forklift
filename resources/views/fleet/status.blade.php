@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Fleet Status - Forklift Tracking System</title>
     
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Vite CSS -->
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
     
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -220,15 +220,15 @@
                 </div>
                 
                 <div class="flex items-center space-x-8">
-                    <a href="{{ route('forklift.tracking') }}" class="hover:text-blue-200 flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-white hover:bg-opacity-10">
+                    <a href="{{ route('forklift.tracking') }}" class="text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-gradient-to-br hover:from-blue-500 hover:to-indigo-600">
                         <i class="fas fa-map-marker-alt mr-2"></i>
                         <span class="font-medium">GPS Tracking</span>
                     </a>
-                    <a href="{{ route('warehouse.areas') }}" class="hover:text-blue-200 flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-white hover:bg-opacity-10">
+                    <a href="{{ route('warehouse.areas') }}" class="text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-gradient-to-br hover:from-blue-500 hover:to-indigo-600">
                         <i class="fas fa-warehouse mr-2"></i>
                         <span class="font-medium">Warehouse Areas</span>
                     </a>
-                    <a href="{{ route('fleet.status') }}" class="bg-white bg-opacity-20 text-white flex items-center px-4 py-2 rounded-xl">
+                    <a href="{{ route('fleet.status') }}" class="bg-gradient-to-br from-blue-400 text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:from-blue-500 hover:scale-105 shadow-md">
                         <i class="fas fa-chart-bar mr-2"></i>
                         <span class="font-medium">Fleet Status</span>
                     </a>
@@ -508,27 +508,27 @@
                         <div>
                             <div class="flex justify-between items-center mb-3">
                                 <span class="text-emerald-100 font-medium">Active Time</span>
-                                <span class="text-2xl font-bold">8.5h</span>
+                                <span class="text-2xl font-bold">{{ $stats['today_operations']['active_time'] }}h</span>
                             </div>
                             <div class="w-full bg-white bg-opacity-30 rounded-full h-3">
-                                <div class="progress-bar rounded-full h-3" style="width: 85%"></div>
+                                <div class="progress-bar rounded-full h-3" style="width: {{ $stats['total'] > 0 ? round(($stats['today_operations']['active_time'] / 24) * 100, 1) : 0 }}%"></div>
                             </div>
                         </div>
                         
                         <div>
                             <div class="flex justify-between items-center mb-3">
                                 <span class="text-emerald-100 font-medium">Idle Time</span>
-                                <span class="text-2xl font-bold">1.5h</span>
+                                <span class="text-2xl font-bold">{{ $stats['today_operations']['idle_time'] }}h</span>
                             </div>
                             <div class="w-full bg-white bg-opacity-30 rounded-full h-3">
-                                <div class="progress-bar-yellow rounded-full h-3" style="width: 15%"></div>
+                                <div class="progress-bar-yellow rounded-full h-3" style="width: {{ $stats['total'] > 0 ? round(($stats['today_operations']['idle_time'] / 24) * 100, 1) : 0 }}%"></div>
                             </div>
                         </div>
                         
                         <div class="pt-4 border-t border-white border-opacity-30">
                             <div class="grid grid-cols-2 gap-4 text-center">
                                 <div>
-                                    <div class="text-2xl font-bold">4.2h</div>
+                                    <div class="text-2xl font-bold">{{ $stats['today_operations']['avg_per_unit'] }}h</div>
                                     <div class="text-emerald-100 text-sm">Avg per Unit</div>
                                 </div>
                                 <div>

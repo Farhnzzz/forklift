@@ -6,8 +6,8 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Forklift GPS Tracking</title>
     
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Vite CSS -->
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
     
     <!-- Leaflet CSS and JS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -30,7 +30,7 @@
         }
         
         #map {
-            height: 56vh;
+            height: 55vh;
             min-height: 200px;
             z-index: 1;
             border-radius: 0.75rem;
@@ -285,14 +285,14 @@
 
         .map-stats-bar {
             display: flex;
-            background: rgba(255, 255, 255, 0.85);
-            backdrop-filter: blur(20px) saturate(180%);
-            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(24px) saturate(200%);
+            border-radius: 18px;
             box-shadow:
-                0 12px 32px rgba(0, 0, 0, 0.2),
-                0 4px 16px rgba(0, 0, 0, 0.1),
-                inset 0 1px 0 rgba(255, 255, 255, 0.3);
-            border: 1px solid rgba(255, 255, 255, 0.4);
+                0 16px 40px rgba(0, 0, 0, 0.15),
+                0 6px 20px rgba(0, 0, 0, 0.08),
+                inset 0 1px 0 rgba(255, 255, 255, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.5);
             overflow: hidden;
             position: relative;
         }
@@ -317,14 +317,15 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 10px 12px;
-            background: linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.15) 100%);
-            border-right: 1px solid rgba(255, 255, 255, 0.2);
-            transition: all 0.3s ease;
+            padding: 12px 14px;
+            background: linear-gradient(135deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0.2) 100%);
+            border-right: 1px solid rgba(255, 255, 255, 0.25);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             cursor: default;
-            backdrop-filter: blur(5px);
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+            backdrop-filter: blur(8px);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
             position: relative;
+            min-height: 60px;
         }
 
         .map-stats-item::before {
@@ -347,44 +348,53 @@
         }
 
         .map-stats-item:hover {
-            background: linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(59, 130, 246, 0.1) 50%, rgba(59, 130, 246, 0.2) 100%);
-            transform: translateY(-2px);
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.25) 0%, rgba(59, 130, 246, 0.15) 50%, rgba(59, 130, 246, 0.25) 100%);
+            transform: translateY(-3px) scale(1.02);
             box-shadow:
-                0 8px 25px rgba(59, 130, 246, 0.15),
-                inset 0 1px 0 rgba(255, 255, 255, 0.5);
+                0 12px 30px rgba(59, 130, 246, 0.2),
+                inset 0 1px 0 rgba(255, 255, 255, 0.6);
         }
 
         .map-stats-item .stat-icon {
-            width: 28px;
-            height: 28px;
-            border-radius: 6px;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
             display: flex;
             align-items: center;
             justify-content: center;
-            margin-right: 8px;
+            margin-right: 10px;
             flex-shrink: 0;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .map-stats-item:hover .stat-icon {
+            transform: scale(1.1) rotate(5deg);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
         }
 
         .map-stats-item .stat-content {
             display: flex;
-            flex-direction: row;
+            flex-direction: column;
             align-items: center;
-            gap: 4px;
+            gap: 1px;
+            text-align: center;
         }
 
         .map-stats-item .stat-value {
-            font-size: 16px;
-            font-weight: 700;
+            font-size: 18px;
+            font-weight: 750;
             line-height: 1;
-            margin-bottom: 2px;
+            margin-bottom: 0px;
         }
 
         .map-stats-item .stat-label {
             font-size: 10px;
             font-weight: 600;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.8px;
             color: #6b7280;
+            white-space: nowrap;
         }
 
         /* Responsive Stats Bar in Header */
@@ -406,39 +416,51 @@
         @media (max-width: 768px) {
             .map-stats-bar-container {
                 margin-left: 0;
-                margin-top: 8px;
+                margin-top: 10px;
                 width: 100%;
             }
 
             .map-stats-bar {
-                flex-direction: column;
-                border-radius: 8px;
+                flex-direction: row;
+                flex-wrap: wrap;
+                border-radius: 12px;
                 width: 100%;
+                gap: 1px;
             }
 
             .map-stats-item {
+                flex: 1 1 calc(50% - 1px);
                 border-right: none;
-                border-bottom: 1px solid rgba(0, 0, 0, 0.1);
-                padding: 8px 10px;
-                justify-content: flex-start;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+                padding: 10px 8px;
+                justify-content: center;
+                min-width: 120px;
+                min-height: 50px;
             }
 
-            .map-stats-item:last-child {
+            .map-stats-item:nth-child(1),
+            .map-stats-item:nth-child(2) {
+                border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+            }
+
+            .map-stats-item:nth-child(3),
+            .map-stats-item:nth-child(4) {
                 border-bottom: none;
             }
 
             .map-stats-item .stat-icon {
-                width: 24px;
-                height: 24px;
-                margin-right: 6px;
+                width: 26px;
+                height: 26px;
+                margin-right: 8px;
             }
 
             .map-stats-item .stat-value {
-                font-size: 14px;
+                font-size: 16px;
             }
 
             .map-stats-item .stat-label {
-                font-size: 9px;
+                font-size: 8px;
+                letter-spacing: 0.5px;
             }
         }
 
@@ -922,15 +944,18 @@
                 
                 <!-- Desktop Navigation -->
                 <div class="hidden lg:flex items-center space-x-6">
-                    <a href="{{ route('forklift.tracking') }}" class="bg-white bg-opacity-20 text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-opacity-30 hover:scale-105">
+                    <a href="{{ route('forklift.tracking') }}"
+                    class="bg-gradient-to-br from-blue-400 text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:from-blue-500 hover:scale-105 shadow-md">
                         <i class="fas fa-map-marker-alt mr-2"></i>
                         <span class="font-medium">GPS Tracking</span>
                     </a>
-                    <a href="{{ route('warehouse.areas') }}" class="hover:text-blue-200 flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-white hover:bg-opacity-10">
+                    <a href="{{ route('warehouse.areas') }}"
+                    class="text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-gradient-to-br hover:from-blue-500 hover:to-indigo-600">
                         <i class="fas fa-warehouse mr-2"></i>
                         <span class="font-medium">Warehouse Areas</span>
                     </a>
-                    <a href="{{ route('fleet.status') }}" class="hover:text-blue-200 flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-white hover:bg-opacity-10">
+                    <a href="{{ route('fleet.status') }}"
+                    class="text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-gradient-to-br hover:from-blue-500 hover:to-indigo-600">
                         <i class="fas fa-chart-bar mr-2"></i>
                         <span class="font-medium">Fleet Status</span>
                     </a>
@@ -1092,7 +1117,7 @@
                     <!-- Speed Monitor Widget -->
                     <div class="tracking-widget bg-gradient-to-br from-green-500 to-green-600 text-white rounded-lg shadow-lg p-2 compact-widget">
                         <div class="flex items-center">
-                            <div class="widget-icon bg-white bg-opacity-20 text-white mr-2">
+                            <div class="widget-icon bg-green-400 bg-opacity-20 text-white mr-2">
                                 <i class="fas fa-tachometer-alt text-sm"></i>
                             </div>
                             <div>
@@ -1109,7 +1134,7 @@
                                 <span class="text-green-100 text-xs">Average</span>
                                 <span id="avg-speed" class="text-xs font-bold">0.0 km/h</span>
                             </div>
-                            <div class="w-full bg-white bg-opacity-30 rounded-full h-1.5 mt-1">
+                            <div class="w-full bg-green-300 bg-opacity-50 rounded-full h-1.5 mt-1">
                                 <div id="speed-indicator" class="speed-bar rounded-full h-1.5" style="width: 0%"></div>
                             </div>
                         </div>
@@ -1118,7 +1143,7 @@
                     <!-- Area Info Widget -->
                     <div class="tracking-widget bg-gradient-to-br from-purple-500 to-purple-600 text-white rounded-lg shadow-lg p-2 compact-widget">
                         <div class="flex items-center">
-                            <div class="widget-icon bg-white bg-opacity-20 text-white mr-2">
+                            <div class="widget-icon bg-purple-400 bg-opacity-30 text-white mr-2">
                                 <i class="fas fa-map-marker-alt text-sm"></i>
                             </div>
                             <h3 class="text-sm font-bold">Area Info</h3>
@@ -1142,7 +1167,7 @@
                     <!-- Total Stops Widget -->
                     <div class="tracking-widget bg-gradient-to-br from-orange-500 to-orange-600 text-white rounded-lg shadow-lg p-2 compact-widget">
                         <div class="flex items-center">
-                            <div class="widget-icon bg-white bg-opacity-20 text-white mr-2">
+                            <div class="widget-icon bg-orange-400 bg-opacity-40 text-white mr-2">
                                 <i class="fas fa-stop-circle text-sm"></i>
                             </div>
                             <h3 class="text-sm font-bold">Total Stops</h3>
@@ -1156,7 +1181,7 @@
                                 <span class="text-orange-100 text-xs">Duration</span>
                                 <span id="stops-duration" class="text-xs font-semibold">0h</span>
                             </div>
-                            <div class="w-full bg-white bg-opacity-30 rounded-full h-1.5 mt-1">
+                            <div class="w-full bg-orange-300 bg-opacity-40 rounded-full h-1.5 mt-1">
                                 <div id="stops-indicator" class="bg-white bg-opacity-80 rounded-full h-1.5" style="width: 0%"></div>
                             </div>
                         </div>
@@ -1172,11 +1197,11 @@
                             <!-- Left Section: Map Title -->
                             <div class="flex items-center gap-2">
                                 <div class="bg-blue-100 p-1.5 lg:p-2 rounded-lg -mt-6">
-                                    <i class="fas fa-satellite text-blue-600 text-lg lg:text-xl"></i>
+                                    <i class="fas fa-satellite text-blue-600 text-xl lg:text-2xl"></i>
                                 </div>
                                 <div>
-                                    <h3 class="text-sm lg:text-base font-bold text-gray-900">Live Tracking</h3>
-                                    <p class="text-xs lg:text-sm text-gray-600">Real-time forklift monitoring</p>
+                                    <h3 class="text-base lg:text-lg font-bold text-gray-900">Live Tracking</h3>
+                                    <p class="text-sm lg:text-base text-gray-600">Real-time forklift monitoring</p>
                                     <div class="flex items-center space-x-2 lg:space-x-3 mt-1">
                                         <div class="flex items-center stats-card px-1.5 py-0.5 rounded-md">
                                             <div class="w-1.5 h-1.5 bg-green-500 rounded-full mr-1 animate-pulse"></div>

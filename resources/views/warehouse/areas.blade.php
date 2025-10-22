@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Warehouse Areas - Forklift Tracking System</title>
     
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Vite CSS -->
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
     
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -15,6 +15,11 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     
     <style>
+        .icon-container {
+            background: linear-gradient(135deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.1) 100%);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
         /* Remove Leaflet attribution */
         .leaflet-control-attribution {
             display: none !important;
@@ -216,8 +221,8 @@
         <div class="container mx-auto px-6 py-4">
             <div class="flex justify-between items-center">
                 <div class="flex items-center">
-                    <div class="bg-white bg-opacity-20 p-3 rounded-lg mr-4">
-                        <i class="fas fa-truck-loading text-2xl"></i>
+                    <div class="icon-container p-2 lg:p-3 rounded-xl mr-3 lg:mr-4 floating">
+                        <i class="fas fa-truck-loading text-lg lg:text-2xl"></i>
                     </div>
                     <div>
                         <h1 class="text-2xl font-bold">FTS</h1>
@@ -226,23 +231,23 @@
                 </div>
                 
                 <div class="flex items-center space-x-8">
-                    <a href="{{ route('forklift.tracking') }}" class="hover:text-blue-200 flex items-center px-3 py-2 rounded-lg transition-all duration-200 hover:bg-white hover:bg-opacity-10">
+                    <a href="{{ route('forklift.tracking') }}" class="text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-gradient-to-br hover:from-blue-500 hover:to-indigo-600">
                         <i class="fas fa-map-marker-alt mr-2"></i>
                         <span class="font-medium">GPS Tracking</span>
                     </a>
-                    <a href="{{ route('warehouse.areas') }}" class="bg-white bg-opacity-20 text-white flex items-center px-3 py-2 rounded-lg">
+                    <a href="{{ route('warehouse.areas') }}" class="bg-gradient-to-br from-blue-400 text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:from-blue-500 hover:scale-105 shadow-md">
                         <i class="fas fa-warehouse mr-2"></i>
                         <span class="font-medium">Warehouse Areas</span>
                     </a>
-                    <a href="{{ route('fleet.status') }}" class="hover:text-blue-200 flex items-center px-3 py-2 rounded-lg transition-all duration-200 hover:bg-white hover:bg-opacity-10">
+                    <a href="{{ route('fleet.status') }}" class="text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-gradient-to-br hover:from-blue-500 hover:to-indigo-600">
                         <i class="fas fa-chart-bar mr-2"></i>
                         <span class="font-medium">Fleet Status</span>
                     </a>
                 </div>
                 
-                <div class="flex items-center bg-white bg-opacity-10 px-4 py-2 rounded-lg">
-                    <span class="mr-3 font-medium">Admin User</span>
-                    <i class="fas fa-user-circle text-2xl"></i>
+                <div class="hidden lg:flex icon-container px-3 py-2 rounded-xl">
+                    <span class="hidden lg:inline mr-3 font-medium">Admin User</span>
+                    <i class="fas fa-user-circle text-xl lg:text-2xl"></i>
                 </div>
             </div>
         </div>
