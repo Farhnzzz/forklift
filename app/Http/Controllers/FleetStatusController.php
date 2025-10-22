@@ -23,6 +23,43 @@ class FleetStatusController extends Controller
             'offline' => $forklifts->where('status', 'offline')->count(),
         ];
         
+        // Calculate today's operational hours
+        $activeForklifts = $forklifts->where('status', 'active');
+        $totalActiveTime = 0;
+        $activeUnitsCount = 0;
+        
+        foreach ($activeForklifts as $forklift) {
+            $journeyTime = $forklift->journey_time;
+            if ($journeyTime && $journeyTime !== '00:00:00') {
+                // Convert HH:MM:SS to hours
+                $timeParts = explode(':', $journeyTime);
+                $hours = (int)$timeParts[0] + ((int)$timeParts[1] / 60) + ((int)$timeParts[2] / 3600);
+                $totalActiveTime += $hours;
+                $activeUnitsCount++;
+            }
+        }
+        
+        // Calculate idle time based on stopped periods today
+        $totalIdleTime = 0;
+        $todayStops = ForkliftLocation::where('is_stopped', true)
+            ->whereDate('created_at', today())
+            ->get();
+            
+        foreach ($todayStops as $stop) {
+            // Assume average stop duration of 15 minutes if we don't have end time
+            $totalIdleTime += 0.25; // 15 minutes = 0.25 hours
+        }
+        
+        // Calculate average operational time per active unit
+        $avgTimePerUnit = $activeUnitsCount > 0 ? $totalActiveTime / $activeUnitsCount : 0;
+        
+        // Add operational stats to the stats array
+        $stats['today_operations'] = [
+            'active_time' => round($totalActiveTime, 1),
+            'idle_time' => round($totalIdleTime, 1),
+            'avg_per_unit' => round($avgTimePerUnit, 1),
+        ];
+        
         // Calculate area distribution
         $areaDistribution = [];
         $areas = WarehouseArea::withCount('forklifts')->get();

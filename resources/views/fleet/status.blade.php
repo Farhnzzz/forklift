@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Fleet Status - Forklift Tracking System</title>
     
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Vite CSS -->
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
     
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -508,27 +508,27 @@
                         <div>
                             <div class="flex justify-between items-center mb-3">
                                 <span class="text-emerald-100 font-medium">Active Time</span>
-                                <span class="text-2xl font-bold">8.5h</span>
+                                <span class="text-2xl font-bold">{{ $stats['today_operations']['active_time'] }}h</span>
                             </div>
                             <div class="w-full bg-white bg-opacity-30 rounded-full h-3">
-                                <div class="progress-bar rounded-full h-3" style="width: 85%"></div>
+                                <div class="progress-bar rounded-full h-3" style="width: {{ $stats['total'] > 0 ? round(($stats['today_operations']['active_time'] / 24) * 100, 1) : 0 }}%"></div>
                             </div>
                         </div>
                         
                         <div>
                             <div class="flex justify-between items-center mb-3">
                                 <span class="text-emerald-100 font-medium">Idle Time</span>
-                                <span class="text-2xl font-bold">1.5h</span>
+                                <span class="text-2xl font-bold">{{ $stats['today_operations']['idle_time'] }}h</span>
                             </div>
                             <div class="w-full bg-white bg-opacity-30 rounded-full h-3">
-                                <div class="progress-bar-yellow rounded-full h-3" style="width: 15%"></div>
+                                <div class="progress-bar-yellow rounded-full h-3" style="width: {{ $stats['total'] > 0 ? round(($stats['today_operations']['idle_time'] / 24) * 100, 1) : 0 }}%"></div>
                             </div>
                         </div>
                         
                         <div class="pt-4 border-t border-white border-opacity-30">
                             <div class="grid grid-cols-2 gap-4 text-center">
                                 <div>
-                                    <div class="text-2xl font-bold">4.2h</div>
+                                    <div class="text-2xl font-bold">{{ $stats['today_operations']['avg_per_unit'] }}h</div>
                                     <div class="text-emerald-100 text-sm">Avg per Unit</div>
                                 </div>
                                 <div>
