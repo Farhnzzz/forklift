@@ -125,10 +125,20 @@
 
         /* Enhanced speed indicator */
         .speed-bar {
-            background: linear-gradient(90deg, #10b981 0%, #34d399 50%, #fbbf24 75%, #ef4444 100%);
-            border-radius: 9999px;
-            height: 6px;
+            background: linear-gradient(90deg, #f97316 0%, #fb923c 30%, #fbbf24 60%, #f59e0b 100%) !important;
+            border-radius: 9999px !important;
+            height: 6px !important;
             transition: all 0.3s ease;
+            box-shadow: 0 2px 4px rgba(249, 115, 22, 0.3);
+        }
+
+        /* Enhanced stops indicator */
+        .stops-bar {
+            background: linear-gradient(90deg, #f97316 0%, #fb923c 30%, #fbbf24 60%, #f59e0b 100%) !important;
+            border-radius: 9999px !important;
+            height: 6px !important;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 4px rgba(249, 115, 22, 0.3);
         }
 
         /* Icon containers */
@@ -1134,8 +1144,8 @@
                                 <span class="text-green-100 text-xs">Average</span>
                                 <span id="avg-speed" class="text-xs font-bold">0.0 km/h</span>
                             </div>
-                            <div class="w-full bg-green-300 bg-opacity-50 rounded-full h-1.5 mt-1">
-                                <div id="speed-indicator" class="speed-bar rounded-full h-1.5" style="width: 0%"></div>
+                            <div class="w-full bg-green-300 bg-opacity-30 rounded-full h-1.5 mt-2">
+                                <div id="speed-indicator" class="speed-bar rounded-full h-1.5" style="width: 45%"></div>
                             </div>
                         </div>
                     </div>
@@ -1181,8 +1191,8 @@
                                 <span class="text-orange-100 text-xs">Duration</span>
                                 <span id="stops-duration" class="text-xs font-semibold">0h</span>
                             </div>
-                            <div class="w-full bg-orange-300 bg-opacity-40 rounded-full h-1.5 mt-1">
-                                <div id="stops-indicator" class="bg-white bg-opacity-80 rounded-full h-1.5" style="width: 0%"></div>
+                            <div class="w-full bg-orange-300 bg-opacity-30 rounded-full h-1.5 mt-2">
+                                <div id="stops-indicator" class="stops-bar rounded-full h-1.5" style="width: 60%"></div>
                             </div>
                         </div>
                     </div>

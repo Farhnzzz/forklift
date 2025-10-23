@@ -39,16 +39,26 @@ class FleetStatusController extends Controller
             }
         }
         
-        // Calculate idle time based on stopped periods today
-        $totalIdleTime = 0;
+        // Calculate idle time based on current idle forklifts and estimated daily operation
+        $idleForklifts = $forklifts->where('status', 'idle');
+        $idleUnitsCount = $idleForklifts->count();
+        
+        // Estimate idle time: assume forklifts operate 8 hours per day on average
+        // Idle time = (idle units * 8 hours) + any additional idle time from stops
+        $estimatedIdleTime = $idleUnitsCount * 8; // 8 hours per idle unit
+        
+        // Add idle time from today's stops (existing logic)
         $todayStops = ForkliftLocation::where('is_stopped', true)
             ->whereDate('created_at', today())
             ->get();
             
         foreach ($todayStops as $stop) {
             // Assume average stop duration of 15 minutes if we don't have end time
-            $totalIdleTime += 0.25; // 15 minutes = 0.25 hours
+            $estimatedIdleTime += 0.25; // 15 minutes = 0.25 hours
         }
+        
+        // Ensure idle time doesn't exceed reasonable daily limits
+        $totalIdleTime = min($estimatedIdleTime, 24 * $idleUnitsCount);
         
         // Calculate average operational time per active unit
         $avgTimePerUnit = $activeUnitsCount > 0 ? $totalActiveTime / $activeUnitsCount : 0;
