@@ -114,12 +114,20 @@
         .progress-bar {
             background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
             border-radius: 9999px;
-            height: 8px;
             transition: all 0.3s ease;
         }
         
         .progress-bar-yellow {
             background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%);
+        }
+        
+        .progress-bar-red {
+            background: linear-gradient(90deg, #ef4444 0%, #f87171 100%);
+        }
+        
+        .progress-bg {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 9999px;
         }
         
         /* Table row hover effects */
@@ -290,8 +298,8 @@
                 <div class="text-blue-100 text-sm font-medium">
                     Fleet capacity: {{ round(($stats['total'] > 0 ? (($stats['active'] + $stats['idle']) / $stats['total']) * 100 : 0), 1) }}%
                 </div>
-                <div class="w-full bg-white bg-opacity-30 rounded-full h-2 mt-3">
-                    <div class="bg-white h-2 rounded-full" style="width: {{ round(($stats['total'] > 0 ? (($stats['active'] + $stats['idle']) / $stats['total']) * 100 : 0), 1) }}%"></div>
+                <div class="w-full progress-bg rounded-full h-2 mt-3">
+                    <div class="progress-bar h-2 rounded-full" style="width: {{ min(100, max(0, round(($stats['total'] > 0 ? (($stats['active'] + $stats['idle']) / $stats['total']) * 100 : 0), 1))) }}%"></div>
                 </div>
             </div>
             
@@ -308,8 +316,8 @@
                 <div class="text-emerald-100 text-sm font-medium">
                     {{ $stats['total'] > 0 ? round(($stats['active'] / $stats['total']) * 100, 1) : 0 }}% of fleet operational
                 </div>
-                <div class="w-full bg-white bg-opacity-30 rounded-full h-2 mt-3">
-                    <div class="bg-white h-2 rounded-full" style="width: {{ $stats['total'] > 0 ? round(($stats['active'] / $stats['total']) * 100, 1) : 0 }}%"></div>
+                <div class="w-full progress-bg rounded-full h-2 mt-3">
+                    <div class="progress-bar h-2 rounded-full" style="width: {{ min(100, max(0, $stats['total'] > 0 ? round(($stats['active'] / $stats['total']) * 100, 1) : 0)) }}%"></div>
                 </div>
             </div>
             
@@ -326,8 +334,8 @@
                 <div class="text-amber-100 text-sm font-medium">
                     {{ $stats['total'] > 0 ? round(($stats['idle'] / $stats['total']) * 100, 1) : 0 }}% waiting for tasks
                 </div>
-                <div class="w-full bg-white bg-opacity-30 rounded-full h-2 mt-3">
-                    <div class="bg-white h-2 rounded-full" style="width: {{ $stats['total'] > 0 ? round(($stats['idle'] / $stats['total']) * 100, 1) : 0 }}%"></div>
+                <div class="w-full progress-bg rounded-full h-2 mt-3">
+                    <div class="progress-bar-yellow h-2 rounded-full" style="width: {{ min(100, max(0, $stats['total'] > 0 ? round(($stats['idle'] / $stats['total']) * 100, 1) : 0)) }}%"></div>
                 </div>
             </div>
             
@@ -344,8 +352,8 @@
                 <div class="text-rose-100 text-sm font-medium">
                     {{ $stats['total'] > 0 ? round(($stats['offline'] / $stats['total']) * 100, 1) : 0 }}% need attention
                 </div>
-                <div class="w-full bg-white bg-opacity-30 rounded-full h-2 mt-3">
-                    <div class="bg-white h-2 rounded-full" style="width: {{ $stats['total'] > 0 ? round(($stats['offline'] / $stats['total']) * 100, 1) : 0 }}%"></div>
+                <div class="w-full progress-bg rounded-full h-2 mt-3">
+                    <div class="progress-bar-red h-2 rounded-full" style="width: {{ min(100, max(0, $stats['total'] > 0 ? round(($stats['offline'] / $stats['total']) * 100, 1) : 0)) }}%"></div>
                 </div>
             </div>
         </div>
@@ -510,8 +518,8 @@
                                 <span class="text-emerald-100 font-medium">Active Time</span>
                                 <span class="text-2xl font-bold">{{ $stats['today_operations']['active_time'] }}h</span>
                             </div>
-                            <div class="w-full bg-white bg-opacity-30 rounded-full h-3">
-                                <div class="progress-bar rounded-full h-3" style="width: {{ $stats['total'] > 0 ? round(($stats['today_operations']['active_time'] / 24) * 100, 1) : 0 }}%"></div>
+                            <div class="w-full progress-bg rounded-full h-3">
+                                <div class="progress-bar h-3 rounded-full" style="width: {{ min(100, max(0, $stats['total'] > 0 ? round(($stats['today_operations']['active_time'] / max($stats['active'] * 8, 1)) * 100, 1) : 0)) }}%"></div>
                             </div>
                         </div>
                         
@@ -520,8 +528,8 @@
                                 <span class="text-emerald-100 font-medium">Idle Time</span>
                                 <span class="text-2xl font-bold">{{ $stats['today_operations']['idle_time'] }}h</span>
                             </div>
-                            <div class="w-full bg-white bg-opacity-30 rounded-full h-3">
-                                <div class="progress-bar-yellow rounded-full h-3" style="width: {{ $stats['total'] > 0 ? round(($stats['today_operations']['idle_time'] / 24) * 100, 1) : 0 }}%"></div>
+                            <div class="w-full progress-bg rounded-full h-3">
+                                <div class="progress-bar-yellow h-3 rounded-full" style="width: {{ min(100, max(0, $stats['total'] > 0 ? round(($stats['today_operations']['idle_time'] / max($stats['idle'] * 8, 1)) * 100, 1) : 0)) }}%"></div>
                             </div>
                         </div>
                         
