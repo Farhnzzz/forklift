@@ -296,10 +296,10 @@
                     </div>
                 </div>
                 <div class="text-blue-100 text-sm font-medium">
-                    Fleet capacity: {{ round(($stats['total'] > 0 ? (($stats['active'] + $stats['idle']) / $stats['total']) * 100 : 0), 1) }}%
-                </div>
-                <div class="w-full progress-bg rounded-full h-2 mt-3">
-                    <div class="progress-bar h-2 rounded-full" style="width: {{ min(100, max(0, round(($stats['total'] > 0 ? (($stats['active'] + $stats['idle']) / $stats['total']) * 100 : 0), 1))) }}%"></div>
+                    {{ $stats['total'] > 0 
+                        ? ($stats['active'] + $stats['idle']) . ' of ' . $stats['total'] . ' units available' 
+                        : 'No forklifts available' 
+                    }}
                 </div>
             </div>
             
@@ -313,11 +313,8 @@
                         <i class="fas fa-play-circle text-2xl"></i>
                     </div>
                 </div>
-                <div class="text-emerald-100 text-sm font-medium">
-                    {{ $stats['total'] > 0 ? round(($stats['active'] / $stats['total']) * 100, 1) : 0 }}% of fleet operational
-                </div>
-                <div class="w-full progress-bg rounded-full h-2 mt-3">
-                    <div class="progress-bar h-2 rounded-full" style="width: {{ min(100, max(0, $stats['total'] > 0 ? round(($stats['active'] / $stats['total']) * 100, 1) : 0)) }}%"></div>
+                <div class="text-green-100 text-sm font-medium">
+                    {{ $stats['active'] }} forklifts currently in operation
                 </div>
             </div>
             
@@ -331,11 +328,8 @@
                         <i class="fas fa-pause-circle text-2xl"></i>
                     </div>
                 </div>
-                <div class="text-amber-100 text-sm font-medium">
-                    {{ $stats['total'] > 0 ? round(($stats['idle'] / $stats['total']) * 100, 1) : 0 }}% waiting for tasks
-                </div>
-                <div class="w-full progress-bg rounded-full h-2 mt-3">
-                    <div class="progress-bar-yellow h-2 rounded-full" style="width: {{ min(100, max(0, $stats['total'] > 0 ? round(($stats['idle'] / $stats['total']) * 100, 1) : 0)) }}%"></div>
+                <div class="text-yellow-100 text-sm font-medium">
+                    {{ $stats['idle'] }} forklifts are currently idle
                 </div>
             </div>
             
@@ -349,11 +343,8 @@
                         <i class="fas fa-stop-circle text-2xl"></i>
                     </div>
                 </div>
-                <div class="text-rose-100 text-sm font-medium">
-                    {{ $stats['total'] > 0 ? round(($stats['offline'] / $stats['total']) * 100, 1) : 0 }}% need attention
-                </div>
-                <div class="w-full progress-bg rounded-full h-2 mt-3">
-                    <div class="progress-bar-red h-2 rounded-full" style="width: {{ min(100, max(0, $stats['total'] > 0 ? round(($stats['offline'] / $stats['total']) * 100, 1) : 0)) }}%"></div>
+                <div class="text-red-100 text-sm font-medium">
+                    {{ $stats['offline'] }} forklifts are offline
                 </div>
             </div>
         </div>
@@ -370,7 +361,7 @@
                                     <i class="fas fa-truck-moving text-blue-600 text-xl"></i>
                                 </div>
                                 <div>
-                                    <h2 class="text-2xl font-bold text-gray-900">Fleet Overview</h2>
+                                    <h2 class="text-2xl font-bold text-gray-900">Forklift Overview</h2>
                                     <p class="text-gray-600">Real-time status of all forklift units</p>
                                 </div>
                             </div>
@@ -385,6 +376,12 @@
                                         <div class="flex items-center">
                                             <i class="fas fa-id-badge mr-2"></i>
                                             Unit ID
+                                        </div>
+                                    </th>
+                                    <th class="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">
+                                        <div class="flex items-center">
+                                            <i class="fas fa-calendar mr-2"></i>
+                                            Date
                                         </div>
                                     </th>
                                     <th class="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">
@@ -433,6 +430,9 @@
                                         </div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="text-sm font-medium text-gray-900">{{ $forklift->last_active_at ? $forklift->last_active_at->format('M j, Y') : today()->format('M j, Y') }}</div>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
                                         <div class="text-sm font-medium text-gray-900">{{ $forklift->operator ?? 'Unassigned' }}</div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
@@ -464,7 +464,7 @@
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="6" class="px-6 py-12 text-center">
+                                    <td colspan="7" class="px-6 py-12 text-center">
                                         <div class="flex flex-col items-center">
                                             <div class="bg-gray-100 p-4 rounded-full mb-4">
                                                 <i class="fas fa-truck text-3xl text-gray-400"></i>
@@ -589,52 +589,6 @@
                             </li>
                             @endforelse
                         </ul>
-                    </div>
-                </div>
-                
-                <!-- Enhanced Maintenance Alerts -->
-                <div class="fleet-card bg-gradient-to-br from-rose-500 to-rose-600 text-white rounded-2xl shadow-xl">
-                    <div class="p-6 border-b border-white border-opacity-20">
-                        <div class="flex items-center">
-                            <div class="icon-container p-3 rounded-xl mr-4">
-                                <i class="fas fa-tools text-xl"></i>
-                            </div>
-                            <div>
-                                <h2 class="text-xl font-bold">Maintenance Alerts</h2>
-                                <p class="text-rose-100 text-sm">Priority maintenance required</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="p-6">
-                        @if($maintenanceNeeded->count() > 0)
-                            <ul class="space-y-4">
-                                @foreach($maintenanceNeeded as $forklift)
-                                <li class="flex items-start">
-                                    <div class="flex-shrink-0 w-12 h-12 rounded-xl bg-white bg-opacity-20 flex items-center justify-center">
-                                        <i class="fas fa-exclamation-triangle text-yellow-300 text-lg"></i>
-                                    </div>
-                                    <div class="ml-4 flex-1">
-                                        <p class="font-bold text-lg">{{ $forklift->unit_id }}</p>
-                                        <p class="text-rose-100 text-sm mb-2">
-                                            {{ rand(90, 120) }}h runtime (exceeds 100h interval)
-                                        </p>
-                                        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-yellow-400 text-yellow-900">
-                                            <i class="fas fa-clock mr-1"></i>
-                                            High Priority
-                                        </span>
-                                    </div>
-                                </li>
-                                @endforeach
-                            </ul>
-                        @else
-                            <div class="text-center py-6">
-                                <div class="icon-container p-4 rounded-xl w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-                                    <i class="fas fa-check-circle text-2xl"></i>
-                                </div>
-                                <p class="font-bold text-lg mb-1">All Clear!</p>
-                                <p class="text-rose-100 text-sm">No maintenance alerts at this time</p>
-                            </div>
-                        @endif
                     </div>
                 </div>
             </div>

@@ -125,20 +125,22 @@
 
         /* Enhanced speed indicator */
         .speed-bar {
-            background: linear-gradient(90deg, #f97316 0%, #fb923c 30%, #fbbf24 60%, #f59e0b 100%) !important;
+            background: linear-gradient(90deg, #10b981 0%, #34d399 50%, #6ee7b7 100%) !important;
             border-radius: 9999px !important;
-            height: 6px !important;
+            height: 100% !important;
             transition: all 0.3s ease;
-            box-shadow: 0 2px 4px rgba(249, 115, 22, 0.3);
+            box-shadow: 0 2px 8px rgba(16, 185, 129, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.3);
+            min-height: 6px !important;
         }
 
         /* Enhanced stops indicator */
         .stops-bar {
-            background: linear-gradient(90deg, #f97316 0%, #fb923c 30%, #fbbf24 60%, #f59e0b 100%) !important;
+            background: linear-gradient(90deg, #f97316 0%, #fb923c 50%, #fbbf24 100%) !important;
             border-radius: 9999px !important;
-            height: 6px !important;
+            height: 100% !important;
             transition: all 0.3s ease;
-            box-shadow: 0 2px 4px rgba(249, 115, 22, 0.3);
+            box-shadow: 0 2px 8px rgba(249, 115, 22, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.3);
+            min-height: 6px !important;
         }
 
         /* Icon containers */
@@ -1144,8 +1146,8 @@
                                 <span class="text-green-100 text-xs">Average</span>
                                 <span id="avg-speed" class="text-xs font-bold">0.0 km/h</span>
                             </div>
-                            <div class="w-full bg-green-300 bg-opacity-30 rounded-full h-1.5 mt-2">
-                                <div id="speed-indicator" class="speed-bar rounded-full h-1.5" style="width: 45%"></div>
+                            <div class="w-full bg-green-900 bg-opacity-40 rounded-full h-2 mt-2 shadow-inner">
+                                <div id="speed-indicator" class="speed-bar rounded-full h-2" style="width: 45%"></div>
                             </div>
                         </div>
                     </div>
@@ -1191,8 +1193,8 @@
                                 <span class="text-orange-100 text-xs">Duration</span>
                                 <span id="stops-duration" class="text-xs font-semibold">0h</span>
                             </div>
-                            <div class="w-full bg-orange-300 bg-opacity-30 rounded-full h-1.5 mt-2">
-                                <div id="stops-indicator" class="stops-bar rounded-full h-1.5" style="width: 60%"></div>
+                            <div class="w-full bg-orange-900 bg-opacity-40 rounded-full h-2 mt-2 shadow-inner">
+                                <div id="stops-indicator" class="stops-bar rounded-full h-2" style="width: 60%"></div>
                             </div>
                         </div>
                     </div>
@@ -1879,19 +1881,24 @@
             if (sidebarTotalStopsElement) {
                 sidebarTotalStopsElement.textContent = data.total_stops || '0';
             }
+            
+            let stopsDurationHours = 0;
             if (stopsDurationElement) {
                 // Use actual calculated stops duration from backend
                 if (data.stops_duration) {
                     stopsDurationElement.textContent = data.stops_duration;
+                    // Extract hours from duration string (e.g., "9.5h" -> 9.5)
+                    stopsDurationHours = parseFloat(data.stops_duration.replace('h', '')) || 0;
                 } else {
                     // Fallback: more realistic estimation (2 minutes per stop average)
                     const estimatedHours = Math.round(((data.total_stops || 0) * 2) / 60 * 100) / 100;
                     stopsDurationElement.textContent = `${estimatedHours}h`;
+                    stopsDurationHours = estimatedHours;
                 }
             }
             if (stopsIndicatorElement) {
-                // Calculate stops percentage (max 500 stops for scale)
-                const stopsPercent = Math.min(((data.total_stops || 0) / 500) * 100, 100);
+                // Calculate stops percentage based on DURATION (max 10 hours for scale)
+                const stopsPercent = Math.min((stopsDurationHours / 10) * 100, 100);
                 stopsIndicatorElement.style.width = `${stopsPercent}%`;
             }
             
@@ -2631,19 +2638,24 @@
                 if (sidebarTotalStopsElement) {
                     sidebarTotalStopsElement.textContent = overview.total_stops || '0';
                 }
+                
+                let stopsDurationHours = 0;
                 if (stopsDurationElement) {
                     // Use actual calculated stops duration from backend
                     if (overview.stops_duration) {
                         stopsDurationElement.textContent = overview.stops_duration;
+                        // Extract hours from duration string (e.g., "9.5h" -> 9.5)
+                        stopsDurationHours = parseFloat(overview.stops_duration.replace('h', '')) || 0;
                     } else {
                         // Fallback: more realistic estimation (2 minutes per stop average)
                         const estimatedHours = Math.round(((overview.total_stops || 0) * 2) / 60 * 100) / 100;
                         stopsDurationElement.textContent = `${estimatedHours}h`;
+                        stopsDurationHours = estimatedHours;
                     }
                 }
                 if (stopsIndicatorElement) {
-                    // Calculate stops percentage (max 500 stops for scale)
-                    const stopsPercent = Math.min(((overview.total_stops || 0) / 500) * 100, 100);
+                    // Calculate stops percentage based on DURATION (max 10 hours for scale)
+                    const stopsPercent = Math.min((stopsDurationHours / 10) * 100, 100);
                     stopsIndicatorElement.style.width = `${stopsPercent}%`;
                 }
                 

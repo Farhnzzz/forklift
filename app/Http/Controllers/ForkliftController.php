@@ -1369,6 +1369,7 @@ class ForkliftController extends Controller
             ],
             'area_info' => array_values($filteredAreaStopsInfo),
             'total_stops' => $totalStops,
+            'stops_duration' => $this->calculateStopDurationFromLocations($locations),
             'selected_area' => $selectedArea ? [
                 'name' => $selectedArea->name,
                 'color' => $selectedArea->color,

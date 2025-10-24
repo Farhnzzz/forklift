@@ -197,15 +197,15 @@
                 </div>
                 
                 <div class="nav-items">
-                    <a href="{{ route('forklift.tracking') }}" class="hover:text-blue-200 flex-container items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-white hover:bg-opacity-10">
+                    <a href="{{ route('forklift.tracking') }}" class="text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-gradient-to-br hover:from-blue-500 hover:to-indigo-600">
                         <i class="fas fa-map-marker-alt mr-2"></i>
                         <span class="font-medium">GPS Tracking</span>
                     </a>
-                    <a href="{{ route('warehouse.areas') }}" class="bg-white bg-opacity-20 text-white flex-container items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-opacity-30 hover:scale-105">
+                    <a href="{{ route('warehouse.areas') }}" class="bg-gradient-to-br from-blue-400 text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:from-blue-500 hover:scale-105 shadow-md">
                         <i class="fas fa-warehouse mr-2"></i>
                         <span class="font-medium">Warehouse Areas</span>
                     </a>
-                    <a href="{{ route('fleet.status') }}" class="hover:text-blue-200 flex-container items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-white hover:bg-opacity-10">
+                    <a href="{{ route('fleet.status') }}" class="text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-gradient-to-br hover:from-blue-500 hover:to-indigo-600">
                         <i class="fas fa-chart-bar mr-2"></i>
                         <span class="font-medium">Fleet Status</span>
                     </a>
@@ -226,7 +226,8 @@
                 <div class="flex-container items-center justify-between">
                     <div class="form-section">
                         <div class="flex-container items-center mb-4">
-                            <a href="{{ route('warehouse.areas') }}" class="bg-white bg-opacity-20 hover:bg-opacity-30 text-white flex-container items-center px-4 py-2 rounded-xl transition-all duration-300 hover:scale-105 mr-6">
+                            <a href="{{ route('warehouse.areas') }}"
+                            class="bg-gradient-to-r from-gray-500 to-gray-600 text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:opacity-90 hover:scale-105 shadow-md">
                                 <i class="fas fa-arrow-left mr-2"></i>
                                 <span class="font-medium">Back to Areas</span>
                             </a>
