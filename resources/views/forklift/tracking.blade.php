@@ -125,21 +125,21 @@
 
         /* Enhanced speed indicator */
         .speed-bar {
-            background: linear-gradient(90deg, #10b981 0%, #34d399 50%, #6ee7b7 100%) !important;
+            background: linear-gradient(90deg, #eab308 0%, #facc15 50%, #fde047 100%) !important;
             border-radius: 9999px !important;
             height: 100% !important;
             transition: all 0.3s ease;
-            box-shadow: 0 2px 8px rgba(16, 185, 129, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.3);
+            box-shadow: 0 2px 8px rgba(234, 179, 8, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.3);
             min-height: 6px !important;
         }
 
         /* Enhanced stops indicator */
         .stops-bar {
-            background: linear-gradient(90deg, #f97316 0%, #fb923c 50%, #fbbf24 100%) !important;
+            background: linear-gradient(90deg, #10b981 0%, #34d399 50%, #6ee7b7 100%) !important;
             border-radius: 9999px !important;
             height: 100% !important;
             transition: all 0.3s ease;
-            box-shadow: 0 2px 8px rgba(249, 115, 22, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.3);
+            box-shadow: 0 2px 8px rgba(16, 185, 129, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.3);
             min-height: 6px !important;
         }
 
@@ -969,7 +969,7 @@
                     <a href="{{ route('fleet.status') }}"
                     class="text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:bg-gradient-to-br hover:from-blue-500 hover:to-indigo-600">
                         <i class="fas fa-chart-bar mr-2"></i>
-                        <span class="font-medium">Fleet Status</span>
+                        <span class="font-medium">Forklift Status</span>
                     </a>
                 </div>
                 

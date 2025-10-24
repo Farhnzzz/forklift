@@ -238,7 +238,7 @@
                     </a>
                     <a href="{{ route('fleet.status') }}" class="bg-gradient-to-br from-blue-400 text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:from-blue-500 hover:scale-105 shadow-md">
                         <i class="fas fa-chart-bar mr-2"></i>
-                        <span class="font-medium">Fleet Status</span>
+                        <span class="font-medium">Forklift Status</span>
                     </a>
                 </div>
                 
@@ -252,15 +252,15 @@
 
     <div class="container mx-auto p-6 max-w-8xl">
         <!-- Enhanced Page Header -->
-        <div class="mb-8 header-gradient rounded-2xl p-8 text-white relative">
+        <div class="mb-8 header-gradient rounded-2xl p-6 text-white relative">
             <div class="relative z-10">
                 <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between">
                     <div>
                         <h1 class="text-4xl font-bold mb-2 bg-gradient-to-r from-white to-blue-100 bg-clip-text text-transparent">
-                            Fleet Status Dashboard
+                            Forklift Status Dashboard
                         </h1>
                         <p class="text-lg text-blue-100">
-                            Comprehensive overview of forklift fleet operations and real-time statistics
+                            Comprehensive overview of forklift operations and real-time statistics
                         </p>
                     </div>
                     <div class="mt-6 lg:mt-0">
