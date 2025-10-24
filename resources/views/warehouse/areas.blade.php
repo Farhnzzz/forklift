@@ -552,7 +552,7 @@
         let map;
         let isFullscreen = false;
         let userLocationMarker = null;
-        let currentMapLayer = 'satellite';
+        let currentMapLayer = 'osm'; // Change default to OSM
         let baseLayers = {};
         let warehousePolygonGroup = null; // Store warehouse areas for centering
         let warehouseAreasData = {}; // Store individual area polygons
@@ -613,8 +613,8 @@
                     </button>
                     <div id="layer-control-container" class="layer-control-container">
                         <h3 style="margin: 0 0 10px 0; font-size: 14px; font-weight: bold; color: #374151;">Map Layers</h3>
-                        <div class="layer-option active" onclick="changeMapLayer('satellite')">
-                            <input type="radio" name="mapLayer" value="satellite" checked>
+                        <div class="layer-option" onclick="changeMapLayer('satellite')">
+                            <input type="radio" name="mapLayer" value="satellite">
                             <span>Satellite</span>
                         </div>
                         <div class="layer-option" onclick="changeMapLayer('streets')">
@@ -629,8 +629,8 @@
                             <input type="radio" name="mapLayer" value="terrain">
                             <span>Terrain</span>
                         </div>
-                        <div class="layer-option" onclick="changeMapLayer('osm')">
-                            <input type="radio" name="mapLayer" value="osm">
+                        <div class="layer-option active" onclick="changeMapLayer('osm')">
+                            <input type="radio" name="mapLayer" value="osm" checked>
                             <span>OpenStreetMap</span>
                         </div>
                     </div>
@@ -946,8 +946,17 @@
 
         // Fetch and display warehouse areas
         async function loadWarehouseAreas() {
+            try {
+                console.log('Loading warehouse areas...');
                 const response = await fetch('/warehouse-areas');
+                console.log('Fetch response:', response);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
                 const data = await response.json();
+                console.log('Warehouse areas data:', data);
                 
                 if (data.type === 'FeatureCollection') {
                     warehousePolygonGroup = new L.featureGroup(); // Store in global variable
@@ -957,6 +966,8 @@
                     if (areasList) {
                         areasList.innerHTML = '';
                     }
+                    
+                    console.log(`Processing ${data.features.length} warehouse areas`);
                     
                     data.features.forEach(feature => {
                         const area = feature.properties;
@@ -996,18 +1007,18 @@
                                     <div class="flex items-center mb-2">
                                         <div class="w-4 h-4 rounded-full mr-2" style="background-color: ${area.color}"></div>
                                         <h3 class="font-bold text-lg text-gray-800">${area.name}</h3>
+                                </div>
+                                <div class="space-y-2 text-sm">
+                                    <div class="flex items-center">
+                                        <i class="${getAreaTypeIcon(area.type)} w-4 text-gray-500 mr-2"></i>
+                                        <span class="text-gray-600">Type: <span class="font-medium">${area.type.charAt(0).toUpperCase() + area.type.slice(1)}</span></span>
                                     </div>
-                                    <div class="space-y-2 text-sm">
-                                        <div class="flex items-center">
-                                            <i class="${getAreaTypeIcon(area.type)} w-4 text-gray-500 mr-2"></i>
-                                            <span class="text-gray-600">Type: <span class="font-medium">${area.type.charAt(0).toUpperCase() + area.type.slice(1)}</span></span>
-                                        </div>
-                                        <div class="flex items-center">
-                                            <i class="fas fa-palette w-4 text-gray-500 mr-2"></i>
-                                            <span class="text-gray-600">Color: <span class="font-mono font-medium">${area.color}</span></span>
-                                        </div>
+                                    <div class="flex items-center">
+                                        <i class="fas fa-palette w-4 text-gray-500 mr-2"></i>
+                                        <span class="text-gray-600">Color: <span class="font-mono font-medium">${area.color}</span></span>
                                     </div>
                                 </div>
+                            </div>
                             `, {
                                 maxWidth: 250,
                                 className: 'custom-popup'
@@ -1034,7 +1045,12 @@
                             padding: [30, 30],
                             maxZoom: 18
                         });
+                        console.log('Map fitted to warehouse areas bounds');
+                    } else {
+                        console.log('No warehouse areas found');
                     }
+                } else {
+                    console.warn('Invalid GeoJSON format received');
                 }
             } catch (error) {
                 console.error('Error loading warehouse areas:', error);
@@ -1043,42 +1059,58 @@
                 errorDiv.innerHTML = '<i class="fas fa-exclamation-triangle mr-2"></i>Failed to load warehouse areas. Please refresh the page.';
                 document.querySelector('.container').insertBefore(errorDiv, document.querySelector('.container').firstChild.nextSibling);
             }
-        }
-
-        // Initialize everything when page loads
+        }        // Initialize everything when page loads
         document.addEventListener('DOMContentLoaded', function() {
-            // Initialize map
-            map = L.map('map', {
-                zoomControl: false,
-                attributionControl: false
-            }).setView([-7.6275, 112.8167], 16);
-
-            initializeBaseLayers();
-            baseLayers.satellite.addTo(map);
-            addCustomControls();
+            console.log('DOM loaded, initializing map...');
             
-            loadWarehouseAreas();
-            
-            // Add loading indicator
-            const mapElement = document.getElementById('map');
-            mapElement.style.position = 'relative';
-            
-            const loadingDiv = document.createElement('div');
-            loadingDiv.innerHTML = `
-                <div class="absolute inset-0 bg-gray-100 flex items-center justify-center z-10">
-                    <div class="text-center">
-                        <i class="fas fa-spinner fa-spin text-3xl text-blue-600 mb-2"></i>
-                        <p class="text-gray-600">Loading map...</p>
+            try {
+                // Initialize map
+                map = L.map('map', {
+                    zoomControl: false,
+                    attributionControl: false
+                }).setView([-7.6275, 112.8167], 16);
+                
+                console.log('Map object created:', map);
+                
+                initializeBaseLayers();
+                console.log('Base layers initialized');
+                
+                baseLayers.osm.addTo(map); // Change default to OSM which is more reliable
+                console.log('OSM layer added to map');
+                
+                addCustomControls();
+                console.log('Custom controls added');
+                
+                loadWarehouseAreas();
+                console.log('Warehouse areas loading initiated');
+                
+                // Add loading indicator
+                const mapElement = document.getElementById('map');
+                mapElement.style.position = 'relative';
+                
+                const loadingDiv = document.createElement('div');
+                loadingDiv.innerHTML = `
+                    <div class="absolute inset-0 bg-gray-100 flex items-center justify-center z-10">
+                        <div class="text-center">
+                            <i class="fas fa-spinner fa-spin text-3xl text-blue-600 mb-2"></i>
+                            <p class="text-gray-600">Loading map...</p>
+                        </div>
                     </div>
-                </div>
-            `;
-            mapElement.appendChild(loadingDiv);
-            
-            map.whenReady(() => {
-                setTimeout(() => {
-                    loadingDiv.remove();
-                }, 1000);
-            });
+                `;
+                mapElement.appendChild(loadingDiv);
+                
+                map.whenReady(() => {
+                    console.log('Map is ready!');
+                    setTimeout(() => {
+                        loadingDiv.remove();
+                        console.log('Loading indicator removed');
+                    }, 1000);
+                });
+                
+            } catch (error) {
+                console.error('Error initializing map:', error);
+                alert('Error initializing map: ' + error.message);
+            }
         });
     </script>
 </body>
