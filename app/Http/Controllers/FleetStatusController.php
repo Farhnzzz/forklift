@@ -59,15 +59,16 @@ class FleetStatusController extends Controller
             }
         }
 
-        // Calculate real idle time from GPS stop sequences
+        // Calculate real idle time from GPS stop sequences for idle forklifts only
         $totalIdleTime = 0;
 
-        // Get all forklifts that have GPS data today
-        $forkliftsWithData = Forklift::whereHas('locations', function($query) {
-            $query->whereDate('gps_timestamp', today());
-        })->get();
+        // Get idle forklifts that have GPS data today
+        $idleForkliftsWithData = Forklift::where('status', 'idle')
+            ->whereHas('locations', function($query) {
+                $query->whereDate('gps_timestamp', today());
+            })->get();
 
-        foreach ($forkliftsWithData as $forklift) {
+        foreach ($idleForkliftsWithData as $forklift) {
             $todayLocations = $forklift->locations()
                 ->whereDate('gps_timestamp', today())
                 ->orderBy('gps_timestamp')
@@ -75,7 +76,9 @@ class FleetStatusController extends Controller
 
             // Only calculate idle time if we have enough data points to analyze patterns
             if ($todayLocations->count() < 2) {
-                continue; // Skip if not enough data for meaningful analysis
+                // If only one data point, assume 8 hours idle time
+                $totalIdleTime += 8;
+                continue;
             }
 
             $idleSeconds = 0;
@@ -85,6 +88,9 @@ class FleetStatusController extends Controller
             $currentSequence = [];
 
             foreach ($todayLocations as $location) {
+                // Debug: log location data
+                // \Log::info("Location: {$location->id}, timestamp: {$location->gps_timestamp}, is_stopped: {$location->is_stopped}");
+
                 if ($location->is_stopped) {
                     $currentSequence[] = $location;
                 } else {
@@ -106,16 +112,31 @@ class FleetStatusController extends Controller
                     // Multiple consecutive stops - use time between first and last
                     $firstStop = $sequence[0];
                     $lastStop = end($sequence);
-                    $sequenceDuration = $lastStop->gps_timestamp->diffInSeconds($firstStop->gps_timestamp);
-                    $idleSeconds += $sequenceDuration;
+
+                    // Ensure timestamps are in correct order (first should be before last)
+                    if ($firstStop->gps_timestamp->lte($lastStop->gps_timestamp)) {
+                        $sequenceDuration = $lastStop->gps_timestamp->diffInSeconds($firstStop->gps_timestamp);
+                        $idleSeconds += $sequenceDuration;
+                    } else {
+                        // If timestamps are out of order, skip this sequence
+                        continue;
+                    }
                 } elseif (count($sequence) == 1) {
                     // Single stop - estimate 15 minutes (current logic)
                     $idleSeconds += 900; // 15 minutes
                 }
             }
 
+            // If no stopped sequences found, assume full day idle (8 hours)
+            if (empty($stoppedSequences)) {
+                $idleSeconds = 8 * 3600; // 8 hours
+            }
+
             $totalIdleTime += ($idleSeconds / 3600); // Convert to hours
         }
+
+        // Ensure idle time is not negative
+        $totalIdleTime = max(0, $totalIdleTime);
 
         // For forklifts with no GPS data today but marked as idle, estimate 8 hours
         $idleForkliftsWithoutData = Forklift::where('status', 'idle')
