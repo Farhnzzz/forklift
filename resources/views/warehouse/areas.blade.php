@@ -70,53 +70,66 @@
         
         /* Table row hover effect */
         .table-row {
-            transition: all 0.2s ease;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         }
         .table-row:hover {
-            background-color: #f8fafc;
-            transform: translateX(2px);
+            background: linear-gradient(to right, #eff6ff, #dbeafe) !important;
+            transform: translateX(4px);
+            box-shadow: -4px 0 0 0 #3b82f6;
         }
         
         /* Action button styles */
         .action-btn {
-            padding: 0.5rem;
-            border-radius: 0.375rem;
+            padding: 0.625rem;
+            border-radius: 0.5rem;
             transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
         }
         .action-btn:hover {
-            transform: scale(1.1);
+            transform: scale(1.15);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
         }
 
         /* Custom Map Controls Styling */
         .custom-map-control {
-            background: rgba(255, 255, 255, 0.95);
+            background: rgba(255, 255, 255, 0.8);
             border: none;
-            border-radius: 8px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            border-radius: 10px;
+            box-shadow: 
+                0 4px 16px rgba(0, 0, 0, 0.15),
+                0 2px 8px rgba(0, 0, 0, 0.1);
             cursor: pointer;
-            width: 34px;
-            height: 34px;
+            width: 38px;
+            height: 38px;
             display: flex;
             align-items: center;
             justify-content: center;
-            margin: 5px;
+            margin: 0;
             transition: all 0.3s ease;
-            backdrop-filter: blur(10px);
+            backdrop-filter: blur(12px);
         }
 
         .custom-map-control:hover {
-            background: rgba(255, 255, 255, 1);
-            transform: scale(1.05);
+            background: rgba(255, 255, 255, 0.95);
+            transform: scale(1.1);
+            box-shadow: 
+                0 6px 20px rgba(0, 0, 0, 0.2),
+                0 3px 10px rgba(0, 0, 0, 0.15);
         }
 
         .custom-map-control i {
-            font-size: 14px;
+            font-size: 16px;
             color: #374151;
         }
 
         .custom-map-control.active {
-            background: #3B82F6;
+            background: rgba(59, 130, 246, 0.9);
             color: white;
+            box-shadow: 
+                0 6px 20px rgba(59, 130, 246, 0.3),
+                0 3px 10px rgba(59, 130, 246, 0.2);
         }
 
         .custom-map-control.active i {
@@ -163,6 +176,104 @@
 
         .layer-option input[type="radio"] {
             margin-right: 8px;
+        }
+
+        /* Areas Selection Dropdown Styling */
+        .areas-control-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            padding: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+            backdrop-filter: blur(10px);
+            max-width: 250px;
+            max-height: 300px;
+            overflow-y: auto;
+            display: none;
+            position: absolute;
+            top: 10px;
+            right: 50px;
+            z-index: 1000;
+        }
+
+        .areas-control-container.show {
+            display: block;
+        }
+
+        .area-option {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            margin: 4px 0;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border-left: 4px solid transparent;
+        }
+
+        .area-option:hover {
+            background: rgba(59, 130, 246, 0.1);
+            transform: translateX(2px);
+        }
+
+        .area-option.all-areas {
+            background: rgba(99, 102, 241, 0.1);
+            border-left-color: #6366f1;
+            font-weight: 600;
+        }
+
+        .area-option.all-areas:hover {
+            background: rgba(99, 102, 241, 0.2);
+        }
+
+        .area-color-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 10px;
+            border: 2px solid white;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            flex-shrink: 0;
+        }
+
+        .area-name {
+            flex: 1;
+            font-size: 13px;
+            color: #374151;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* Custom scrollbar for areas dropdown */
+        .areas-control-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        .areas-control-container::-webkit-scrollbar-track {
+            background: linear-gradient(180deg, rgba(241, 245, 249, 0.8) 0%, rgba(241, 245, 249, 0.4) 100%);
+            border-radius: 12px;
+            margin: 4px;
+        }
+        .areas-control-container::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+            border-radius: 12px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            box-shadow:
+                0 2px 4px rgba(59, 130, 246, 0.3),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            transition: all 0.3s ease;
+        }
+        .areas-control-container::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(180deg, #2563eb 0%, #1e40af 100%);
+            box-shadow:
+                0 4px 8px rgba(59, 130, 246, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+        .areas-control-container::-webkit-scrollbar-thumb:active {
+            background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%);
+            box-shadow:
+                0 2px 6px rgba(59, 130, 246, 0.5),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
         }
 
         /* Fullscreen styles */
@@ -297,19 +408,19 @@
 
         <!-- Table Section -->
         <div class="bg-white card-shadow rounded-xl overflow-hidden">
-            <div class="bg-gradient-to-r from-gray-50 to-gray-100 p-6 border-b border-gray-200">
+            <div class="bg-gradient-to-r from-blue-50 via-indigo-50 to-blue-50 p-6 border-b border-blue-100">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center">
-                        <div class="bg-gray-100 p-2 rounded-lg mr-3">
-                            <i class="fas fa-list text-gray-600"></i>
+                        <div class="bg-gray-300 bg-opacity-10 p-3 rounded-xl mr-4">
+                            <i class="fas fa-list text-black-600 text-lg"></i>
                         </div>
                         <div>
-                            <h2 class="text-xl font-bold text-gray-800">Areas Management</h2>
+                            <h2 class="text-2xl font-bold text-gray-800 mb-1">Areas Management</h2>
                             <p class="text-gray-600 text-sm">Complete list of warehouse areas with actions</p>
                         </div>
                     </div>
-                    <div class="bg-gray-50 px-3 py-1 rounded-full">
-                        <span class="text-gray-700 text-sm font-medium">{{ count($areas ?? []) }} Areas</span>
+                    <div class="bg-blue-500 px-4 py-2 rounded-full shadow-sm">
+                        <span class="text-white text-sm font-bold">{{ count($areas ?? []) }} Areas</span>
                     </div>
                 </div>
             </div>
@@ -317,64 +428,94 @@
             <div class="overflow-x-auto custom-scrollbar">
                 <table class="min-w-full bg-white">
                     <thead>
-                        <tr class="bg-gray-50">
-                            <th class="py-4 px-6 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">
+                        <tr class="bg-gradient-to-r from-gray-50 to-gray-100 border-b-2 border-blue-200">
+                            <th class="py-4 px-8 text-left text-xs font-extrabold text-gray-700 uppercase tracking-wider">
                                 <div class="flex items-center">
-                                    <i class="fas fa-tag mr-2"></i>
-                                    Name
+                                    <i class="fas fa-tag mr-3 text-blue-500"></i>
+                                    <span>Name</span>
                                 </div>
                             </th>
-                            <th class="py-4 px-6 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">
+                            <th class="py-4 px-8 text-left text-xs font-extrabold text-gray-700 uppercase tracking-wider">
                                 <div class="flex items-center">
-                                    <i class="fas fa-category mr-2"></i>
-                                    Type
+                                    <i class="fas fa-shapes mr-3 text-purple-500"></i>
+                                    <span>Type</span>
                                 </div>
                             </th>
-                            <th class="py-4 px-6 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">
+                            <th class="py-4 px-8 text-left text-xs font-extrabold text-gray-700 uppercase tracking-wider">
                                 <div class="flex items-center">
-                                    <i class="fas fa-palette mr-2"></i>
-                                    Color
+                                    <i class="fas fa-palette mr-3 text-pink-500"></i>
+                                    <span>Color</span>
                                 </div>
                             </th>
-                            <th class="py-4 px-6 text-center text-xs font-bold text-gray-600 uppercase tracking-wider">
+                            <th class="py-4 px-8 text-center text-xs font-extrabold text-gray-700 uppercase tracking-wider">
                                 <div class="flex items-center justify-center">
-                                    <i class="fas fa-cog mr-2"></i>
-                                    Actions
+                                    <i class="fas fa-cog mr-3 text-gray-500"></i>
+                                    <span>Actions</span>
                                 </div>
                             </th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-200">
                         @forelse($areas as $area)
-                        <tr class="table-row">
-                            <td class="py-4 px-6">
+                        <tr class="table-row border-b border-gray-100 hover:bg-blue-50">
+                            <td class="py-5 px-8">
                                 <div class="flex items-center">
-                                    <div class="w-2 h-8 rounded-full mr-3" style="background-color: {{ $area->color }}"></div>
-                                    <span class="font-semibold text-gray-900">{{ $area->name }}</span>
+                                    <div class="w-3 h-10 rounded-lg mr-4 shadow-sm" style="background-color: {{ $area->color }}"></div>
+                                    <span class="font-bold text-gray-900 text-base">{{ $area->name }}</span>
                                 </div>
                             </td>
-                            <td class="py-4 px-6">
-                                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                            <td class="py-5 px-8">
+                                <span class="inline-flex items-center px-4 py-1.5 rounded-full text-sm font-semibold bg-gradient-to-r from-blue-100 to-blue-200 text-blue-800 shadow-sm">
+                                    @switch($area->type)
+                                        @case('storage')
+                                            <i class="fas fa-warehouse mr-2"></i>
+                                            @break
+                                        @case('loading')
+                                            <i class="fas fa-truck mr-2"></i>
+                                            @break
+                                        @case('production')
+                                            <i class="fas fa-cog mr-2"></i>
+                                            @break
+                                        @case('assembly')
+                                            <i class="fas fa-tools mr-2"></i>
+                                            @break
+                                        @case('quality')
+                                            <i class="fas fa-check-circle mr-2"></i>
+                                            @break
+                                        @case('packaging')
+                                            <i class="fas fa-box mr-2"></i>
+                                            @break
+                                        @case('maintenance')
+                                            <i class="fas fa-wrench mr-2"></i>
+                                            @break
+                                        @case('office')
+                                            <i class="fas fa-building mr-2"></i>
+                                            @break
+                                        @default
+                                            <i class="fas fa-cube mr-2"></i>
+                                    @endswitch
                                     {{ ucfirst($area->type) }}
                                 </span>
                             </td>
-                            <td class="py-4 px-6">
+                            <td class="py-5 px-8">
                                 <div class="flex items-center">
-                                    <div class="w-6 h-6 rounded-lg mr-3 border-2 border-gray-200" style="background-color: {{ $area->color }}"></div>
-                                    <span class="text-gray-700 font-mono text-sm">{{ $area->color }}</span>
+                                    <div class="w-8 h-8 rounded-lg mr-3 border-2 border-gray-300 shadow-sm" style="background-color: {{ $area->color }}"></div>
+                                    <span class="text-gray-700 font-mono text-sm font-semibold bg-gray-100 px-3 py-1 rounded-md">{{ $area->color }}</span>
                                 </div>
                             </td>
-                            <td class="py-4 px-6">
+                            <td class="py-5 px-8">
                                 <div class="flex items-center justify-center space-x-3">
-                                    <a href="{{ route('warehouse.areas.edit', $area) }}" class="action-btn text-blue-600 hover:text-blue-900 hover:bg-blue-50">
-                                        <i class="fas fa-edit"></i>
+                                    <a href="{{ route('warehouse.areas.edit', $area) }}" 
+                                       class="action-btn text-blue-600 hover:text-blue-800 hover:bg-blue-100 p-2.5 rounded-lg transition-all">
+                                        <i class="fas fa-edit text-base"></i>
                                     </a>
                                     <form class="inline-block" method="POST" action="{{ route('warehouse.areas.destroy', $area) }}" 
                                           onsubmit="return confirm('Are you sure you want to delete this area?');">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="action-btn text-red-600 hover:text-red-900 hover:bg-red-50">
-                                            <i class="fas fa-trash"></i>
+                                        <button type="submit" 
+                                                class="action-btn text-red-600 hover:text-red-800 hover:bg-red-100 p-2.5 rounded-lg transition-all">
+                                            <i class="fas fa-trash text-base"></i>
                                         </button>
                                     </form>
                                 </div>
@@ -382,13 +523,18 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="4" class="py-12 px-6 text-center">
+                            <td colspan="4" class="py-16 px-8 text-center">
                                 <div class="flex flex-col items-center">
-                                    <div class="bg-gray-100 p-4 rounded-full mb-4">
-                                        <i class="fas fa-warehouse text-3xl text-gray-400"></i>
+                                    <div class="bg-gradient-to-br from-blue-100 to-indigo-100 p-6 rounded-full mb-4 shadow-lg">
+                                        <i class="fas fa-warehouse text-4xl text-blue-500"></i>
                                     </div>
-                                    <h3 class="text-lg font-medium text-gray-900 mb-1">No warehouse areas defined yet</h3>
-                                    <p class="text-gray-500">Create your first area to get started</p>
+                                    <h3 class="text-xl font-bold text-gray-900 mb-2">No warehouse areas defined yet</h3>
+                                    <p class="text-gray-500 mb-4">Create your first area to get started</p>
+                                    <a href="{{ route('warehouse.areas.create') }}" 
+                                       class="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold py-2 px-6 rounded-lg transition-all shadow-md hover:shadow-lg">
+                                        <i class="fas fa-plus mr-2"></i>
+                                        Create Area
+                                    </a>
                                 </div>
                             </td>
                         </tr>
@@ -408,6 +554,8 @@
         let userLocationMarker = null;
         let currentMapLayer = 'satellite';
         let baseLayers = {};
+        let warehousePolygonGroup = null; // Store warehouse areas for centering
+        let warehouseAreasData = {}; // Store individual area polygons
         
         function initializeBaseLayers() {
             baseLayers = {
@@ -444,7 +592,7 @@
             zoomControl.onAdd = function(map) {
                 const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
                 div.innerHTML = `
-                    <button class="custom-map-control" onclick="map.zoomIn()" title="Zoom In">
+                    <button class="custom-map-control" onclick="map.zoomIn()" title="Zoom In" style="margin-bottom: 8px;">
                         <i class="fas fa-plus"></i>
                     </button>
                     <button class="custom-map-control" onclick="map.zoomOut()" title="Zoom Out">
@@ -517,6 +665,31 @@
             };
             fullscreenControl.addTo(map);
 
+            // Center on Warehouse Areas Control with Dropdown
+            const centerControl = L.control({ position: 'topright' });
+            centerControl.onAdd = function(map) {
+                const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
+                div.innerHTML = `
+                    <button class="custom-map-control" onclick="toggleAreasControl()" title="Select Area to Center">
+                        <i class="fas fa-warehouse"></i>
+                    </button>
+                    <div id="areas-control-container" class="areas-control-container">
+                        <h3 style="margin: 0 0 10px 0; font-size: 14px; font-weight: bold; color: #374151;">
+                            <i class="fas fa-warehouse mr-2"></i>Select Area
+                        </h3>
+                        <div class="area-option all-areas" onclick="centerOnWarehouseAreas('all')">
+                            <i class="fas fa-globe area-color-indicator" style="border: none; color: #6366f1;"></i>
+                            <span class="area-name">All Areas</span>
+                        </div>
+                        <div id="areas-list">
+                            <!-- Areas will be populated here -->
+                        </div>
+                    </div>
+                `;
+                return div;
+            };
+            centerControl.addTo(map);
+
             // Prevent map events on control clicks
             setTimeout(() => {
                 const controls = document.querySelectorAll('.leaflet-control-custom');
@@ -530,11 +703,38 @@
             const container = document.getElementById('layer-control-container');
             container.classList.toggle('show');
             
+            // Close areas control if open
+            const areasContainer = document.getElementById('areas-control-container');
+            if (areasContainer && areasContainer.classList.contains('show')) {
+                areasContainer.classList.remove('show');
+            }
+            
             setTimeout(() => {
                 document.addEventListener('click', function closeLayerControl(e) {
                     if (!container.contains(e.target) && !e.target.closest('.custom-map-control')) {
                         container.classList.remove('show');
                         document.removeEventListener('click', closeLayerControl);
+                    }
+                });
+            }, 100);
+        }
+
+        function toggleAreasControl() {
+            const container = document.getElementById('areas-control-container');
+            container.classList.toggle('show');
+            
+            // Close layer control if open
+            const layerContainer = document.getElementById('layer-control-container');
+            if (layerContainer && layerContainer.classList.contains('show')) {
+                layerContainer.classList.remove('show');
+            }
+            
+            // Close when clicking outside
+            setTimeout(() => {
+                document.addEventListener('click', function closeAreasControl(e) {
+                    if (!container.contains(e.target) && !e.target.closest('.custom-map-control')) {
+                        container.classList.remove('show');
+                        document.removeEventListener('click', closeAreasControl);
                     }
                 });
             }, 100);
@@ -673,14 +873,90 @@
             }
         }
 
+        // Center map on warehouse areas
+        function centerOnWarehouseAreas(areaName = 'all') {
+            // Close the dropdown
+            const areasContainer = document.getElementById('areas-control-container');
+            if (areasContainer) {
+                areasContainer.classList.remove('show');
+            }
+
+            if (areaName === 'all') {
+                // Center on all areas
+                if (warehousePolygonGroup && warehousePolygonGroup.getLayers().length > 0) {
+                    map.fitBounds(warehousePolygonGroup.getBounds(), { 
+                        padding: [50, 50],
+                        maxZoom: 18,
+                        animate: true,
+                        duration: 0.5
+                    });
+                } else {
+                    console.log('No warehouse areas to center on');
+                }
+            } else {
+                // Center on specific area
+                if (warehouseAreasData[areaName]) {
+                    const polygon = warehouseAreasData[areaName];
+                    map.fitBounds(polygon.getBounds(), { 
+                        padding: [80, 80],
+                        maxZoom: 19,
+                        animate: true,
+                        duration: 0.5
+                    });
+                    
+                    // Highlight the selected area temporarily
+                    const originalStyle = {
+                        fillOpacity: polygon.options.fillOpacity,
+                        weight: polygon.options.weight
+                    };
+                    
+                    polygon.setStyle({
+                        fillOpacity: 0.5,
+                        weight: 5
+                    });
+                    
+                    // Open popup
+                    polygon.openPopup();
+                    
+                    // Reset style after 2 seconds
+                    setTimeout(() => {
+                        polygon.setStyle(originalStyle);
+                    }, 2000);
+                } else {
+                    console.log(`Area "${areaName}" not found`);
+                }
+            }
+        }
+
+        // Get appropriate icon for area type
+        function getAreaTypeIcon(areaType) {
+            const iconMap = {
+                'storage': 'fas fa-warehouse',
+                'loading': 'fas fa-truck',
+                'production': 'fas fa-cog',
+                'assembly': 'fas fa-tools',
+                'quality': 'fas fa-check-circle',
+                'packaging': 'fas fa-box',
+                'maintenance': 'fas fa-wrench',
+                'office': 'fas fa-building'
+            };
+            
+            return iconMap[areaType] || 'fas fa-cube';
+        }
+
         // Fetch and display warehouse areas
         async function loadWarehouseAreas() {
-            try {
                 const response = await fetch('/warehouse-areas');
                 const data = await response.json();
                 
                 if (data.type === 'FeatureCollection') {
-                    const polygonGroup = new L.featureGroup();
+                    warehousePolygonGroup = new L.featureGroup(); // Store in global variable
+                    const areasList = document.getElementById('areas-list');
+                    
+                    // Clear existing list
+                    if (areasList) {
+                        areasList.innerHTML = '';
+                    }
                     
                     data.features.forEach(feature => {
                         const area = feature.properties;
@@ -698,7 +974,22 @@
                                 dashArray: '5, 5'
                             }).addTo(map);
                             
-                            polygonGroup.addLayer(polygon);
+                            warehousePolygonGroup.addLayer(polygon);
+                            
+                            // Store polygon by area name for individual centering
+                            warehouseAreasData[area.name] = polygon;
+                            
+                            // Add to dropdown list
+                            if (areasList) {
+                                const areaOption = document.createElement('div');
+                                areaOption.className = 'area-option';
+                                areaOption.onclick = () => centerOnWarehouseAreas(area.name);
+                                areaOption.innerHTML = `
+                                    <div class="area-color-indicator" style="background-color: ${area.color}"></div>
+                                    <span class="area-name">${area.name}</span>
+                                `;
+                                areasList.appendChild(areaOption);
+                            }
                             
                             polygon.bindPopup(`
                                 <div class="p-3 min-w-48">
@@ -708,8 +999,8 @@
                                     </div>
                                     <div class="space-y-2 text-sm">
                                         <div class="flex items-center">
-                                            <i class="fas fa-tag w-4 text-gray-500 mr-2"></i>
-                                            <span class="text-gray-600">Type: <span class="font-medium">${area.type}</span></span>
+                                            <i class="${getAreaTypeIcon(area.type)} w-4 text-gray-500 mr-2"></i>
+                                            <span class="text-gray-600">Type: <span class="font-medium">${area.type.charAt(0).toUpperCase() + area.type.slice(1)}</span></span>
                                         </div>
                                         <div class="flex items-center">
                                             <i class="fas fa-palette w-4 text-gray-500 mr-2"></i>
@@ -739,7 +1030,7 @@
                     });
                     
                     if (data.features.length > 0) {
-                        map.fitBounds(polygonGroup.getBounds(), { 
+                        map.fitBounds(warehousePolygonGroup.getBounds(), { 
                             padding: [30, 30],
                             maxZoom: 18
                         });
