@@ -31,7 +31,7 @@ class FleetStatusController extends Controller
         foreach ($activeForklifts as $forklift) {
             // Calculate actual active time from GPS data
             $todayLocations = $forklift->locations()
-                ->whereDate('created_at', today())
+                ->whereDate('gps_timestamp', today())
                 ->orderBy('gps_timestamp')
                 ->get();
 
@@ -64,14 +64,19 @@ class FleetStatusController extends Controller
 
         // Get all forklifts that have GPS data today
         $forkliftsWithData = Forklift::whereHas('locations', function($query) {
-            $query->whereDate('created_at', today());
+            $query->whereDate('gps_timestamp', today());
         })->get();
 
         foreach ($forkliftsWithData as $forklift) {
             $todayLocations = $forklift->locations()
-                ->whereDate('created_at', today())
+                ->whereDate('gps_timestamp', today())
                 ->orderBy('gps_timestamp')
                 ->get();
+
+            // Only calculate idle time if we have enough data points to analyze patterns
+            if ($todayLocations->count() < 2) {
+                continue; // Skip if not enough data for meaningful analysis
+            }
 
             $idleSeconds = 0;
 
@@ -113,10 +118,11 @@ class FleetStatusController extends Controller
         }
 
         // For forklifts with no GPS data today but marked as idle, estimate 8 hours
-        $idleForkliftsWithoutData = $forklifts->where('status', 'idle')
+        $idleForkliftsWithoutData = Forklift::where('status', 'idle')
             ->whereDoesntHave('locations', function($query) {
-                $query->whereDate('created_at', today());
-            });
+                $query->whereDate('gps_timestamp', today());
+            })
+            ->get();
 
         $totalIdleTime += $idleForkliftsWithoutData->count() * 8;
 
@@ -148,15 +154,15 @@ class FleetStatusController extends Controller
         $recentActivities = ForkliftLocation::with(['forklift', 'area'])
             ->select('forklift_locations.*')
             ->from(function ($query) {
-                $query->select('forklift_id', DB::raw('MAX(created_at) as latest_created_at'))
+                $query->select('forklift_id', DB::raw('MAX(gps_timestamp) as latest_gps_timestamp'))
                     ->from('forklift_locations')
                     ->groupBy('forklift_id');
             }, 'latest_activities')
             ->join('forklift_locations', function ($join) {
                 $join->on('forklift_locations.forklift_id', '=', 'latest_activities.forklift_id')
-                     ->on('forklift_locations.created_at', '=', 'latest_activities.latest_created_at');
+                     ->on('forklift_locations.gps_timestamp', '=', 'latest_activities.latest_gps_timestamp');
             })
-            ->orderBy('forklift_locations.created_at', 'desc')
+            ->orderBy('forklift_locations.gps_timestamp', 'desc')
             ->get();
             
         return view('fleet.status', compact('forklifts', 'stats', 'areaDistribution', 'recentActivities'));
