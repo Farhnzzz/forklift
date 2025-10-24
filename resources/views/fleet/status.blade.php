@@ -238,7 +238,7 @@
                     </a>
                     <a href="{{ route('fleet.status') }}" class="bg-gradient-to-br from-blue-400 text-white flex items-center px-4 py-2 rounded-xl transition-all duration-300 hover:from-blue-500 hover:scale-105 shadow-md">
                         <i class="fas fa-chart-bar mr-2"></i>
-                        <span class="font-medium">Fleet Status</span>
+                        <span class="font-medium">Forklift Status</span>
                     </a>
                 </div>
                 
