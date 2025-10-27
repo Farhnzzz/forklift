@@ -108,6 +108,18 @@
             }
         }
 
+        @keyframes pulse-yellow {
+            0% {
+                box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(245, 158, 11, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+            }
+        }
+
         .live-indicator {
             animation: blink 1.5s infinite;
         }
@@ -214,10 +226,23 @@
             opacity: 0.3;
         }
 
-        /* Active forklift highlight */
-        .active-forklift-marker {
-            border: 3px solid #fbbf24 !important;
-            box-shadow: 0 0 20px rgba(251, 191, 36, 0.6) !important;
+        /* Active forklift highlight - status based */
+        .active-forklift-marker-active {
+            border: 3px solid #10b981 !important;
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.6) !important;
+            animation: pulse-green 2s infinite;
+        }
+
+        .active-forklift-marker-idle {
+            border: 3px solid #f59e0b !important;
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.6) !important;
+            animation: pulse-yellow 2s infinite;
+        }
+
+        .active-forklift-marker-offline {
+            border: 3px solid #ef4444 !important;
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.6) !important;
+            animation: pulse-red 2s infinite;
         }
 
         /* Enhanced Custom scrollbar for sidebar */
@@ -1147,7 +1172,7 @@
                                 <span id="avg-speed" class="text-xs font-bold">0.0 km/h</span>
                             </div>
                             <div class="w-full bg-green-900 bg-opacity-40 rounded-full h-2 mt-2 shadow-inner">
-                                <div id="speed-indicator" class="speed-bar rounded-full h-2" style="width: 45%"></div>
+                                <div id="speed-indicator" class="speed-bar rounded-full h-2" style="width: 0%"></div>
                             </div>
                         </div>
                     </div>
@@ -1194,7 +1219,7 @@
                                 <span id="stops-duration" class="text-xs font-semibold">0h</span>
                             </div>
                             <div class="w-full bg-orange-900 bg-opacity-40 rounded-full h-2 mt-2 shadow-inner">
-                                <div id="stops-indicator" class="stops-bar rounded-full h-2" style="width: 60%"></div>
+                                <div id="stops-indicator" class="stops-bar rounded-full h-2" style="width: 0%"></div>
                             </div>
                         </div>
                     </div>
@@ -1550,6 +1575,9 @@
             $('#daterange-picker').daterangepicker({
                 startDate: moment(),
                 endDate: moment(),
+                maxSpan: {
+                    days: 7
+                },
                 ranges: {
                    'Today': [moment(), moment()],
                    'Yesterday': [moment().subtract(1, 'days'), moment().subtract(1, 'days')],
@@ -1569,9 +1597,43 @@
                 opens: 'left'
             });
 
-            // Event listener for date range changes
+            // Event listener for date range changes with validation
             $('#daterange-picker').on('apply.daterangepicker', function(ev, picker) {
+                const startDate = picker.startDate;
+                const endDate = picker.endDate;
+                const daysDifference = endDate.diff(startDate, 'days');
+
+                // Validate maximum 7 days
+                if (daysDifference > 7) {
+                    alert('⚠️ Rentang tanggal maksimal adalah 7 hari. Silakan pilih rentang tanggal yang lebih pendek.');
+                    // Reset to today
+                    picker.setStartDate(moment());
+                    picker.setEndDate(moment());
+                    $('#daterange-picker').val(moment().format('DD/MM/YYYY') + ' - ' + moment().format('DD/MM/YYYY'));
+                    return;
+                }
+
                 console.log('📅 Date range selected:', picker.startDate.format('YYYY-MM-DD'), 'to', picker.endDate.format('YYYY-MM-DD'));
+            });
+
+            // Prevent selecting dates that would exceed 7 days
+            $('#daterange-picker').on('show.daterangepicker', function(ev, picker) {
+                // Add validation on date selection
+                picker.container.find('.calendar-table td.available').on('click', function() {
+                    setTimeout(function() {
+                        const startDate = picker.startDate;
+                        const endDate = picker.endDate;
+                        if (startDate && endDate) {
+                            const daysDifference = endDate.diff(startDate, 'days');
+                            if (daysDifference > 7) {
+                                alert('⚠️ Rentang tanggal maksimal adalah 7 hari. Silakan pilih rentang tanggal yang lebih pendek.');
+                                // Reset selection
+                                picker.setStartDate(moment());
+                                picker.setEndDate(moment());
+                            }
+                        }
+                    }, 100);
+                });
             });
         }
 
@@ -1771,32 +1833,115 @@
             
             // Add filtered polyline if data exists
             if (data.polyline && data.polyline.length > 0) {
-                const polyline = L.polyline(data.polyline, {
-                    color: '#FF6B35',
-                    weight: 4,
-                    opacity: 0.8,
-                    smoothFactor: 2
-                }).addTo(map);
+                // Check if date range is more than 1 day
+                const startDate = data.start_date ? new Date(data.start_date) : null;
+                const endDate = data.end_date ? new Date(data.end_date) : null;
+                const isMultiDay = startDate && endDate && 
+                    (endDate.getTime() - startDate.getTime()) > (24 * 60 * 60 * 1000); // More than 1 day
                 
-                // Add popup with journey info
-                polyline.bindPopup(`
-                    <div class="p-3">
-                        <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
-                        <div class="space-y-1 text-sm">
-                            <div><strong>Area:</strong> ${data.warehouse_filter}</div>
-                            <div><strong>Distance:</strong> ${data.journey.total_distance} km</div>
-                            <div><strong>Duration:</strong> ${data.journey.total_time}</div>
-                            <div><strong>Points:</strong> ${data.journey.points_count}</div>
+                if (isMultiDay && data.polyline_by_day && Object.keys(data.polyline_by_day).length > 0) {
+                    // Multi-day view: Create separate polylines for each day with different colors
+                    console.log('🌈 Creating multi-day polylines with different colors');
+                    
+                    const dayColors = [
+                        '#FF6B35', // Orange (Day 1)
+                        '#4ECDC4', // Teal (Day 2) 
+                        '#45B7D1', // Blue (Day 3)
+                        '#96CEB4', // Green (Day 4)
+                        '#FFEAA7', // Yellow (Day 5)
+                        '#DDA0DD', // Plum (Day 6)
+                        '#98D8C8'  // Mint (Day 7)
+                    ];
+                    
+                    let dayIndex = 0;
+                    const sortedDays = Object.keys(data.polyline_by_day).sort();
+                    
+                    sortedDays.forEach(dayKey => {
+                        const dayCoordinates = data.polyline_by_day[dayKey];
+                        if (dayCoordinates && dayCoordinates.length > 0) {
+                            const color = dayColors[dayIndex % dayColors.length];
+                            const dayDate = new Date(dayKey);
+                            const dayLabel = dayDate.toLocaleDateString('id-ID', { 
+                                weekday: 'short', 
+                                day: 'numeric', 
+                                month: 'short' 
+                            });
+                            
+                            const polyline = L.polyline(dayCoordinates, {
+                                color: color,
+                                weight: 4,
+                                opacity: 0.8,
+                                smoothFactor: 2
+                            }).addTo(map);
+                            
+                            // Add popup with day-specific journey info
+                            polyline.bindPopup(`
+                                <div class="p-3">
+                                    <h4 class="font-bold text-lg mb-2">🚛 Journey Path - ${dayLabel}</h4>
+                                    <div class="space-y-1 text-sm">
+                                        <div><strong>Area:</strong> ${data.warehouse_filter}</div>
+                                        <div><strong>Day:</strong> ${dayLabel}</div>
+                                        <div><strong>Points:</strong> ${dayCoordinates.length}</div>
+                                        <div class="flex items-center mt-2">
+                                            <div class="w-4 h-4 rounded mr-2" style="background-color: ${color}"></div>
+                                            <span class="text-xs">Day ${dayIndex + 1} Color</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            `);
+                            
+                            // Store reference for cleanup with day-specific key
+                            forkliftPaths[`filtered-day-${dayIndex}`] = polyline;
+                            dayIndex++;
+                        }
+                    });
+                    
+                    // Fit map to all polylines bounds
+                    const allPolylines = Object.values(forkliftPaths).filter(path => 
+                        path && typeof path.getBounds === 'function'
+                    );
+                    if (allPolylines.length > 0) {
+                        const bounds = L.latLngBounds();
+                        allPolylines.forEach(polyline => {
+                            if (polyline.getBounds().isValid()) {
+                                bounds.extend(polyline.getBounds());
+                            }
+                        });
+                        if (bounds.isValid()) {
+                            map.fitBounds(bounds, { padding: [20, 20] });
+                        }
+                    }
+                    
+                } else {
+                    // Single day or fallback: Create single polyline with default color
+                    console.log('📍 Creating single-day polyline');
+                    const polyline = L.polyline(data.polyline, {
+                        color: '#FF6B35',
+                        weight: 4,
+                        opacity: 0.8,
+                        smoothFactor: 2
+                    }).addTo(map);
+                    
+                    // Add popup with journey info
+                    polyline.bindPopup(`
+                        <div class="p-3">
+                            <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
+                            <div class="space-y-1 text-sm">
+                                <div><strong>Area:</strong> ${data.warehouse_filter}</div>
+                                <div><strong>Distance:</strong> ${data.journey.total_distance} km</div>
+                                <div><strong>Duration:</strong> ${data.journey.total_time}</div>
+                                <div><strong>Points:</strong> ${data.journey.points_count}</div>
+                            </div>
                         </div>
-                    </div>
-                `);
-                
-                // Store reference for cleanup
-                forkliftPaths['filtered'] = polyline;
-                
-                // Fit map to polyline bounds when filter is applied
-                if (polyline.getBounds().isValid()) {
-                    map.fitBounds(polyline.getBounds(), { padding: [20, 20] });
+                    `);
+                    
+                    // Store reference for cleanup
+                    forkliftPaths['filtered'] = polyline;
+                    
+                    // Fit map to polyline bounds when filter is applied
+                    if (polyline.getBounds().isValid()) {
+                        map.fitBounds(polyline.getBounds(), { padding: [20, 20] });
+                    }
                 }
             }
             
@@ -2096,7 +2241,7 @@
                     className: 'forklift-marker',
                     html: `
                         <div class="relative">
-                            <div class="w-8 h-8 bg-${iconColor}-500 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-lg border-2 border-white ${unitId === activeForkliftId ? 'active-forklift-marker' : ''}">
+                            <div class="w-8 h-8 bg-${iconColor}-500 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-lg border-2 border-white ${unitId === activeForkliftId ? `active-forklift-marker-${forklift.status}` : ''}">
                                 <i class="fas fa-truck"></i>
                             </div>
                             <div class="absolute -bottom-7 left-1/2 transform -translate-x-1/2 bg-white px-2 py-1 rounded text-xs font-bold shadow-md whitespace-nowrap border border-gray-200">
@@ -2253,7 +2398,7 @@
                 className: 'forklift-marker',
                 html: `
                     <div class="relative">
-                        <div class="w-8 h-8 bg-${iconColor}-500 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-lg border-2 border-white ${isActive ? 'active-forklift-marker' : ''}">
+                        <div class="w-8 h-8 bg-${iconColor}-500 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-lg border-2 border-white ${isActive ? `active-forklift-marker-${forklift.status}` : ''}">
                             <i class="fas fa-truck"></i>
                         </div>
                         <div class="absolute -bottom-7 left-1/2 transform -translate-x-1/2 bg-white px-2 py-1 rounded text-xs font-bold shadow-md whitespace-nowrap border border-gray-200">

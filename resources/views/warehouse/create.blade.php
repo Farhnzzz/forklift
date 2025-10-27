@@ -299,6 +299,33 @@
         .status-warning {
             color: #ef4444;
         }
+
+        /* Locate control styling */
+        .leaflet-control-locate {
+            margin-top: 10px !important;
+        }
+
+        .locate-btn:hover {
+            background: #f9fafb !important;
+            border-color: #4b5563 !important;
+        }
+
+        .locate-btn:active {
+            transform: scale(0.95) !important;
+        }
+
+        .current-location-marker {
+            animation: locationPulse 2s ease-in-out infinite;
+        }
+
+        @keyframes locationPulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.7;
+            }
+        }
     </style>
 </head>
 <body class="bg-gradient-to-br from-gray-50 via-blue-50 to-indigo-100 min-h-screen">
@@ -489,6 +516,10 @@
                             </div>
                             <ul class="space-y-2 text-sm text-blue-700">
                                 <li class="flex-container items-start">
+                                    <i class="fas fa-crosshairs text-blue-500 mr-2 mt-1"></i>
+                                    <span>Use the <strong>locate button</strong> (crosshairs icon) to center the map on your current location</span>
+                                </li>
+                                <li class="flex-container items-start">
                                     <i class="fas fa-pencil-alt text-blue-500 mr-2 mt-1"></i>
                                     <span>Use the <strong>polygon tool</strong> on the map to draw your area boundaries</span>
                                 </li>
@@ -627,10 +658,139 @@
             });
             map.addControl(drawControl);
             
+            // Add locate control
+            addLocateControl();
+            
             // Map event handlers
             map.on(L.Draw.Event.CREATED, handleDrawCreated);
             map.on(L.Draw.Event.EDITED, handleDrawEdited);
             map.on(L.Draw.Event.DELETED, handleDrawDeleted);
+        }
+        
+        function addLocateControl() {
+            // Create custom locate control
+            const LocateControl = L.Control.extend({
+                options: {
+                    position: 'topleft'
+                },
+                
+                onAdd: function(map) {
+                    const container = L.DomUtil.create('div', 'leaflet-control-locate');
+                    
+                    container.innerHTML = `
+                        <button type="button" class="locate-btn" title="Get Current Location" style="
+                            background: white;
+                            border-radius: 2px;
+                            width: 32px;
+                            height: 32px;
+                            cursor: pointer;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+                            transition: all 0.2s ease;
+                        ">
+                            <i class="fas fa-crosshairs" style="color: #6b7280; font-size: 14px;"></i>
+                        </button>
+                    `;
+                    
+                    // Prevent map interactions when clicking the button
+                    L.DomEvent.disableClickPropagation(container);
+                    L.DomEvent.disableScrollPropagation(container);
+                    
+                    // Add click handler
+                    const button = container.querySelector('.locate-btn');
+                    button.addEventListener('click', () => {
+                        getCurrentLocation();
+                    });
+                    
+                    // Add hover effects
+                    button.addEventListener('mouseenter', () => {
+                        button.style.background = '#f9fafb';
+                        button.style.borderColor = '#4b5563';
+                        button.style.transform = 'scale(1.05)';
+                    });
+                    
+                    button.addEventListener('mouseleave', () => {
+                        button.style.background = 'white';
+                        button.style.borderColor = '#6b7280';
+                        button.style.transform = 'scale(1)';
+                    });
+                    
+                    return container;
+                }
+            });
+            
+            // Add the control to the map
+            map.addControl(new LocateControl());
+        }
+        
+        function getCurrentLocation() {
+            if (!navigator.geolocation) {
+                alert('Geolocation is not supported by this browser.');
+                return;
+            }
+            
+            // Show loading state
+            updateStatus('checking', 'Getting current location...');
+            
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    
+                    // Pan to current location
+                    map.setView([lat, lng], 18);
+                    
+                    // Add a marker at current location
+                    const currentLocationMarker = L.marker([lat, lng], {
+                        icon: L.divIcon({
+                            html: '<div style="background: #ef4444; border: 2px solid white; border-radius: 50%; width: 20px; height: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"><div style="background: white; border-radius: 50%; width: 8px; height: 8px; margin: 2px;"></div></div>',
+                            className: 'current-location-marker',
+                            iconSize: [20, 20],
+                            iconAnchor: [10, 10]
+                        })
+                    }).addTo(map);
+                    
+                    // Add popup to marker
+                    currentLocationMarker.bindPopup(`
+                        <div style="text-align: center;">
+                            <strong>Your Current Location</strong><br>
+                            <small>Lat: ${lat.toFixed(6)}, Lng: ${lng.toFixed(6)}</small>
+                        </div>
+                    `).openPopup();
+                    
+                    // Remove marker after 30 seconds
+                    setTimeout(() => {
+                        map.removeLayer(currentLocationMarker);
+                    }, 30000);
+                    
+                    updateStatus('clear', `Location found: ${lat.toFixed(4)}, ${lng.toFixed(4)}`);
+                },
+                (error) => {
+                    let errorMessage = 'Unable to get current location.';
+                    
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMessage = 'Location access denied. Please enable location permissions.';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMessage = 'Location information is unavailable.';
+                            break;
+                        case error.TIMEOUT:
+                            errorMessage = 'Location request timed out.';
+                            break;
+                    }
+                    
+                    alert(errorMessage);
+                    updateStatus('warning', 'Location access failed');
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 300000 // 5 minutes
+                }
+            );
         }
         
         function setupEventListeners() {

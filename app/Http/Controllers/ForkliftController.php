@@ -1198,6 +1198,7 @@ class ForkliftController extends Controller
             return [
                 'warehouse_filter' => $warehouseName,
                 'polyline' => null,
+                'polyline_by_day' => null,
                 'speed' => ['current' => 0, 'average' => 0],
                 'journey' => ['total_distance' => 0, 'total_time' => '00:00:00', 'points_count' => 0],
                 'area_info' => [],
@@ -1211,10 +1212,17 @@ class ForkliftController extends Controller
         }
 
         $polylineCoordinates = [];
+        $polylineByDay = [];
         $speeds = [];
         $areaStopsInfo = [];
         $totalDistance = 0;
         $previousPoint = null;
+
+        // Check if we need to separate by day (multi-day filtering)
+        $startDate = request()->input('start_date');
+        $endDate = request()->input('end_date');
+        $isMultiDay = $startDate && $endDate && 
+            (Carbon::parse($endDate)->diffInDays(Carbon::parse($startDate)) > 0);
 
         // Process each location
         foreach ($locations as $location) {
@@ -1224,6 +1232,18 @@ class ForkliftController extends Controller
                     (float) $location->latitude,
                     (float) $location->longitude
                 ];
+
+                // If multi-day, also group by day
+                if ($isMultiDay && $location->gps_timestamp) {
+                    $dayKey = Carbon::parse($location->gps_timestamp)->format('Y-m-d');
+                    if (!isset($polylineByDay[$dayKey])) {
+                        $polylineByDay[$dayKey] = [];
+                    }
+                    $polylineByDay[$dayKey][] = [
+                        (float) $location->latitude,
+                        (float) $location->longitude
+                    ];
+                }
             }
 
             // Collect speed data
@@ -1355,9 +1375,14 @@ class ForkliftController extends Controller
         $currentSpeed = !empty($speeds) ? end($speeds) : 0;
         $averageSpeed = !empty($speeds) ? array_sum($speeds) / count($speeds) : 0;
 
-        return [
+        // Add date information to response for multi-day filtering
+        $response = [
             'warehouse_filter' => $warehouseName,
             'polyline' => count($polylineCoordinates) > 0 ? $polylineCoordinates : null,
+            'polyline_by_day' => $isMultiDay && !empty($polylineByDay) ? $polylineByDay : null,
+            'start_date' => $startDate,
+            'end_date' => $endDate,
+            'is_multi_day' => $isMultiDay,
             'speed' => [
                 'current' => round($currentSpeed, 2),
                 'average' => round($averageSpeed, 2)
@@ -1376,6 +1401,8 @@ class ForkliftController extends Controller
                 'coordinates' => $selectedArea->geojson
             ] : null
         ];
+
+        return $response;
     }
 
     /**
