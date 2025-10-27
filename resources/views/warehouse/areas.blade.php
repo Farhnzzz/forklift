@@ -11,6 +11,9 @@
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
+    <!-- SweetAlert2 CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.1/dist/sweetalert2.min.css">
+    
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     
@@ -324,6 +327,21 @@
                 opacity: 0;
             }
         }
+
+        /* SweetAlert custom styles */
+        .swal2-popup {
+            font-family: inherit !important;
+        }
+
+        .swal2-confirm {
+            background-color: #ef4444 !important;
+            border-color: #ef4444 !important;
+        }
+
+        .swal2-cancel {
+            background-color: #6b7280 !important;
+            border-color: #6b7280 !important;
+        }
     </style>
 </head>
 <body class="bg-gradient-to-br from-gray-50 to-gray-100 min-h-screen">
@@ -510,10 +528,11 @@
                                         <i class="fas fa-edit text-base"></i>
                                     </a>
                                     <form class="inline-block" method="POST" action="{{ route('warehouse.areas.destroy', $area) }}" 
-                                          onsubmit="return confirm('Are you sure you want to delete this area?');">
+                                          id="delete-form-{{ $area->id }}">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" 
+                                        <button type="button" 
+                                                onclick="confirmDelete('{{ $area->name }}', {{ $area->id }})"
                                                 class="action-btn text-red-600 hover:text-red-800 hover:bg-red-100 p-2.5 rounded-lg transition-all">
                                             <i class="fas fa-trash text-base"></i>
                                         </button>
@@ -547,6 +566,9 @@
 
     <!-- Leaflet JS -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- SweetAlert2 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.1/dist/sweetalert2.all.min.js"></script>
         <script>
         // Global variables
         let map;
@@ -556,6 +578,44 @@
         let baseLayers = {};
         let warehousePolygonGroup = null; // Store warehouse areas for centering
         let warehouseAreasData = {}; // Store individual area polygons
+        
+        // SweetAlert delete confirmation function
+        function confirmDelete(areaName, areaId) {
+            Swal.fire({
+                title: 'Delete Warehouse Area?',
+                html: `Are you sure you want to delete <strong>"${areaName}"</strong>?<br><br>This action cannot be undone and will permanently remove the warehouse area from the system.`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#6b7280',
+                confirmButtonText: 'Yes, Delete Area',
+                cancelButtonText: 'Cancel',
+                customClass: {
+                    popup: 'rounded-xl shadow-2xl',
+                    confirmButton: 'rounded-lg font-semibold px-6 py-2.5 ml-2',
+                    cancelButton: 'rounded-lg font-semibold px-6 py-2.5 mr-2'
+                },
+                buttonsStyling: true,
+                reverseButtons: true
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    // Show loading state
+                    Swal.fire({
+                        title: 'Deleting Area...',
+                        html: 'Please wait while we remove the warehouse area.',
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        showConfirmButton: false,
+                        didOpen: () => {
+                            Swal.showLoading();
+                        }
+                    });
+                    
+                    // Submit the form
+                    document.getElementById(`delete-form-${areaId}`).submit();
+                }
+            });
+        }
         
         function initializeBaseLayers() {
             baseLayers = {
