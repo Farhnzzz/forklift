@@ -15,140 +15,95 @@ class FleetStatusController extends Controller
         // Get all forklifts with their relationships
         $forklifts = Forklift::with(['currentArea', 'latestLocation'])->get();
         
-        // Calculate statistics
+        // Calculate statistics based on today's GPS data
         $stats = [
             'total' => $forklifts->count(),
-            'active' => $forklifts->where('status', 'active')->count(),
-            'idle' => $forklifts->where('status', 'idle')->count(),
-            'offline' => $forklifts->where('status', 'offline')->count(),
+            'active' => 0,
+            'idle' => 0,
+            'offline' => 0,
         ];
         
-        // Calculate today's operational hours based on real GPS data
-        $activeForklifts = $forklifts->where('status', 'active');
+        // Calculate today's operational hours based on real GPS speed data
         $totalActiveTime = 0;
-        $activeUnitsCount = 0;
-
-        foreach ($activeForklifts as $forklift) {
-            // Calculate actual active time from GPS data
-            $todayLocations = $forklift->locations()
-                ->whereDate('gps_timestamp', today())
-                ->orderBy('gps_timestamp')
-                ->get();
-
-            if ($todayLocations->count() > 1) {
-                // Calculate time span from first to last GPS reading
-                $firstLocation = $todayLocations->first();
-                $lastLocation = $todayLocations->last();
-                $activeSeconds = $lastLocation->gps_timestamp->diffInSeconds($firstLocation->gps_timestamp);
-
-                // Only count as active time if there's been movement (more than just GPS readings)
-                if ($activeSeconds > 0) {
-                    $activeHours = $activeSeconds / 3600;
-                    $totalActiveTime += $activeHours;
-                    $activeUnitsCount++;
-                }
-            } elseif ($todayLocations->count() == 1) {
-                // If only one reading today, use journey_time as fallback
-                $journeyTime = $forklift->journey_time;
-                if ($journeyTime && $journeyTime !== '00:00:00') {
-                    $timeParts = explode(':', $journeyTime);
-                    $hours = (int)$timeParts[0] + ((int)$timeParts[1] / 60) + ((int)$timeParts[2] / 3600);
-                    $totalActiveTime += $hours;
-                    $activeUnitsCount++;
-                }
-            }
-        }
-
-        // Calculate real idle time from GPS stop sequences for idle forklifts only
         $totalIdleTime = 0;
+        $activeUnitsCount = 0;
+        $idleUnitsCount = 0;
 
-        // Get idle forklifts that have GPS data today
-        $idleForkliftsWithData = Forklift::where('status', 'idle')
-            ->whereHas('locations', function($query) {
-                $query->whereDate('gps_timestamp', today());
-            })->get();
-
-        foreach ($idleForkliftsWithData as $forklift) {
-            $todayLocations = $forklift->locations()
+        foreach ($forklifts as $forklift) {
+            // Get today's latest location to determine current status
+            $todayLatestLocation = ForkliftLocation::where('forklift_id', $forklift->id)
                 ->whereDate('gps_timestamp', today())
-                ->orderBy('gps_timestamp')
-                ->get();
-
-            // Only calculate idle time if we have enough data points to analyze patterns
-            if ($todayLocations->count() < 2) {
-                // If only one data point, assume 8 hours idle time
-                $totalIdleTime += 8;
-                continue;
-            }
-
-            $idleSeconds = 0;
-
-            // Calculate idle time from consecutive stopped locations
-            $stoppedSequences = [];
-            $currentSequence = [];
-
-            foreach ($todayLocations as $location) {
-                // Debug: log location data
-                // \Log::info("Location: {$location->id}, timestamp: {$location->gps_timestamp}, is_stopped: {$location->is_stopped}");
-
-                if ($location->is_stopped) {
-                    $currentSequence[] = $location;
+                ->orderBy('gps_timestamp', 'desc')
+                ->first();
+            
+            if ($todayLatestLocation) {
+                // Determine status based on latest speed: active if >= 0.5 km/h, idle if < 0.5 km/h
+                $currentSpeed = $todayLatestLocation->speed ?? 0;
+                if ($currentSpeed >= 0.5) {
+                    $stats['active']++;
+                    $activeUnitsCount++;
                 } else {
-                    if (!empty($currentSequence)) {
-                        $stoppedSequences[] = $currentSequence;
-                        $currentSequence = [];
-                    }
+                    $stats['idle']++;
+                    $idleUnitsCount++;
                 }
-            }
-
-            // Don't forget the last sequence
-            if (!empty($currentSequence)) {
-                $stoppedSequences[] = $currentSequence;
-            }
-
-            // Calculate duration for each stop sequence
-            foreach ($stoppedSequences as $sequence) {
-                if (count($sequence) > 1) {
-                    // Multiple consecutive stops - use time between first and last
-                    $firstStop = $sequence[0];
-                    $lastStop = end($sequence);
-
-                    // Ensure timestamps are in correct order (first should be before last)
-                    if ($firstStop->gps_timestamp->lte($lastStop->gps_timestamp)) {
-                        $sequenceDuration = $lastStop->gps_timestamp->diffInSeconds($firstStop->gps_timestamp);
-                        $idleSeconds += $sequenceDuration;
+                
+                // Calculate operational time based on speed thresholds throughout the day
+                $todayLocations = ForkliftLocation::where('forklift_id', $forklift->id)
+                    ->whereDate('gps_timestamp', today())
+                    ->orderBy('gps_timestamp')
+                    ->get();
+                
+                if ($todayLocations->count() > 1) {
+                    $previousLocation = null;
+                    $activeSeconds = 0;
+                    $idleSeconds = 0;
+                    
+                    foreach ($todayLocations as $location) {
+                        if ($previousLocation) {
+                            $timeDiff = $previousLocation->gps_timestamp->diffInSeconds($location->gps_timestamp);
+                            
+                            // Determine status based on speed of current location
+                            $speed = $location->speed ?? 0;
+                            if ($speed >= 0.5) {
+                                $activeSeconds += $timeDiff;
+                            } else {
+                                $idleSeconds += $timeDiff;
+                            }
+                        }
+                        $previousLocation = $location;
+                    }
+                    
+                    $totalActiveTime += ($activeSeconds / 3600); // Convert to hours
+                    $totalIdleTime += ($idleSeconds / 3600); // Convert to hours
+                } elseif ($todayLocations->count() == 1) {
+                    // Single data point - determine status based on its speed
+                    $speed = $todayLocations->first()->speed ?? 0;
+                    if ($speed >= 0.5) {
+                        // Assume 8 hours active if single active reading
+                        $totalActiveTime += 8;
                     } else {
-                        // If timestamps are out of order, skip this sequence
-                        continue;
+                        // Assume 8 hours idle if single idle reading
+                        $totalIdleTime += 8;
                     }
-                } elseif (count($sequence) == 1) {
-                    // Single stop - estimate 15 minutes (current logic)
-                    $idleSeconds += 900; // 15 minutes
                 }
+            } else {
+                // No GPS data today - consider offline
+                $stats['offline']++;
             }
-
-            // If no stopped sequences found, assume full day idle (8 hours)
-            if (empty($stoppedSequences)) {
-                $idleSeconds = 8 * 3600; // 8 hours
-            }
-
-            $totalIdleTime += ($idleSeconds / 3600); // Convert to hours
         }
 
-        // Ensure idle time is not negative
+        // Ensure times are not negative
+        $totalActiveTime = max(0, $totalActiveTime);
         $totalIdleTime = max(0, $totalIdleTime);
 
-        // For forklifts with no GPS data today but marked as idle, estimate 8 hours
-        $idleForkliftsWithoutData = Forklift::where('status', 'idle')
-            ->whereDoesntHave('locations', function($query) {
-                $query->whereDate('gps_timestamp', today());
-            })
-            ->get();
-
-        $totalIdleTime += $idleForkliftsWithoutData->count() * 8;
-
-        // Calculate average operational time per active unit
-        $avgTimePerUnit = $activeUnitsCount > 0 ? $totalActiveTime / $activeUnitsCount : 0;
+        // Calculate average operational time per unit (forklifts with GPS data today)
+        $unitsWithDataToday = $forklifts->filter(function($forklift) {
+            return ForkliftLocation::where('forklift_id', $forklift->id)
+                ->whereDate('gps_timestamp', today())
+                ->exists();
+        })->count();
+        
+        $avgTimePerUnit = $unitsWithDataToday > 0 ? ($totalActiveTime + $totalIdleTime) / $unitsWithDataToday : 0;
         
         // Add operational stats to the stats array
         $stats['today_operations'] = [
