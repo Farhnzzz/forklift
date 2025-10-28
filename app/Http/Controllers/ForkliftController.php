@@ -708,7 +708,12 @@ class ForkliftController extends Controller
         try {
             // Get all forklifts
             $forklifts = Forklift::all();
-            $totalOperationMinutes = 0;
+            $totalOperationSeconds = 0;
+
+            // Parameters to control counting behavior
+            $movementSpeedThreshold = 0.1; // km/h - consider moving if speed > threshold
+            $movementDistanceThreshold = 0.01; // km (~10 meters)
+            $maxCountGapSeconds = 30 * 60; // 30 minutes - gaps larger than this are treated as inactive
 
             foreach ($forklifts as $forklift) {
                 // Get today's location records for this forklift, ordered by time
@@ -721,32 +726,45 @@ class ForkliftController extends Controller
                     continue; // Need at least 2 records to calculate time
                 }
 
-                // Calculate operation time based on movement (speed > 0) or activity
-                $operationMinutes = 0;
-                $previousTime = null;
-
+                $previous = null;
                 foreach ($locations as $location) {
-                    if ($previousTime) {
-                        $intervalMinutes = $previousTime->diffInMinutes($location->gps_timestamp);
-                        
-                        // Count as operation time if:
-                        // 1. Speed > 0.1 km/h (forklift is moving)
-                        // 2. OR there's any GPS activity (coordinates changed)
-                        if ($location->speed > 0.1 || $this->hasMovement($location, $locations)) {
-                            $operationMinutes += $intervalMinutes;
+                    if ($previous) {
+                        $intervalSeconds = $previous->diffInSeconds($location->gps_timestamp);
+
+                        // Cap unrealistically large gaps (overnight, missing data)
+                        if ($intervalSeconds > $maxCountGapSeconds) {
+                            // Skip the large inactive gap entirely
+                            $previous = $location->gps_timestamp;
+                            continue;
+                        }
+
+                        // Determine if this interval should count as operation time
+                        $isMoving = ($location->speed ?? 0) > $movementSpeedThreshold || ($previous->speed ?? 0) > $movementSpeedThreshold;
+
+                        // Also check for significant coordinate movement between points
+                        $moved = false;
+                        if (isset($location->latitude, $location->longitude, $previous->latitude, $previous->longitude)) {
+                            $latDiff = abs($location->latitude - $previous->latitude);
+                            $lngDiff = abs($location->longitude - $previous->longitude);
+                            // approximate distance check using degrees threshold
+                            $moved = ($latDiff > 0.0001 || $lngDiff > 0.0001);
+                        }
+
+                        if ($isMoving || $moved) {
+                            $totalOperationSeconds += $intervalSeconds;
                         }
                     }
-                    $previousTime = $location->gps_timestamp;
-                }
 
-                $totalOperationMinutes += $operationMinutes;
+                    // attach speed/coords to previous for next loop (use Carbon for timestamp fields)
+                    $previous = $location;
+                }
             }
 
             // Convert to hours and round to 1 decimal place
-            $operationHours = round($totalOperationMinutes / 60, 1);
-            
-            // Ensure minimum operation time if there's activity
-            if ($totalOperationMinutes > 0 && $operationHours < 0.1) {
+            $operationHours = round($totalOperationSeconds / 3600, 1);
+
+            // Ensure minimum operation time if there's any activity
+            if ($totalOperationSeconds > 0 && $operationHours < 0.1) {
                 $operationHours = 0.1;
             }
 
@@ -754,8 +772,8 @@ class ForkliftController extends Controller
 
         } catch (Exception $e) {
             \Log::error('Error calculating operation time: ' . $e->getMessage());
-            
-            // Fallback: calculate based on time span of activity
+
+            // Fallback: calculate based on time span of activity (more robust)
             $firstActivity = ForkliftLocation::whereDate('gps_timestamp', today())
                 ->orderBy('gps_timestamp')
                 ->first();
@@ -765,8 +783,8 @@ class ForkliftController extends Controller
                 ->first();
 
             if ($firstActivity && $lastActivity) {
-                $totalMinutes = $firstActivity->gps_timestamp->diffInMinutes($lastActivity->gps_timestamp);
-                return round($totalMinutes / 60, 1);
+                $totalSeconds = $firstActivity->gps_timestamp->diffInSeconds($lastActivity->gps_timestamp);
+                return round($totalSeconds / 3600, 1);
             }
 
             return 0.0;

@@ -1100,7 +1100,7 @@
                         </div>
 
                         <!-- Reset to Live View Button (hidden by default) -->
-                        <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 rounded-md hover:bg-opacity-80 cursor-pointer transition-all bg-orange-500 bg-opacity-70 w-full sm:w-auto"
+                        <div class="px-2 py-1.5 sm:px-3 sm:py-2 rounded-md hover:bg-opacity-80 cursor-pointer transition-all bg-orange-500 bg-opacity-70 w-full sm:w-auto"
                              onclick="resetFilter()" id="reset-filter-btn" style="display: none;">
                             <div class="flex items-center justify-center text-xs sm:text-sm">
                                 <i class="fas fa-undo mr-1 sm:mr-2 text-white"></i>
@@ -1159,7 +1159,7 @@
                             </div>
                             <div>
                                 <h3 class="text-sm font-bold">Speed</h3>
-                                <span id="speed-mode-indicator" class="text-xs opacity-75">Live</span>
+                                <span id="speed-mode-indicator" class="text-xs opacity-80">Live</span>
                             </div>
                         </div>
                         <div class="space-y-1 flex-grow flex flex-col justify-center">
@@ -1781,7 +1781,9 @@
             const speedModeIndicator = document.getElementById('speed-mode-indicator');
             if (speedModeIndicator) {
                 speedModeIndicator.textContent = 'Live';
-                speedModeIndicator.style.color = '#86efac'; // Green for live mode
+                speedModeIndicator.style.color = '#22c55e'; // Bright green for live mode
+                speedModeIndicator.style.fontWeight = 'bold'; // Make text bold
+                speedModeIndicator.style.opacity = '1'; // Full opacity
             }
             
             // Update with most recent real-time data if available
@@ -1966,7 +1968,9 @@
             const speedModeIndicator = document.getElementById('speed-mode-indicator');
             if (speedModeIndicator) {
                 speedModeIndicator.textContent = 'Filtered';
-                speedModeIndicator.style.color = '#fbbf24'; // Yellow color for filtered mode
+                speedModeIndicator.style.color = '#ffff00'; // Yellow color for filtered mode
+                speedModeIndicator.style.fontWeight = 'bold'; // Make text bold
+                speedModeIndicator.style.opacity = '1'; // Full opacity
             }
             
             // Update speed display elements with filtered data
