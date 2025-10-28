@@ -1258,7 +1258,7 @@
 
                             <!-- Center Section: Stats Bar -->
                             <div class="flex-1 flex justify-center lg:justify-center">
-                                <div class="map-stats-bar-container">
+                                <div id="map-stats-bar-container" class="map-stats-bar-container">
                                     <div class="map-stats-bar">
                                         <!-- Last GPS Update Card -->
                                         <div class="map-stats-item">
@@ -1703,6 +1703,9 @@
                 // Update button visibility
                 updateFilterButtons();
                 
+                // Explicitly update stats bar visibility
+                updateStatsBarVisibility();
+                
                 // Hide loading state
                 showLoadingState(false);
                 
@@ -1758,6 +1761,9 @@
             
             // Update button visibility
             updateFilterButtons();
+            
+            // Explicitly update stats bar visibility
+            updateStatsBarVisibility();
             
             // Force immediate refresh of today's data
             console.log('🔄 Force refreshing live data...');
@@ -1821,6 +1827,30 @@
                 // Show apply button, hide reset button
                 if (applyBtn) applyBtn.style.display = 'block';
                 if (resetBtn) resetBtn.style.display = 'none';
+            }
+            
+            // Update stats bar visibility based on filter status
+            updateStatsBarVisibility();
+        }
+
+        // Function to update stats bar visibility based on filter status
+        function updateStatsBarVisibility() {
+            console.log('🔍 updateStatsBarVisibility called, isFilterActive:', isFilterActive);
+            const statsBarContainer = document.getElementById('map-stats-bar-container');
+            console.log('🔍 statsBarContainer element:', statsBarContainer);
+            
+            if (statsBarContainer) {
+                if (isFilterActive) {
+                    // Hide stats bar when filter is active
+                    statsBarContainer.style.display = 'none';
+                    console.log('👁️ Stats bar hidden - filter active');
+                } else {
+                    // Show stats bar when in live view
+                    statsBarContainer.style.display = 'flex';
+                    console.log('👁️ Stats bar shown - live view active');
+                }
+            } else {
+                console.error('❌ Stats bar container element not found!');
             }
         }
 
