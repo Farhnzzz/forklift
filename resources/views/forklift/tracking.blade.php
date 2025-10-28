@@ -1100,7 +1100,7 @@
                         </div>
 
                         <!-- Reset to Live View Button (hidden by default) -->
-                        <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 rounded-md hover:bg-opacity-80 cursor-pointer transition-all bg-orange-500 bg-opacity-70 w-full sm:w-auto"
+                        <div class="px-2 py-1.5 sm:px-3 sm:py-2 rounded-md hover:bg-opacity-80 cursor-pointer transition-all bg-orange-500 bg-opacity-70 w-full sm:w-auto"
                              onclick="resetFilter()" id="reset-filter-btn" style="display: none;">
                             <div class="flex items-center justify-center text-xs sm:text-sm">
                                 <i class="fas fa-undo mr-1 sm:mr-2 text-white"></i>
@@ -1159,7 +1159,7 @@
                             </div>
                             <div>
                                 <h3 class="text-sm font-bold">Speed</h3>
-                                <span id="speed-mode-indicator" class="text-xs opacity-75">Live</span>
+                                <span id="speed-mode-indicator" class="text-xs opacity-80">Live</span>
                             </div>
                         </div>
                         <div class="space-y-1 flex-grow flex flex-col justify-center">
@@ -1258,7 +1258,7 @@
 
                             <!-- Center Section: Stats Bar -->
                             <div class="flex-1 flex justify-center lg:justify-center">
-                                <div class="map-stats-bar-container">
+                                <div id="map-stats-bar-container" class="map-stats-bar-container">
                                     <div class="map-stats-bar">
                                         <!-- Last GPS Update Card -->
                                         <div class="map-stats-item">
@@ -1703,6 +1703,9 @@
                 // Update button visibility
                 updateFilterButtons();
                 
+                // Explicitly update stats bar visibility
+                updateStatsBarVisibility();
+                
                 // Hide loading state
                 showLoadingState(false);
                 
@@ -1759,6 +1762,9 @@
             // Update button visibility
             updateFilterButtons();
             
+            // Explicitly update stats bar visibility
+            updateStatsBarVisibility();
+            
             // Force immediate refresh of today's data
             console.log('🔄 Force refreshing live data...');
             await updateForkliftPositions();
@@ -1781,7 +1787,9 @@
             const speedModeIndicator = document.getElementById('speed-mode-indicator');
             if (speedModeIndicator) {
                 speedModeIndicator.textContent = 'Live';
-                speedModeIndicator.style.color = '#86efac'; // Green for live mode
+                speedModeIndicator.style.color = '#22c55e'; // Bright green for live mode
+                speedModeIndicator.style.fontWeight = 'bold'; // Make text bold
+                speedModeIndicator.style.opacity = '1'; // Full opacity
             }
             
             // Update with most recent real-time data if available
@@ -1819,6 +1827,30 @@
                 // Show apply button, hide reset button
                 if (applyBtn) applyBtn.style.display = 'block';
                 if (resetBtn) resetBtn.style.display = 'none';
+            }
+            
+            // Update stats bar visibility based on filter status
+            updateStatsBarVisibility();
+        }
+
+        // Function to update stats bar visibility based on filter status
+        function updateStatsBarVisibility() {
+            console.log('🔍 updateStatsBarVisibility called, isFilterActive:', isFilterActive);
+            const statsBarContainer = document.getElementById('map-stats-bar-container');
+            console.log('🔍 statsBarContainer element:', statsBarContainer);
+            
+            if (statsBarContainer) {
+                if (isFilterActive) {
+                    // Hide stats bar when filter is active
+                    statsBarContainer.style.display = 'none';
+                    console.log('👁️ Stats bar hidden - filter active');
+                } else {
+                    // Show stats bar when in live view
+                    statsBarContainer.style.display = 'flex';
+                    console.log('👁️ Stats bar shown - live view active');
+                }
+            } else {
+                console.error('❌ Stats bar container element not found!');
             }
         }
 
@@ -1966,7 +1998,9 @@
             const speedModeIndicator = document.getElementById('speed-mode-indicator');
             if (speedModeIndicator) {
                 speedModeIndicator.textContent = 'Filtered';
-                speedModeIndicator.style.color = '#fbbf24'; // Yellow color for filtered mode
+                speedModeIndicator.style.color = '#ffff00'; // Yellow color for filtered mode
+                speedModeIndicator.style.fontWeight = 'bold'; // Make text bold
+                speedModeIndicator.style.opacity = '1'; // Full opacity
             }
             
             // Update speed display elements with filtered data

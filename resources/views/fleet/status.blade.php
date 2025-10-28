@@ -459,7 +459,7 @@
                                         </div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                        {{ $forklift->last_active_at ? $forklift->last_active_at->diffForHumans() : 'Never' }}
+                                        {{ $forklift->latestLocation ? $forklift->latestLocation->gps_timestamp->diffForHumans() : ($forklift->last_active_at ? $forklift->last_active_at->diffForHumans() : 'Never') }}
                                     </td>
                                 </tr>
                                 @empty
@@ -519,7 +519,7 @@
                                 <span class="text-2xl font-bold">{{ $stats['today_operations']['active_time'] }}h</span>
                             </div>
                             <div class="w-full progress-bg rounded-full h-3">
-                                <div class="progress-bar h-3 rounded-full" style="width: {{ min(100, max(0, $stats['total'] > 0 ? round(($stats['today_operations']['active_time'] / max($stats['active'] * 8, 1)) * 100, 1) : 0)) }}%"></div>
+                                <div class="progress-bar-yellow h-3 rounded-full" style="width: {{ min(100, max(0, $stats['total'] > 0 ? round(($stats['today_operations']['active_time'] / max($stats['total'] * 12, 1)) * 100, 1) : 0)) }}%"></div>
                             </div>
                         </div>
                         
@@ -529,7 +529,7 @@
                                 <span class="text-2xl font-bold">{{ $stats['today_operations']['idle_time'] }}h</span>
                             </div>
                             <div class="w-full progress-bg rounded-full h-3">
-                                <div class="progress-bar-yellow h-3 rounded-full" style="width: {{ min(100, max(0, $stats['total'] > 0 ? round(($stats['today_operations']['idle_time'] / max($stats['idle'] * 8, 1)) * 100, 1) : 0)) }}%"></div>
+                                <div class="progress-bar-yellow h-3 rounded-full" style="width: {{ min(100, max(0, $stats['total'] > 0 ? round(($stats['today_operations']['idle_time'] / max($stats['total'] * 12, 1)) * 100, 1) : 0)) }}%"></div>
                             </div>
                         </div>
                         
@@ -575,7 +575,7 @@
                                             {{ $activity->is_stopped ? 'stopped in' : 'entered' }}
                                             <span class="font-semibold text-gray-700">{{ $activity->area->name ?? 'Unknown Area' }}</span>
                                         </p>
-                                        <p class="text-xs text-gray-500 mt-1">{{ $activity->created_at->diffForHumans() }}</p>
+                                        <p class="text-xs text-gray-500 mt-1">{{ $activity->gps_timestamp->diffForHumans() }}</p>
                                     </div>
                                 </div>
                             </li>
