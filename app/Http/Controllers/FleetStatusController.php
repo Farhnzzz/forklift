@@ -12,10 +12,19 @@ class FleetStatusController extends Controller
 {
     public function index()
     {
+        /**
+         * Fleet Status Dashboard Logic
+         * 
+         * Status Determination:
+         * - ACTIVE: Has GPS data within last 10 minutes AND speed >= 5 km/h
+         * - IDLE: Has GPS data within last 10 minutes AND speed < 5 km/h
+         * - OFFLINE: No GPS data received in the last 10 minutes
+         */
+        
         // Get all forklifts with their relationships
         $forklifts = Forklift::with(['currentArea', 'latestLocation'])->get();
         
-        // Calculate statistics based on today's GPS data
+        // Calculate statistics based on latest GPS data
         $stats = [
             'total' => $forklifts->count(),
             'active' => 0,
@@ -28,21 +37,27 @@ class FleetStatusController extends Controller
         $totalIdleTime = 0;
         $activeUnitsCount = 0;
         $idleUnitsCount = 0;
+        
+        // Define offline threshold: 10 minutes
+        $offlineThreshold = now()->subMinutes(10);
 
         foreach ($forklifts as $forklift) {
-            // Get today's latest location to determine current status
-            $todayLatestLocation = ForkliftLocation::where('forklift_id', $forklift->id)
-                ->whereDate('gps_timestamp', today())
+            // Get the absolute latest location (not just today's)
+            $latestLocation = ForkliftLocation::where('forklift_id', $forklift->id)
                 ->orderBy('gps_timestamp', 'desc')
                 ->first();
             
-            if ($todayLatestLocation) {
-                // Determine status based on latest speed: active if >= 0.5 km/h, idle if < 0.5 km/h
-                $currentSpeed = $todayLatestLocation->speed ?? 0;
-                if ($currentSpeed >= 0.5) {
+            if ($latestLocation && $latestLocation->gps_timestamp >= $offlineThreshold) {
+                // Forklift is online (has data within last 10 minutes)
+                $currentSpeed = $latestLocation->speed ?? 0;
+                
+                // Determine status based on speed: active if >= 5 km/h, idle if < 5 km/h
+                if ($currentSpeed >= 5) {
+                    $forklift->status = 'active';
                     $stats['active']++;
                     $activeUnitsCount++;
                 } else {
+                    $forklift->status = 'idle';
                     $stats['idle']++;
                     $idleUnitsCount++;
                 }
@@ -62,9 +77,9 @@ class FleetStatusController extends Controller
                         if ($previousLocation) {
                             $timeDiff = $previousLocation->gps_timestamp->diffInSeconds($location->gps_timestamp);
                             
-                            // Determine status based on speed of current location
+                            // Determine status based on speed of current location (>= 5 km/h = active)
                             $speed = $location->speed ?? 0;
-                            if ($speed >= 0.5) {
+                            if ($speed >= 5) {
                                 $activeSeconds += $timeDiff;
                             } else {
                                 $idleSeconds += $timeDiff;
@@ -78,7 +93,7 @@ class FleetStatusController extends Controller
                 } elseif ($todayLocations->count() == 1) {
                     // Single data point - determine status based on its speed
                     $speed = $todayLocations->first()->speed ?? 0;
-                    if ($speed >= 0.5) {
+                    if ($speed >= 5) {
                         // Assume 8 hours active if single active reading
                         $totalActiveTime += 8;
                     } else {
@@ -87,7 +102,8 @@ class FleetStatusController extends Controller
                     }
                 }
             } else {
-                // No GPS data today - consider offline
+                // No GPS data in last 10 minutes - consider offline
+                $forklift->status = 'offline';
                 $stats['offline']++;
             }
         }
@@ -112,17 +128,40 @@ class FleetStatusController extends Controller
             'avg_per_unit' => round($avgTimePerUnit, 1),
         ];
         
-        // Calculate area distribution
+        // Calculate area distribution based on latest GPS location of each forklift
         $areaDistribution = [];
-        $areas = WarehouseArea::withCount('forklifts')->get();
         
-        foreach ($areas as $area) {
-            if ($area->forklifts_count > 0) {
-                $areaDistribution[] = [
-                    'name' => $area->name,
-                    'count' => $area->forklifts_count,
-                    'color' => $area->color ?? '#9C27B0',
-                ];
+        // Get the latest location for each forklift with area information
+        $latestLocations = ForkliftLocation::select('forklift_id', 'area_id', 'gps_timestamp')
+            ->whereIn('id', function($query) {
+                $query->select(DB::raw('MAX(id)'))
+                    ->from('forklift_locations')
+                    ->whereNotNull('area_id')
+                    ->groupBy('forklift_id');
+            })
+            ->with('area')
+            ->get();
+        
+        // Count forklifts per area
+        $areaCounts = [];
+        foreach ($latestLocations as $location) {
+            if ($location->area) {
+                $areaId = $location->area->id;
+                if (!isset($areaCounts[$areaId])) {
+                    $areaCounts[$areaId] = [
+                        'name' => $location->area->name,
+                        'color' => $location->area->color ?? '#9C27B0',
+                        'count' => 0
+                    ];
+                }
+                $areaCounts[$areaId]['count']++;
+            }
+        }
+        
+        // Convert to array format for chart
+        foreach ($areaCounts as $areaData) {
+            if ($areaData['count'] > 0) {
+                $areaDistribution[] = $areaData;
             }
         }
         
