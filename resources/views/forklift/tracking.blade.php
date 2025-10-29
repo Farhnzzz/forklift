@@ -1854,8 +1854,59 @@
             }
         }
 
+        /**
+         * Split coordinates into segments based on distance threshold
+         * This prevents connecting points that are too far apart (e.g., between different days or large gaps)
+         * @param {Array} coordinates - Array of [lat, lng] coordinate pairs
+         * @param {number} maxDistance - Maximum distance threshold in degrees (default: 0.01 ≈ 1.1km)
+         * @returns {Array} Array of coordinate segments
+         */
+        function splitIntoSegments(coordinates, maxDistance = 0.01) {
+            if (!coordinates || coordinates.length === 0) {
+                return [];
+            }
+            
+            if (coordinates.length === 1) {
+                return [coordinates];
+            }
+            
+            const segments = [];
+            let currentSegment = [coordinates[0]];
+            
+            for (let i = 1; i < coordinates.length; i++) {
+                const prev = coordinates[i - 1];
+                const curr = coordinates[i];
+                
+                // Calculate Euclidean distance between consecutive points
+                const latDiff = curr[0] - prev[0];
+                const lngDiff = curr[1] - prev[1];
+                const distance = Math.sqrt(latDiff * latDiff + lngDiff * lngDiff);
+                
+                if (distance <= maxDistance) {
+                    // Points are close enough, add to current segment
+                    currentSegment.push(curr);
+                } else {
+                    // Gap detected, start new segment
+                    if (currentSegment.length >= 2) {
+                        segments.push(currentSegment);
+                    }
+                    currentSegment = [curr];
+                }
+            }
+            
+            // Add the last segment if it has enough points
+            if (currentSegment.length >= 2) {
+                segments.push(currentSegment);
+            }
+            
+            return segments;
+        }
+
         function updateMapWithFilteredData(data) {
             console.log('🗺️ Updating map with filtered data');
+            console.log('📅 Date range:', data.start_date, 'to', data.end_date);
+            console.log('🌍 Is multi-day:', data.is_multi_day);
+            console.log('📊 Polyline by day:', data.polyline_by_day);
             
             // Clear existing polylines
             clearAllPaths();
@@ -1865,28 +1916,31 @@
             
             // Add filtered polyline if data exists
             if (data.polyline && data.polyline.length > 0) {
-                // Check if date range is more than 1 day
-                const startDate = data.start_date ? new Date(data.start_date) : null;
-                const endDate = data.end_date ? new Date(data.end_date) : null;
-                const isMultiDay = startDate && endDate && 
-                    (endDate.getTime() - startDate.getTime()) > (24 * 60 * 60 * 1000); // More than 1 day
+                // Use the multi-day flag from backend
+                const isMultiDay = data.is_multi_day || false;
+                
+                console.log('🔍 Using backend multi-day flag:', isMultiDay, 'from data.is_multi_day:', data.is_multi_day);
                 
                 if (isMultiDay && data.polyline_by_day && Object.keys(data.polyline_by_day).length > 0) {
                     // Multi-day view: Create separate polylines for each day with different colors
                     console.log('🌈 Creating multi-day polylines with different colors');
+                    console.log('📊 Multi-day data received:', data.polyline_by_day);
                     
                     const dayColors = [
-                        '#FF6B35', // Orange (Day 1)
-                        '#4ECDC4', // Teal (Day 2) 
-                        '#45B7D1', // Blue (Day 3)
-                        '#96CEB4', // Green (Day 4)
-                        '#FFEAA7', // Yellow (Day 5)
-                        '#DDA0DD', // Plum (Day 6)
-                        '#98D8C8'  // Mint (Day 7)
+                        '#FF0000', // Red (Day 1)
+                        '#0000FF', // Blue (Day 2) 
+                        '#00FF00', // Green (Day 3)
+                        '#800080', // Purple (Day 4)
+                        '#FF4500', // Orange Red (Day 5)
+                        '#8B4513', // Brown (Day 6)
+                        '#FF1493'  // Pink (Day 7)
                     ];
+                    
+                    console.log('🎨 Using day colors:', dayColors);
                     
                     let dayIndex = 0;
                     const sortedDays = Object.keys(data.polyline_by_day).sort();
+                    const allDayPolylines = []; // Array to store all polylines for bounds fitting
                     
                     sortedDays.forEach(dayKey => {
                         const dayCoordinates = data.polyline_by_day[dayKey];
@@ -1899,80 +1953,109 @@
                                 month: 'short' 
                             });
                             
-                            const polyline = L.polyline(dayCoordinates, {
-                                color: color,
-                                weight: 4,
-                                opacity: 0.8,
-                                smoothFactor: 2
-                            }).addTo(map);
-                            
-                            // Add popup with day-specific journey info
-                            polyline.bindPopup(`
-                                <div class="p-3">
-                                    <h4 class="font-bold text-lg mb-2">🚛 Journey Path - ${dayLabel}</h4>
-                                    <div class="space-y-1 text-sm">
-                                        <div><strong>Area:</strong> ${data.warehouse_filter}</div>
-                                        <div><strong>Day:</strong> ${dayLabel}</div>
-                                        <div><strong>Points:</strong> ${dayCoordinates.length}</div>
-                                        <div class="flex items-center mt-2">
-                                            <div class="w-4 h-4 rounded mr-2" style="background-color: ${color}"></div>
-                                            <span class="text-xs">Day ${dayIndex + 1} Color</span>
+                            // For multi-day view, create ONE polyline per day without splitting
+                            // This ensures each day's journey is completely separate
+                            if (dayCoordinates.length >= 2) { // Need at least 2 points to draw a line
+                                const polyline = L.polyline(dayCoordinates, {
+                                    color: color,
+                                    weight: 4,
+                                    opacity: 0.8,
+                                    smoothFactor: 2
+                                }).addTo(map);
+                                
+                                // Add popup with day-specific journey info
+                                polyline.bindPopup(`
+                                    <div class="p-3">
+                                        <h4 class="font-bold text-lg mb-2">🚛 Journey Path - ${dayLabel}</h4>
+                                        <div class="space-y-1 text-sm">
+                                            <div><strong>Area:</strong> ${data.warehouse_filter}</div>
+                                            <div><strong>Day:</strong> ${dayLabel}</div>
+                                            <div><strong>Points:</strong> ${dayCoordinates.length}</div>
+                                            <div class="flex items-center mt-2">
+                                                <div class="w-4 h-4 rounded mr-2" style="background-color: ${color}"></div>
+                                                <span class="text-xs">Day ${dayIndex + 1} Color</span>
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                            `);
+                                `);
+                                
+                                // Store reference for cleanup with day-specific key
+                                forkliftPaths[`filtered-day-${dayIndex}`] = polyline;
+                                allDayPolylines.push(polyline);
+                                
+                                console.log(`📍 Day ${dayIndex + 1} (${dayLabel}): Created separate polyline with ${dayCoordinates.length} points, color: ${color}`);
+                            } else {
+                                console.log(`⚠️ Day ${dayIndex + 1} (${dayLabel}): Not enough points (${dayCoordinates.length}) to create polyline`);
+                            }
                             
-                            // Store reference for cleanup with day-specific key
-                            forkliftPaths[`filtered-day-${dayIndex}`] = polyline;
                             dayIndex++;
                         }
                     });
                     
                     // Fit map to all polylines bounds
-                    const allPolylines = Object.values(forkliftPaths).filter(path => 
-                        path && typeof path.getBounds === 'function'
-                    );
-                    if (allPolylines.length > 0) {
+                    if (allDayPolylines.length > 0) {
                         const bounds = L.latLngBounds();
-                        allPolylines.forEach(polyline => {
-                            if (polyline.getBounds().isValid()) {
+                        allDayPolylines.forEach(polyline => {
+                            if (polyline.getBounds && polyline.getBounds().isValid()) {
                                 bounds.extend(polyline.getBounds());
                             }
                         });
                         if (bounds.isValid()) {
-                            map.fitBounds(bounds, { padding: [20, 20] });
+                            map.fitBounds(bounds, { padding: [50, 50] });
                         }
                     }
                     
                 } else {
-                    // Single day or fallback: Create single polyline with default color
-                    console.log('📍 Creating single-day polyline');
-                    const polyline = L.polyline(data.polyline, {
-                        color: '#FF6B35',
-                        weight: 4,
-                        opacity: 0.8,
-                        smoothFactor: 2
-                    }).addTo(map);
+                    // Single day or fallback: Create polyline(s) with default color
+                    console.log('📍 Creating single-day polyline (fallback)');
+                    console.log('📊 Single day data:', data.polyline);
                     
-                    // Add popup with journey info
-                    polyline.bindPopup(`
-                        <div class="p-3">
-                            <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
-                            <div class="space-y-1 text-sm">
-                                <div><strong>Area:</strong> ${data.warehouse_filter}</div>
-                                <div><strong>Distance:</strong> ${data.journey.total_distance} km</div>
-                                <div><strong>Duration:</strong> ${data.journey.total_time}</div>
-                                <div><strong>Points:</strong> ${data.journey.points_count}</div>
-                            </div>
-                        </div>
-                    `);
+                    // Split into segments to avoid connecting distant points
+                    const segments = splitIntoSegments(data.polyline, 0.01); // 0.01 degree threshold (~1.1km)
+                    console.log(`📍 Single day: ${data.polyline.length} points split into ${segments.length} segments`);
                     
-                    // Store reference for cleanup
-                    forkliftPaths['filtered'] = polyline;
+                    const allPolylines = [];
                     
-                    // Fit map to polyline bounds when filter is applied
-                    if (polyline.getBounds().isValid()) {
-                        map.fitBounds(polyline.getBounds(), { padding: [20, 20] });
+                    segments.forEach((segment, segmentIndex) => {
+                        if (segment.length >= 2) { // Need at least 2 points to draw a line
+                            const polyline = L.polyline(segment, {
+                                color: '#FF6B35',
+                                weight: 4,
+                                opacity: 0.8,
+                                smoothFactor: 2
+                            }).addTo(map);
+                            
+                            // Add popup with journey info
+                            polyline.bindPopup(`
+                                <div class="p-3">
+                                    <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
+                                    <div class="space-y-1 text-sm">
+                                        <div><strong>Area:</strong> ${data.warehouse_filter}</div>
+                                        <div><strong>Segment:</strong> ${segmentIndex + 1} of ${segments.length}</div>
+                                        <div><strong>Points:</strong> ${segment.length}</div>
+                                        <div><strong>Distance:</strong> ${data.journey.total_distance} km</div>
+                                        <div><strong>Duration:</strong> ${data.journey.total_time}</div>
+                                    </div>
+                                </div>
+                            `);
+                            
+                            // Store reference for cleanup with segment-specific key
+                            forkliftPaths[`filtered-segment-${segmentIndex}`] = polyline;
+                            allPolylines.push(polyline);
+                        }
+                    });
+                    
+                    // Fit map to all polylines bounds
+                    if (allPolylines.length > 0) {
+                        const bounds = L.latLngBounds();
+                        allPolylines.forEach(polyline => {
+                            if (polyline.getBounds && polyline.getBounds().isValid()) {
+                                bounds.extend(polyline.getBounds());
+                            }
+                        });
+                        if (bounds.isValid()) {
+                            map.fitBounds(bounds, { padding: [50, 50] });
+                        }
                     }
                 }
             }

@@ -24,6 +24,9 @@ class ContinuousGpsSync extends Command
 
     public function handle()
     {
+        // Increase memory limit to prevent exhaustion
+        ini_set('memory_limit', '512M');
+        
         $interval = (int) $this->option('interval');
         
         if ($interval < 5) {
@@ -110,12 +113,14 @@ class ContinuousGpsSync extends Command
                 // If gap is very large (>2 hours), recommend manual recovery
                 if ($gap['gap_minutes'] > 120) {
                     $this->error("  Gap is too large! Consider running: php artisan gps:recover-backlog --device={$deviceId}");
+                    $this->warn("  Skipping this sync to prevent memory issues. Please run backlog recovery manually.");
+                    return;
                 }
             }
 
             // Get only new GPS data that hasn't been synced yet
-            // This now automatically fetches backlog data if gap is detected
-            $gpsData = $this->gpsService->getNewDeviceData($deviceId, 24); // Max 24 hours backlog
+            // This now automatically fetches backlog data if gap is detected (max 2 hours for safety)
+            $gpsData = $this->gpsService->getNewDeviceData($deviceId, 2); // Reduced from 24 to 2 hours
 
             if (!$gpsData || !isset($gpsData['data']) || empty($gpsData['data'])) {
                 $this->line("No new GPS data for device {$deviceId}");
@@ -127,42 +132,59 @@ class ContinuousGpsSync extends Command
             $this->line("Found {$recordCount} new GPS records for device {$deviceId}");
 
             // Show warning if processing many records (possible backlog)
-            if ($recordCount > 100) {
-                $this->warn("  Processing large backlog ({$recordCount} records) - this may take a while...");
+            if ($recordCount > 500) {
+                $this->warn("  Large batch detected ({$recordCount} records) - processing in chunks to save memory...");
             }
 
-            // Process each new record with progress indicator for large batches
+            // Process records in chunks to prevent memory exhaustion
+            $chunkSize = 100; // Process 100 records at a time
+            $chunks = array_chunk($newRecords, $chunkSize);
+            $totalChunks = count($chunks);
+            
             $processed = 0;
             $skipped = 0;
             $errors = 0;
 
-            foreach ($newRecords as $record) {
-                $result = $this->processGpsRecord($deviceId, $record);
-                
-                if ($result === true) {
-                    $processed++;
-                } elseif ($result === false) {
-                    $skipped++;
-                } else {
-                    $errors++;
+            foreach ($chunks as $chunkIndex => $chunk) {
+                if ($recordCount > $chunkSize) {
+                    $this->line("  Processing chunk " . ($chunkIndex + 1) . "/{$totalChunks}...");
                 }
-
-                // Show progress for large batches
-                if ($recordCount > 50 && ($processed + $skipped + $errors) % 20 == 0) {
-                    $this->line("  Progress: {$processed} processed, {$skipped} skipped, {$errors} errors...");
+                
+                foreach ($chunk as $record) {
+                    $result = $this->processGpsRecord($deviceId, $record);
+                    
+                    if ($result === true) {
+                        $processed++;
+                    } elseif ($result === false) {
+                        $skipped++;
+                    } else {
+                        $errors++;
+                    }
+                }
+                
+                // Clear memory after each chunk
+                if ($recordCount > $chunkSize) {
+                    gc_collect_cycles();
+                    $memoryUsage = round(memory_get_usage() / 1024 / 1024, 2);
+                    $this->line("  Chunk processed. Memory usage: {$memoryUsage} MB");
                 }
             }
 
             // Summary
-            if ($recordCount > 10) {
-                $this->info("✓ Sync complete for {$deviceId}: {$processed} processed, {$skipped} skipped, {$errors} errors");
+            $this->info("✓ Sync complete for {$deviceId}: {$processed} processed, {$skipped} skipped, {$errors} errors");
+            
+            // Final memory report for large batches
+            if ($recordCount > 100) {
+                $memoryPeak = round(memory_get_peak_usage() / 1024 / 1024, 2);
+                $this->line("  Peak memory usage: {$memoryPeak} MB");
             }
 
         } catch (\Exception $e) {
             $this->error("Error syncing device {$deviceId}: " . $e->getMessage());
             Log::error("GPS continuous sync error for device {$deviceId}", [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
+                'memory_usage' => round(memory_get_usage() / 1024 / 1024, 2) . ' MB'
             ]);
         }
     }

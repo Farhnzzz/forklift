@@ -1239,10 +1239,36 @@ class ForkliftController extends Controller
         // Check if we need to separate by day (multi-day filtering)
         $startDate = request()->input('start_date');
         $endDate = request()->input('end_date');
-        $isMultiDay = $startDate && $endDate && 
+        $dateRangeMultiDay = $startDate && $endDate &&
             (Carbon::parse($endDate)->diffInDays(Carbon::parse($startDate)) > 0);
 
-        // Process each location
+        // Check if actual data spans multiple days
+        $dataMultiDay = false;
+        if ($locations->isNotEmpty()) {
+            $datesInData = $locations->pluck('gps_timestamp')->map(function($timestamp) {
+                return Carbon::parse($timestamp)->format('Y-m-d');
+            })->unique()->sort()->values();
+
+            $dataMultiDay = $datesInData->count() > 1;
+
+            \Log::info("Actual data date analysis", [
+                'unique_dates_in_data' => $datesInData->toArray(),
+                'data_spans_days' => $datesInData->count(),
+                'first_date' => $datesInData->first(),
+                'last_date' => $datesInData->last()
+            ]);
+        }
+
+        // Use multi-day mode if either date range is multi-day or data spans multiple days
+        $isMultiDay = $dateRangeMultiDay || $dataMultiDay;
+
+        \Log::info("Multi-day calculation", [
+            'start_date' => $startDate,
+            'end_date' => $endDate,
+            'date_range_multi_day' => $dateRangeMultiDay,
+            'data_multi_day' => $dataMultiDay,
+            'is_multi_day' => $isMultiDay
+        ]);        // Process each location
         foreach ($locations as $location) {
             // Build polyline coordinates
             if ($location->latitude && $location->longitude) {
