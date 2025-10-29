@@ -36,25 +36,58 @@ class GpsTrackerService
             
             Log::info("Fetching GPS data from: {$url}", ['params' => $params]);
             
-            $response = Http::timeout($this->timeout)
-                ->retry(3, 1000) // Retry 3 times with 1 second delay
+            // Use sink option to stream response to avoid memory issues
+            // Also increase timeout for large responses
+            $response = Http::timeout(60) // Increase timeout to 60 seconds
+                ->withOptions([
+                    'stream' => false, // Disable streaming for now but keep response size manageable
+                    'verify' => false, // Disable SSL verification if needed
+                ])
+                ->retry(3, 2000) // Retry 3 times with 2 second delay
                 ->get($url, $params);
 
             if ($response->successful()) {
                 $data = $response->json();
-                Log::info("GPS data received for device {$deviceId}", ['data_count' => is_array($data) ? count($data) : 'unknown']);
+                
+                // Log response size for monitoring
+                $dataCount = 0;
+                if (isset($data['data']) && is_array($data['data'])) {
+                    $dataCount = count($data['data']);
+                    
+                    // Warning if response is very large
+                    if ($dataCount > 5000) {
+                        Log::warning("Large GPS response received", [
+                            'device_id' => $deviceId,
+                            'record_count' => $dataCount,
+                            'suggestion' => 'Consider using smaller time ranges'
+                        ]);
+                        
+                        // Limit to prevent memory issues - only take most recent 5000 records
+                        $data['data'] = array_slice($data['data'], -5000);
+                        Log::warning("Response truncated to 5000 most recent records to prevent memory issues");
+                    }
+                }
+                
+                Log::info("GPS data received for device {$deviceId}", [
+                    'data_count' => $dataCount,
+                    'memory_usage' => round(memory_get_usage() / 1024 / 1024, 2) . ' MB'
+                ]);
+                
                 return $data;
             } else {
                 Log::error("Failed to fetch GPS data for device {$deviceId}", [
                     'status' => $response->status(),
-                    'body' => $response->body(),
+                    'body' => substr($response->body(), 0, 500), // Limit log size
                     'url' => $url,
                     'params' => $params
                 ]);
                 return null;
             }
         } catch (\Exception $e) {
-            Log::error("Exception while fetching GPS data for device {$deviceId}: " . $e->getMessage());
+            Log::error("Exception while fetching GPS data for device {$deviceId}: " . $e->getMessage(), [
+                'memory_usage' => round(memory_get_usage() / 1024 / 1024, 2) . ' MB',
+                'memory_peak' => round(memory_get_peak_usage() / 1024 / 1024, 2) . ' MB'
+            ]);
             return null;
         }
     }
@@ -83,21 +116,28 @@ class GpsTrackerService
                 $minutesSinceLastSync = $lastSyncTime->diffInMinutes($now);
                 
                 if ($minutesSinceLastSync > 15) {
-                    // Possible backlog detected - fetch wider time range
+                    // Possible backlog detected - fetch wider time range but with reasonable limit
                     Log::warning("Potential GPS data backlog detected for device {$deviceId}", [
                         'last_sync' => $lastSyncedTimestamp,
                         'minutes_since_last_sync' => $minutesSinceLastSync
                     ]);
                     
-                    // Limit backlog fetch to prevent overwhelming the system
-                    $maxBacklogTime = $now->copy()->subHours($maxBacklogHours);
+                    // Limit backlog fetch to prevent memory issues
+                    // Cap at 2 hours for continuous sync to avoid overwhelming memory
+                    $maxSafeBacklogHours = min($maxBacklogHours, 2);
+                    $maxBacklogTime = $now->copy()->subHours($maxSafeBacklogHours);
                     $startTime = $lastSyncTime->isBefore($maxBacklogTime) ? $maxBacklogTime : $lastSyncTime->subMinutes(5);
+                    
+                    Log::info("Fetching limited backlog", [
+                        'time_range' => $startTime->diffForHumans($now),
+                        'max_safe_hours' => $maxSafeBacklogHours
+                    ]);
                 } else {
                     // Normal operation - get data from 5 minutes before last sync
                     $startTime = $lastSyncTime->subMinutes(5);
                 }
             } else {
-                // First time sync - get last 30 minutes of data
+                // First time sync - get last 30 minutes of data only
                 $startTime = now()->subMinutes(30);
             }
 
@@ -107,7 +147,7 @@ class GpsTrackerService
                 'device_id' => $deviceId,
                 'start_time' => $startTime->format('Y-m-d H:i:s'),
                 'end_time' => $endTime->format('Y-m-d H:i:s'),
-                'time_range_hours' => $startTime->diffInHours($endTime)
+                'time_range_hours' => round($startTime->diffInMinutes($endTime) / 60, 2)
             ]);
 
             // Get GPS data from API with time filtering

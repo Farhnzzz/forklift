@@ -112,7 +112,11 @@ Syncing data for device: ATL001
 No new GPS data for device ATL001
 Waiting 8.99 seconds until next sync...
 ```
-
+### Large Backlog Recovery
+Jika gap > 2 jam, gunakan recovery command terpisah:
+```bash
+php artisan gps:recover-backlog --device=ATL001 --hours=24
+```
 ## Troubleshooting
 
 ### Error: Command not found
