@@ -86,6 +86,37 @@
             }
         }
         
+        /* Tooltip for status explanation */
+        .status-info {
+            position: relative;
+            display: inline-block;
+            cursor: help;
+        }
+        
+        .status-info .tooltip-text {
+            visibility: hidden;
+            width: 200px;
+            background-color: rgba(0, 0, 0, 0.9);
+            color: #fff;
+            text-align: center;
+            border-radius: 6px;
+            padding: 8px;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -100px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            font-size: 11px;
+            line-height: 1.4;
+        }
+        
+        .status-info:hover .tooltip-text {
+            visibility: visible;
+            opacity: 1;
+        }
+        
         /* Icon containers */
         .icon-container {
             background: linear-gradient(135deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.1) 100%);
@@ -313,8 +344,9 @@
                         <i class="fas fa-play-circle text-2xl"></i>
                     </div>
                 </div>
-                <div class="text-green-100 text-sm font-medium">
+                <div class="text-green-100 text-sm font-medium status-info">
                     {{ $stats['active'] }} forklifts currently in operation
+                    <span class="tooltip-text">Speed ≥ 5 km/h and data within 10 minutes</span>
                 </div>
             </div>
             
@@ -328,8 +360,9 @@
                         <i class="fas fa-pause-circle text-2xl"></i>
                     </div>
                 </div>
-                <div class="text-yellow-100 text-sm font-medium">
+                <div class="text-yellow-100 text-sm font-medium status-info">
                     {{ $stats['idle'] }} forklifts are currently idle
+                    <span class="tooltip-text">Speed < 5 km/h and data within 10 minutes</span>
                 </div>
             </div>
             
@@ -343,8 +376,9 @@
                         <i class="fas fa-stop-circle text-2xl"></i>
                     </div>
                 </div>
-                <div class="text-red-100 text-sm font-medium">
+                <div class="text-red-100 text-sm font-medium status-info">
                     {{ $stats['offline'] }} forklifts are offline
+                    <span class="tooltip-text">No GPS data received in the last 10 minutes</span>
                 </div>
             </div>
         </div>
@@ -454,7 +488,7 @@
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
                                         <div class="flex items-center">
-                                            <div class="text-sm font-bold text-gray-900 mr-2">{{ $forklift->current_speed ?? 0 }}</div>
+                                            <div class="text-sm font-bold text-gray-900 mr-2">{{ number_format($forklift->current_speed ?? 0, 1) }}</div>
                                             <div class="text-xs text-gray-500">km/h</div>
                                         </div>
                                     </td>
@@ -489,14 +523,26 @@
                             </div>
                             <div>
                                 <h2 class="text-2xl font-bold text-gray-900">Fleet Distribution by Area</h2>
-                                <p class="text-gray-600">Current location distribution of active units</p>
+                                <p class="text-gray-600">Distribution based on latest GPS location per forklift</p>
                             </div>
                         </div>
                     </div>
                     <div class="p-6">
+                        @if(count($areaDistribution) > 0)
                         <div class="chart-container h-80">
                             <canvas id="areaDistributionChart"></canvas>
                         </div>
+                        @else
+                        <div class="h-80 flex items-center justify-center">
+                            <div class="text-center">
+                                <div class="bg-gray-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+                                    <i class="fas fa-map-marked-alt text-2xl text-gray-400"></i>
+                                </div>
+                                <p class="text-gray-500 font-medium">No location data available</p>
+                                <p class="text-gray-400 text-sm mt-2">Forklifts need to send GPS data with area information</p>
+                            </div>
+                        </div>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -605,7 +651,11 @@
         
         // Enhanced Area Distribution Chart
         function initAreaDistributionChart() {
-            const ctx = document.getElementById('areaDistributionChart').getContext('2d');
+            @if(count($areaDistribution) > 0)
+            const ctx = document.getElementById('areaDistributionChart');
+            if (!ctx) return; // Exit if canvas doesn't exist
+            
+            const context = ctx.getContext('2d');
             
             const areaData = {
                 labels: [
@@ -631,7 +681,7 @@
                 }]
             };
             
-            new Chart(ctx, {
+            new Chart(context, {
                 type: 'doughnut',
                 data: areaData,
                 options: {
@@ -656,7 +706,16 @@
                             borderColor: '#fff',
                             borderWidth: 1,
                             cornerRadius: 10,
-                            displayColors: true
+                            displayColors: true,
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.label || '';
+                                    const value = context.parsed || 0;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = ((value / total) * 100).toFixed(1);
+                                    return label + ': ' + value + ' (' + percentage + '%)';
+                                }
+                            }
                         }
                     },
                     elements: {
@@ -670,6 +729,7 @@
                     }
                 }
             });
+            @endif
         }
         
         document.addEventListener('DOMContentLoaded', function() {
