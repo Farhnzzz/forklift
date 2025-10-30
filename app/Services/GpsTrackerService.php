@@ -1403,8 +1403,8 @@ class GpsTrackerService
             return 'offline';
         }
 
-        // Check if data is recent (within 5 minutes)
-        if (!$this->isDataRecent($gpsData, 5)) {
+        // Check if data is recent (within 10 minutes for consistency with dashboard)
+        if (!$this->isDataRecent($gpsData, 10)) {
             return 'offline';
         }
 

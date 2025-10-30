@@ -346,7 +346,7 @@
                 </div>
                 <div class="text-green-100 text-sm font-medium status-info">
                     {{ $stats['active'] }} forklifts currently in operation
-                    <span class="tooltip-text">Speed ≥ 5 km/h and data within 10 minutes</span>
+                    <span class="tooltip-text">Speed ≥ 0.5 km/h and data within 10 minutes</span>
                 </div>
             </div>
             
@@ -362,7 +362,7 @@
                 </div>
                 <div class="text-yellow-100 text-sm font-medium status-info">
                     {{ $stats['idle'] }} forklifts are currently idle
-                    <span class="tooltip-text">Speed < 5 km/h and data within 10 minutes</span>
+                    <span class="tooltip-text">Speed < 0.5 km/h and data within 10 minutes</span>
                 </div>
             </div>
             

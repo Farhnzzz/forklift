@@ -63,9 +63,9 @@ class FleetStatusController extends Controller
                     if ($previousLocation) {
                         $timeDiff = $previousLocation->gps_timestamp->diffInSeconds($location->gps_timestamp);
                         
-                        // Determine status based on speed of current location (>= 5 km/h = active)
+                        // Determine status based on speed of current location (>= 0.5 km/h = active)
                         $speed = $location->speed ?? 0;
-                        if ($speed >= 5) {
+                        if ($speed >= 0.5) {
                             $activeSeconds += $timeDiff;
                         } else {
                             $idleSeconds += $timeDiff;
@@ -79,7 +79,7 @@ class FleetStatusController extends Controller
             } elseif ($todayLocations->count() == 1) {
                 // Single data point - determine status based on its speed
                 $speed = $todayLocations->first()->speed ?? 0;
-                if ($speed >= 5) {
+                if ($speed >= 0.5) {
                     // Assume 8 hours active if single active reading
                     $totalActiveTime += 8;
                 } else {
@@ -93,8 +93,8 @@ class FleetStatusController extends Controller
                 // Forklift is online (has data within last 10 minutes)
                 $currentSpeed = $latestLocation->speed ?? 0;
                 
-                // Determine status based on speed: active if >= 5 km/h, idle if < 5 km/h
-                if ($currentSpeed >= 5) {
+                // Determine status based on speed: active if >= 0.5 km/h, idle if < 0.5 km/h
+                if ($currentSpeed >= 0.5) {
                     $forklift->status = 'active';
                     $stats['active']++;
                     $activeUnitsCount++;
