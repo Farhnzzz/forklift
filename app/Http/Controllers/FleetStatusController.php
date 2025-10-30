@@ -47,6 +47,48 @@ class FleetStatusController extends Controller
                 ->orderBy('gps_timestamp', 'desc')
                 ->first();
             
+            // Calculate operational time based on speed thresholds throughout the day
+            // regardless of current online/offline status
+            $todayLocations = ForkliftLocation::where('forklift_id', $forklift->id)
+                ->whereDate('gps_timestamp', today())
+                ->orderBy('gps_timestamp')
+                ->get();
+            
+            if ($todayLocations->count() > 1) {
+                $previousLocation = null;
+                $activeSeconds = 0;
+                $idleSeconds = 0;
+                
+                foreach ($todayLocations as $location) {
+                    if ($previousLocation) {
+                        $timeDiff = $previousLocation->gps_timestamp->diffInSeconds($location->gps_timestamp);
+                        
+                        // Determine status based on speed of current location (>= 5 km/h = active)
+                        $speed = $location->speed ?? 0;
+                        if ($speed >= 5) {
+                            $activeSeconds += $timeDiff;
+                        } else {
+                            $idleSeconds += $timeDiff;
+                        }
+                    }
+                    $previousLocation = $location;
+                }
+                
+                $totalActiveTime += ($activeSeconds / 3600); // Convert to hours
+                $totalIdleTime += ($idleSeconds / 3600); // Convert to hours
+            } elseif ($todayLocations->count() == 1) {
+                // Single data point - determine status based on its speed
+                $speed = $todayLocations->first()->speed ?? 0;
+                if ($speed >= 5) {
+                    // Assume 8 hours active if single active reading
+                    $totalActiveTime += 8;
+                } else {
+                    // Assume 8 hours idle if single idle reading
+                    $totalIdleTime += 8;
+                }
+            }
+            
+            // Determine current status based on latest GPS data within 10 minutes
             if ($latestLocation && $latestLocation->gps_timestamp >= $offlineThreshold) {
                 // Forklift is online (has data within last 10 minutes)
                 $currentSpeed = $latestLocation->speed ?? 0;
@@ -60,46 +102,6 @@ class FleetStatusController extends Controller
                     $forklift->status = 'idle';
                     $stats['idle']++;
                     $idleUnitsCount++;
-                }
-                
-                // Calculate operational time based on speed thresholds throughout the day
-                $todayLocations = ForkliftLocation::where('forklift_id', $forklift->id)
-                    ->whereDate('gps_timestamp', today())
-                    ->orderBy('gps_timestamp')
-                    ->get();
-                
-                if ($todayLocations->count() > 1) {
-                    $previousLocation = null;
-                    $activeSeconds = 0;
-                    $idleSeconds = 0;
-                    
-                    foreach ($todayLocations as $location) {
-                        if ($previousLocation) {
-                            $timeDiff = $previousLocation->gps_timestamp->diffInSeconds($location->gps_timestamp);
-                            
-                            // Determine status based on speed of current location (>= 5 km/h = active)
-                            $speed = $location->speed ?? 0;
-                            if ($speed >= 5) {
-                                $activeSeconds += $timeDiff;
-                            } else {
-                                $idleSeconds += $timeDiff;
-                            }
-                        }
-                        $previousLocation = $location;
-                    }
-                    
-                    $totalActiveTime += ($activeSeconds / 3600); // Convert to hours
-                    $totalIdleTime += ($idleSeconds / 3600); // Convert to hours
-                } elseif ($todayLocations->count() == 1) {
-                    // Single data point - determine status based on its speed
-                    $speed = $todayLocations->first()->speed ?? 0;
-                    if ($speed >= 5) {
-                        // Assume 8 hours active if single active reading
-                        $totalActiveTime += 8;
-                    } else {
-                        // Assume 8 hours idle if single idle reading
-                        $totalIdleTime += 8;
-                    }
                 }
             } else {
                 // No GPS data in last 10 minutes - consider offline
