@@ -14,7 +14,7 @@ class GpsTrackerService
     public function __construct()
     {
         $this->baseUrl = 'https://gpstracker.atlasdigitalize.com/api';
-        $this->timeout = 30; // 30 seconds timeout
+        $this->timeout = 120; // 120 seconds timeout (increased for slow connections)
     }
 
     /**
@@ -38,12 +38,14 @@ class GpsTrackerService
             
             // Use sink option to stream response to avoid memory issues
             // Also increase timeout for large responses
-            $response = Http::timeout(60) // Increase timeout to 60 seconds
+            $response = Http::timeout(120) // Increase timeout to 120 seconds
+                ->connectTimeout(60) // Connection timeout 60 seconds
                 ->withOptions([
                     'stream' => false, // Disable streaming for now but keep response size manageable
                     'verify' => false, // Disable SSL verification if needed
+                    'http_errors' => false, // Don't throw on HTTP errors
                 ])
-                ->retry(3, 2000) // Retry 3 times with 2 second delay
+                ->retry(3, 3000) // Retry 3 times with 3 second delay
                 ->get($url, $params);
 
             if ($response->successful()) {
@@ -1401,8 +1403,8 @@ class GpsTrackerService
             return 'offline';
         }
 
-        // Check if data is recent (within 5 minutes)
-        if (!$this->isDataRecent($gpsData, 5)) {
+        // Check if data is recent (within 10 minutes for consistency with dashboard)
+        if (!$this->isDataRecent($gpsData, 10)) {
             return 'offline';
         }
 
