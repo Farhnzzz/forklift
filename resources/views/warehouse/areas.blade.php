@@ -150,7 +150,7 @@
             display: none;
             position: absolute;
             top: 10px;
-            right: 50px;
+            left: 50px;
             z-index: 1000;
         }
 
@@ -574,7 +574,7 @@
         let map;
         let isFullscreen = false;
         let userLocationMarker = null;
-        let currentMapLayer = 'osm'; // Change default to OSM
+        let currentMapLayer = 'satellite'; // Default to satellite view
         let baseLayers = {};
         let warehousePolygonGroup = null; // Store warehouse areas for centering
         let warehouseAreasData = {}; // Store individual area polygons
@@ -647,6 +647,42 @@
         }
 
         function addCustomControls() {
+            // Layer Control - moved to top-left, above zoom controls
+            const layerControl = L.control({ position: 'topleft' });
+            layerControl.onAdd = function(map) {
+                const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
+                div.innerHTML = `
+                    <button class="custom-map-control" onclick="toggleLayerControl()" title="Change Map Layer">
+                        <i class="fas fa-layer-group"></i>
+                    </button>
+                    <div id="layer-control-container" class="layer-control-container">
+                        <h3 style="margin: 0 0 10px 0; font-size: 14px; font-weight: bold; color: #374151;">Map Layers</h3>
+                        <div class="layer-option active" onclick="changeMapLayer('satellite')">
+                            <input type="radio" name="mapLayer" value="satellite" checked>
+                            <span>Satellite</span>
+                        </div>
+                        <div class="layer-option" onclick="changeMapLayer('streets')">
+                            <input type="radio" name="mapLayer" value="streets">
+                            <span>Streets</span>
+                        </div>
+                        <div class="layer-option" onclick="changeMapLayer('hybrid')">
+                            <input type="radio" name="mapLayer" value="hybrid">
+                            <span>Hybrid</span>
+                        </div>
+                        <div class="layer-option" onclick="changeMapLayer('terrain')">
+                            <input type="radio" name="mapLayer" value="terrain">
+                            <span>Terrain</span>
+                        </div>
+                        <div class="layer-option" onclick="changeMapLayer('osm')">
+                            <input type="radio" name="mapLayer" value="osm">
+                            <span>OpenStreetMap</span>
+                        </div>
+                    </div>
+                `;
+                return div;
+            };
+            layerControl.addTo(map);
+
             // Zoom Controls
             const zoomControl = L.control({ position: 'topleft' });
             zoomControl.onAdd = function(map) {
@@ -663,43 +699,20 @@
             };
             zoomControl.addTo(map);
 
-            // Layer Control
-            const layerControl = L.control({ position: 'topright' });
-            layerControl.onAdd = function(map) {
+            // Fullscreen Control - moved to top-left, below zoom controls
+            const fullscreenControl = L.control({ position: 'topleft' });
+            fullscreenControl.onAdd = function(map) {
                 const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
                 div.innerHTML = `
-                    <button class="custom-map-control" onclick="toggleLayerControl()" title="Change Map Layer">
-                        <i class="fas fa-layer-group"></i>
+                    <button id="fullscreen-btn" class="custom-map-control" onclick="toggleFullscreen()" title="Toggle Fullscreen">
+                        <i class="fas fa-expand"></i>
                     </button>
-                    <div id="layer-control-container" class="layer-control-container">
-                        <h3 style="margin: 0 0 10px 0; font-size: 14px; font-weight: bold; color: #374151;">Map Layers</h3>
-                        <div class="layer-option" onclick="changeMapLayer('satellite')">
-                            <input type="radio" name="mapLayer" value="satellite">
-                            <span>Satellite</span>
-                        </div>
-                        <div class="layer-option" onclick="changeMapLayer('streets')">
-                            <input type="radio" name="mapLayer" value="streets">
-                            <span>Streets</span>
-                        </div>
-                        <div class="layer-option" onclick="changeMapLayer('hybrid')">
-                            <input type="radio" name="mapLayer" value="hybrid">
-                            <span>Hybrid</span>
-                        </div>
-                        <div class="layer-option" onclick="changeMapLayer('terrain')">
-                            <input type="radio" name="mapLayer" value="terrain">
-                            <span>Terrain</span>
-                        </div>
-                        <div class="layer-option active" onclick="changeMapLayer('osm')">
-                            <input type="radio" name="mapLayer" value="osm" checked>
-                            <span>OpenStreetMap</span>
-                        </div>
-                    </div>
                 `;
                 return div;
             };
-            layerControl.addTo(map);
+            fullscreenControl.addTo(map);
 
-            // Location Control
+            // Location Control - stays on top-right
             const locationControl = L.control({ position: 'topright' });
             locationControl.onAdd = function(map) {
                 const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
@@ -712,20 +725,7 @@
             };
             locationControl.addTo(map);
 
-            // Fullscreen Control
-            const fullscreenControl = L.control({ position: 'topright' });
-            fullscreenControl.onAdd = function(map) {
-                const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
-                div.innerHTML = `
-                    <button id="fullscreen-btn" class="custom-map-control" onclick="toggleFullscreen()" title="Toggle Fullscreen">
-                        <i class="fas fa-expand"></i>
-                    </button>
-                `;
-                return div;
-            };
-            fullscreenControl.addTo(map);
-
-            // Center on Warehouse Areas Control with Dropdown
+            // Center on Warehouse Areas Control with Dropdown - stays on top-right
             const centerControl = L.control({ position: 'topright' });
             centerControl.onAdd = function(map) {
                 const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
@@ -1135,7 +1135,7 @@
                 initializeBaseLayers();
                 console.log('Base layers initialized');
                 
-                baseLayers.osm.addTo(map); // Change default to OSM which is more reliable
+                baseLayers.satellite.addTo(map); // Default to satellite view
                 console.log('OSM layer added to map');
                 
                 addCustomControls();
