@@ -1332,6 +1332,31 @@ class ForkliftController extends Controller
             $previousPoint = $location;
         }
 
+        // For multi-day, enhance polyline_by_day with additional info (lat, lng, address, speed)
+        if ($isMultiDay && !empty($polylineByDay)) {
+            foreach ($polylineByDay as $dayKey => &$dayData) {
+                // Get the last location for this day to get end point info
+                $dayLocations = $locations->filter(function($location) use ($dayKey) {
+                    return Carbon::parse($location->gps_timestamp)->format('Y-m-d') === $dayKey;
+                })->sortBy('gps_timestamp');
+
+                if ($dayLocations->isNotEmpty()) {
+                    $lastLocation = $dayLocations->last();
+                    $areaName = $lastLocation->area ? $lastLocation->area->name : $this->determineAreaForPoint($lastLocation->latitude, $lastLocation->longitude);
+
+                    $dayData = [
+                        'coordinates' => $dayData,
+                        'end_point' => [
+                            'latitude' => (float) $lastLocation->latitude,
+                            'longitude' => (float) $lastLocation->longitude,
+                            'address' => $areaName,
+                            'speed' => (float) $lastLocation->speed
+                        ]
+                    ];
+                }
+            }
+        }
+
         // Calculate total stops using movement gap method (consistent with overview)
         $totalStops = $this->calculateStopsByMovementGapForLocations($locations);
 
