@@ -1972,11 +1972,12 @@
                                         <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
                                         <h4 class="font-bold text-lg mb-2">${dayLabel}</h4>
                                         <div class="space-y-1 text-sm">
+                                            <div><strong>Forklift:</strong> ${activeForkliftId || 'N/A'}</div>
                                             <div><strong>Area:</strong> ${data.warehouse_filter}</div>
-                                            <div><strong>Data Points:</strong> ${dayData.coordinates.length}</div>
+                                            <div><strong>Tracking Points:</strong> ${dayData.coordinates.length}</div>
+                                            <div><strong>End Location:</strong> ${dayData.end_point ? dayData.end_point.address : 'Unknown'}</div>
                                             <div><strong>Latitude:</strong> ${dayData.end_point ? dayData.end_point.latitude.toFixed(6) : 'N/A'}</div>
                                             <div><strong>Longitude:</strong> ${dayData.end_point ? dayData.end_point.longitude.toFixed(6) : 'N/A'}</div>
-                                            <div><strong>Address:</strong> ${dayData.end_point ? dayData.end_point.address : 'Unknown'}</div>
                                             <div><strong>Speed:</strong> ${dayData.end_point ? dayData.end_point.speed.toFixed(1) + ' km/h' : '0.0 km/h'}</div>
                                             <div class="flex items-center mt-2">
                                                 <div class="w-4 h-4 rounded mr-2" style="background-color: ${color}"></div>
