@@ -30,7 +30,7 @@
         }
         
         #map {
-            height: 55vh;
+            height: 54vh;
             min-height: 200px;
             z-index: 1;
             border-radius: 0.75rem;
@@ -143,6 +143,12 @@
             transition: all 0.3s ease;
             box-shadow: 0 2px 8px rgba(234, 179, 8, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.3);
             min-height: 6px !important;
+        }
+
+        /* Speed indicator turns red when at maximum speed (100% width) */
+        .speed-bar[style*="width: 100%"] {
+            background: linear-gradient(90deg, #dc2626 0%, #ef4444 50%, #f87171 100%) !important;
+            box-shadow: 0 2px 8px rgba(220, 38, 38, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.3) !important;
         }
 
         /* Enhanced stops indicator */
@@ -562,7 +568,7 @@
             display: none;
             position: absolute;
             top: 10px;
-            right: 50px;
+            left: 50px;
             z-index: 1000;
         }
 
@@ -1217,9 +1223,6 @@
                             <div class="flex justify-between items-center">
                                 <span class="text-orange-100 text-xs">Duration</span>
                                 <span id="stops-duration" class="text-xs font-semibold">0h</span>
-                            </div>
-                            <div class="w-full bg-orange-900 bg-opacity-40 rounded-full h-2 mt-2 shadow-inner">
-                                <div id="stops-indicator" class="stops-bar rounded-full h-2" style="width: 0%"></div>
                             </div>
                         </div>
                     </div>
@@ -1943,34 +1946,38 @@
                     const allDayPolylines = []; // Array to store all polylines for bounds fitting
                     
                     sortedDays.forEach(dayKey => {
-                        const dayCoordinates = data.polyline_by_day[dayKey];
-                        if (dayCoordinates && dayCoordinates.length > 0) {
+                        const dayData = data.polyline_by_day[dayKey];
+                        if (dayData && dayData.coordinates && dayData.coordinates.length > 0) {
                             const color = dayColors[dayIndex % dayColors.length];
                             const dayDate = new Date(dayKey);
-                            const dayLabel = dayDate.toLocaleDateString('id-ID', { 
-                                weekday: 'short', 
-                                day: 'numeric', 
-                                month: 'short' 
-                            });
+                            const day = dayDate.toLocaleDateString('en-US', { weekday: 'long' });
+                            const month = dayDate.toLocaleDateString('en-US', { month: 'long' });
+                            const dayNum = dayDate.getDate();
+                            const year = dayDate.getFullYear();
+                            const dayLabel = `${day}, ${dayNum} ${month} ${year}`;
                             
                             // For multi-day view, create ONE polyline per day without splitting
                             // This ensures each day's journey is completely separate
-                            if (dayCoordinates.length >= 2) { // Need at least 2 points to draw a line
-                                const polyline = L.polyline(dayCoordinates, {
+                            if (dayData.coordinates.length >= 2) { // Need at least 2 points to draw a line
+                                const polyline = L.polyline(dayData.coordinates, {
                                     color: color,
                                     weight: 4,
                                     opacity: 0.8,
                                     smoothFactor: 2
                                 }).addTo(map);
                                 
-                                // Add popup with day-specific journey info
+                                // Add popup with day-specific journey info including end point details
                                 polyline.bindPopup(`
                                     <div class="p-3">
-                                        <h4 class="font-bold text-lg mb-2">🚛 Journey Path - ${dayLabel}</h4>
+                                        <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
+                                        <h4 class="font-bold text-lg mb-2">${dayLabel}</h4>
                                         <div class="space-y-1 text-sm">
                                             <div><strong>Area:</strong> ${data.warehouse_filter}</div>
-                                            <div><strong>Day:</strong> ${dayLabel}</div>
-                                            <div><strong>Points:</strong> ${dayCoordinates.length}</div>
+                                            <div><strong>Data Points:</strong> ${dayData.coordinates.length}</div>
+                                            <div><strong>Latitude:</strong> ${dayData.end_point ? dayData.end_point.latitude.toFixed(6) : 'N/A'}</div>
+                                            <div><strong>Longitude:</strong> ${dayData.end_point ? dayData.end_point.longitude.toFixed(6) : 'N/A'}</div>
+                                            <div><strong>Address:</strong> ${dayData.end_point ? dayData.end_point.address : 'Unknown'}</div>
+                                            <div><strong>Speed:</strong> ${dayData.end_point ? dayData.end_point.speed.toFixed(1) + ' km/h' : '0.0 km/h'}</div>
                                             <div class="flex items-center mt-2">
                                                 <div class="w-4 h-4 rounded mr-2" style="background-color: ${color}"></div>
                                                 <span class="text-xs">Day ${dayIndex + 1} Color</span>
@@ -1983,9 +1990,9 @@
                                 forkliftPaths[`filtered-day-${dayIndex}`] = polyline;
                                 allDayPolylines.push(polyline);
                                 
-                                console.log(`📍 Day ${dayIndex + 1} (${dayLabel}): Created separate polyline with ${dayCoordinates.length} points, color: ${color}`);
+                                console.log(`📍 Day ${dayIndex + 1} (${dayLabel}): Created separate polyline with ${dayData.coordinates.length} points, color: ${color}`);
                             } else {
-                                console.log(`⚠️ Day ${dayIndex + 1} (${dayLabel}): Not enough points (${dayCoordinates.length}) to create polyline`);
+                                console.log(`⚠️ Day ${dayIndex + 1} (${dayLabel}): Not enough points (${dayData.coordinates.length}) to create polyline`);
                             }
                             
                             dayIndex++;
@@ -2032,8 +2039,8 @@
                                     <div class="space-y-1 text-sm">
                                         <div><strong>Area:</strong> ${data.warehouse_filter}</div>
                                         <div><strong>Segment:</strong> ${segmentIndex + 1} of ${segments.length}</div>
-                                        <div><strong>Points:</strong> ${segment.length}</div>
-                                        <div><strong>Distance:</strong> ${data.journey.total_distance} km</div>
+                                        <div><strong>Data Points:</strong> ${segment.length}</div>
+                                        <!--<div><strong>Distance:</strong> ${data.journey.total_distance} km</div>-->
                                         <div><strong>Duration:</strong> ${data.journey.total_time}</div>
                                     </div>
                                 </div>
@@ -2138,30 +2145,20 @@
             // Update sidebar Total Stops widget
             const sidebarTotalStopsElement = document.getElementById('sidebar-total-stops');
             const stopsDurationElement = document.getElementById('stops-duration');
-            const stopsIndicatorElement = document.getElementById('stops-indicator');
             
             if (sidebarTotalStopsElement) {
                 sidebarTotalStopsElement.textContent = data.total_stops || '0';
             }
             
-            let stopsDurationHours = 0;
             if (stopsDurationElement) {
                 // Use actual calculated stops duration from backend
                 if (data.stops_duration) {
                     stopsDurationElement.textContent = data.stops_duration;
-                    // Extract hours from duration string (e.g., "9.5h" -> 9.5)
-                    stopsDurationHours = parseFloat(data.stops_duration.replace('h', '')) || 0;
                 } else {
                     // Fallback: more realistic estimation (2 minutes per stop average)
                     const estimatedHours = Math.round(((data.total_stops || 0) * 2) / 60 * 100) / 100;
                     stopsDurationElement.textContent = `${estimatedHours}h`;
-                    stopsDurationHours = estimatedHours;
                 }
-            }
-            if (stopsIndicatorElement) {
-                // Calculate stops percentage based on DURATION (max 10 hours for scale)
-                const stopsPercent = Math.min((stopsDurationHours / 10) * 100, 100);
-                stopsIndicatorElement.style.width = `${stopsPercent}%`;
             }
             
             console.log(`✅ Updated area widgets - Area: ${displayAreaName}, Stops: ${data.total_stops}, Points: ${data.journey.points_count}, Time: ${data.journey.total_time}`);
@@ -2895,30 +2892,20 @@
                 // Update Total Stops widget with today's data
                 const sidebarTotalStopsElement = document.getElementById('sidebar-total-stops');
                 const stopsDurationElement = document.getElementById('stops-duration');
-                const stopsIndicatorElement = document.getElementById('stops-indicator');
                 
                 if (sidebarTotalStopsElement) {
                     sidebarTotalStopsElement.textContent = overview.total_stops || '0';
                 }
                 
-                let stopsDurationHours = 0;
                 if (stopsDurationElement) {
                     // Use actual calculated stops duration from backend
                     if (overview.stops_duration) {
                         stopsDurationElement.textContent = overview.stops_duration;
-                        // Extract hours from duration string (e.g., "9.5h" -> 9.5)
-                        stopsDurationHours = parseFloat(overview.stops_duration.replace('h', '')) || 0;
                     } else {
                         // Fallback: more realistic estimation (2 minutes per stop average)
                         const estimatedHours = Math.round(((overview.total_stops || 0) * 2) / 60 * 100) / 100;
                         stopsDurationElement.textContent = `${estimatedHours}h`;
-                        stopsDurationHours = estimatedHours;
                     }
-                }
-                if (stopsIndicatorElement) {
-                    // Calculate stops percentage based on DURATION (max 10 hours for scale)
-                    const stopsPercent = Math.min((stopsDurationHours / 10) * 100, 100);
-                    stopsIndicatorElement.style.width = `${stopsPercent}%`;
                 }
                 
                 console.log(`✅ Updated dashboard stats - Active forklifts: ${overview.active_forklifts}, Total stops: ${overview.total_stops}`);
@@ -3001,24 +2988,8 @@
         }
 
         function addCustomControls() {
-            // Zoom Controls
-            const zoomControl = L.control({ position: 'topleft' });
-            zoomControl.onAdd = function(map) {
-                const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
-                div.innerHTML = `
-                    <button class="custom-map-control" onclick="map.zoomIn()" title="Zoom In">
-                        <i class="fas fa-plus"></i>
-                    </button>
-                    <button class="custom-map-control" onclick="map.zoomOut()" title="Zoom Out">
-                        <i class="fas fa-minus"></i>
-                    </button>
-                `;
-                return div;
-            };
-            zoomControl.addTo(map);
-
-            // Layer Control
-            const layerControl = L.control({ position: 'topright' });
+            // Layer Control - moved to top-left, above zoom controls
+            const layerControl = L.control({ position: 'topleft' });
             layerControl.onAdd = function(map) {
                 const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
                 div.innerHTML = `
@@ -3053,7 +3024,36 @@
             };
             layerControl.addTo(map);
 
-            // Location Control
+            // Zoom Controls
+            const zoomControl = L.control({ position: 'topleft' });
+            zoomControl.onAdd = function(map) {
+                const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
+                div.innerHTML = `
+                    <button class="custom-map-control" onclick="map.zoomIn()" title="Zoom In">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                    <button class="custom-map-control" onclick="map.zoomOut()" title="Zoom Out">
+                        <i class="fas fa-minus"></i>
+                    </button>
+                `;
+                return div;
+            };
+            zoomControl.addTo(map);
+
+            // Fullscreen Control - moved to top-left, below zoom controls
+            const fullscreenControl = L.control({ position: 'topleft' });
+            fullscreenControl.onAdd = function(map) {
+                const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
+                div.innerHTML = `
+                    <button id="fullscreen-btn" class="custom-map-control" onclick="toggleFullscreen()" title="Toggle Fullscreen">
+                        <i class="fas fa-expand"></i>
+                    </button>
+                `;
+                return div;
+            };
+            fullscreenControl.addTo(map);
+
+            // Location Control - stays on top-right
             const locationControl = L.control({ position: 'topright' });
             locationControl.onAdd = function(map) {
                 const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
@@ -3066,20 +3066,7 @@
             };
             locationControl.addTo(map);
 
-            // Fullscreen Control
-            const fullscreenControl = L.control({ position: 'topright' });
-            fullscreenControl.onAdd = function(map) {
-                const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
-                div.innerHTML = `
-                    <button id="fullscreen-btn" class="custom-map-control" onclick="toggleFullscreen()" title="Toggle Fullscreen">
-                        <i class="fas fa-expand"></i>
-                    </button>
-                `;
-                return div;
-            };
-            fullscreenControl.addTo(map);
-
-            // Center on Forklift Control
+            // Center on Forklift Control - stays on top-right
             const centerControl = L.control({ position: 'topright' });
             centerControl.onAdd = function(map) {
                 const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
