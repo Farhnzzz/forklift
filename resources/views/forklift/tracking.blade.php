@@ -2037,12 +2037,18 @@
                             polyline.bindPopup(`
                                 <div class="p-3">
                                     <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
+                                    <h4 class="font-bold text-lg mb-2">${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</h4>
                                     <div class="space-y-1 text-sm">
+                                        <div><strong>Forklift:</strong> ${activeForkliftId || 'N/A'}</div>
                                         <div><strong>Area:</strong> ${data.warehouse_filter}</div>
-                                        <div><strong>Segment:</strong> ${segmentIndex + 1} of ${segments.length}</div>
-                                        <div><strong>Data Points:</strong> ${segment.length}</div>
-                                        <!--<div><strong>Distance:</strong> ${data.journey.total_distance} km</div>-->
-                                        <div><strong>Duration:</strong> ${data.journey.total_time}</div>
+                                        <div><strong>Tracking Points:</strong> ${segment.length}</div>
+                                        <div><strong>Latitude:</strong> ${segment.length > 0 ? segment[segment.length - 1][0].toFixed(6) : 'N/A'}</div>
+                                        <div><strong>Longitude:</strong> ${segment.length > 0 ? segment[segment.length - 1][1].toFixed(6) : 'N/A'}</div>
+                                        <div><strong>Duration:</strong> ${data.journey.total_time || 'N/A'}</div>
+                                        <div class="flex items-center mt-2">
+                                            <div class="w-4 h-4 rounded mr-2" style="background-color: #FF6B35"></div>
+                                            <span class="text-xs">Segment ${segmentIndex + 1}</span>
+                                        </div>
                                     </div>
                                 </div>
                             `);
