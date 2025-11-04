@@ -507,6 +507,156 @@
             }
         }
 
+        /* Segment Popup Styling */
+        .segment-popup .leaflet-popup-content-wrapper {
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+        }
+        
+        .segment-popup .leaflet-popup-content {
+            margin: 0;
+            min-width: 300px;
+        }
+        
+        /* Isolated Point Popup Styling */
+        .isolated-point-popup .leaflet-popup-content-wrapper {
+            border-radius: 8px;
+            box-shadow: 0 6px 24px rgba(255, 107, 107, 0.3);
+            border: 2px solid #FF6B6B;
+        }
+        
+        .isolated-point-popup .leaflet-popup-content {
+            margin: 0;
+        }
+        
+        .isolated-point-popup .leaflet-popup-tip {
+            border-top-color: #FF6B6B !important;
+        }
+        
+        /* Segment List Panel Styling */
+        .segment-list-panel {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            padding: 16px;
+            max-width: 300px;
+            max-height: 400px;
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+            border: 2px solid rgba(59, 130, 246, 0.3);
+        }
+        
+        .segment-list-panel.show {
+            display: block;
+            animation: slideInRight 0.3s ease-out;
+        }
+        
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateX(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        
+        .segment-list-panel h3 {
+            margin: 0 0 12px 0;
+            font-size: 16px;
+            font-weight: bold;
+            color: #1f2937;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #e5e7eb;
+            padding-bottom: 8px;
+        }
+        
+        .segment-list-panel .close-btn {
+            cursor: pointer;
+            color: #6b7280;
+            transition: color 0.2s;
+            font-size: 20px;
+            line-height: 1;
+        }
+        
+        .segment-list-panel .close-btn:hover {
+            color: #ef4444;
+        }
+        
+        .segment-list-panel ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        
+        .segment-list-panel li {
+            cursor: pointer;
+            padding: 12px;
+            margin: 6px 0;
+            border-radius: 8px;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+            background: #f9fafb;
+        }
+        
+        .segment-list-panel li:hover {
+            background: #eff6ff;
+            border-color: #3b82f6;
+            transform: translateX(4px);
+        }
+        
+        .segment-list-panel li.active {
+            background: #dbeafe;
+            border-color: #2563eb;
+            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.2);
+        }
+        
+        /* Segment list scrollbar */
+        .segment-list-panel::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .segment-list-panel::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 3px;
+        }
+        
+        .segment-list-panel::-webkit-scrollbar-thumb {
+            background: #3b82f6;
+            border-radius: 3px;
+        }
+        
+        .segment-list-panel::-webkit-scrollbar-thumb:hover {
+            background: #2563eb;
+        }
+        
+        /* Mobile responsive for segment panel */
+        @media (max-width: 768px) {
+            .segment-list-panel {
+                left: 10px;
+                right: 10px;
+                bottom: 10px;
+                max-width: calc(100% - 20px);
+                max-height: 40vh;
+            }
+        }
+        
+        /* Adjust position to avoid map controls on desktop */
+        @media (min-width: 769px) {
+            .segment-list-panel {
+                right: 80px; /* Space for map controls on the right */
+                bottom: 20px;
+            }
+        }
+
         /* Custom Map Controls Styling */
         .leaflet-control-custom {
             display: flex;
@@ -1200,8 +1350,8 @@
                                 <span class="text-purple-100 text-xs">Time</span>
                                 <span id="time-in-area" class="text-xs font-bold text-yellow-200">00:12:45</span>
                             </div>
-                            <div class="flex justify-between items-center">
-                                <span class="text-purple-100 text-xs">Data Points</span>
+                            <div class="flex justify-between items-center" title="Total GPS location records from database">
+                                <span class="text-purple-100 text-xs">GPS Records</span>
                                 <span id="journey-points" class="text-xs font-bold text-yellow-200">0</span>
                             </div>
                         </div>
@@ -1316,6 +1466,17 @@
                     </div>
                     <div class="map-container" style="position: relative;">
                         <div id="map"></div>
+                        
+                        <!-- Segment List Panel (Outside Popup) -->
+                        <div id="segment-list-panel" class="segment-list-panel">
+                            <h3>
+                                <span>📍 Journey Segments</span>
+                                <span class="close-btn" onclick="toggleSegmentPanel()">&times;</span>
+                            </h3>
+                            <ul id="segment-list-items">
+                                <!-- Segments will be dynamically added here -->
+                            </ul>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -2014,7 +2175,7 @@
                     }
                     
                 } else {
-                    // Single day or fallback: Create polyline(s) with default color
+                    // Single day or fallback: Create polyline(s) with different colors per segment
                     console.log('📍 Creating single-day polyline (fallback)');
                     console.log('📊 Single day data:', data.polyline);
                     
@@ -2022,42 +2183,107 @@
                     const segments = splitIntoSegments(data.polyline, 0.01); // 0.01 degree threshold (~1.1km)
                     console.log(`📍 Single day: ${data.polyline.length} points split into ${segments.length} segments`);
                     
+                    // Define colors for different segments
+                    const segmentColors = [
+                        '#FF6B35', // Orange (Segment 1)
+                        '#4ECDC4', // Turquoise (Segment 2)
+                        '#FFE66D', // Yellow (Segment 3)
+                        '#A8E6CF', // Mint Green (Segment 4)
+                        '#FF8B94', // Pink (Segment 5)
+                        '#95E1D3', // Aqua (Segment 6)
+                        '#F38181', // Coral (Segment 7)
+                        '#AA96DA', // Purple (Segment 8)
+                        '#FCBAD3', // Light Pink (Segment 9)
+                        '#FFFFD2'  // Light Yellow (Segment 10)
+                    ];
+                    
                     const allPolylines = [];
+                    
+                    // Get date from filtered data - use actual_date if available (date with actual data)
+                    let displayDate = data.actual_date || data.start_date || data.end_date || new Date().toISOString().split('T')[0];
+                    let formattedDate = 'N/A';
+                    
+                    if (displayDate) {
+                        // Parse date string properly to avoid timezone issues
+                        const [year, month, day] = displayDate.split('-');
+                        const dateObj = new Date(year, month - 1, day);
+                        formattedDate = dateObj.toLocaleDateString('en-US', { 
+                            weekday: 'long', 
+                            year: 'numeric', 
+                            month: 'long', 
+                            day: 'numeric' 
+                        });
+                    }
+                    
+                    // Store segments globally for click-to-center functionality
+                    globalSegments = segments.filter(s => s.length >= 2);
+                    
+                    // Store segment colors globally
+                    window.segmentColors = segmentColors;
                     
                     segments.forEach((segment, segmentIndex) => {
                         if (segment.length >= 2) { // Need at least 2 points to draw a line
+                            // Get color for this segment (cycle through colors if more segments than colors)
+                            const segmentColor = segmentColors[segmentIndex % segmentColors.length];
+                            
                             const polyline = L.polyline(segment, {
-                                color: '#FF6B35',
+                                color: segmentColor,
                                 weight: 4,
                                 opacity: 0.8,
                                 smoothFactor: 2
                             }).addTo(map);
                             
-                            // Add popup with journey info
+                            // Calculate total points in all segments
+                            const totalPointsInSegments = segments.filter(s => s.length >= 2).reduce((sum, seg) => sum + seg.length, 0);
+                            const totalDatabaseRecords = data.journey.points_count || data.polyline.length;
+                            const skippedPoints = totalDatabaseRecords - totalPointsInSegments;
+                            
+                            // Determine area based on GPS coordinates for this segment
+                            const segmentLat = segment.length > 0 ? segment[segment.length - 1][0] : null;
+                            const segmentLng = segment.length > 0 ? segment[segment.length - 1][1] : null;
+                            const segmentArea = (segmentLat && segmentLng) ? determineAreaForPoint(segmentLat, segmentLng) : 'N/A';
+                            const areaColor = segmentArea === 'Unknown' ? '#ef4444' : '#22c55e';
+                            const areaWeight = segmentArea === 'Unknown' ? 'bold' : 'normal';
+                            
+                            // Add popup with journey info (without segment list)
                             polyline.bindPopup(`
                                 <div class="p-3">
                                     <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
-                                    <h4 class="font-bold text-lg mb-2">${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</h4>
+                                    <h4 class="font-bold text-lg mb-2">${formattedDate}</h4>
                                     <div class="space-y-1 text-sm">
                                         <div><strong>Forklift:</strong> ${activeForkliftId || 'N/A'}</div>
-                                        <div><strong>Area:</strong> ${data.warehouse_filter}</div>
-                                        <div><strong>Tracking Points:</strong> ${segment.length}</div>
+                                        <div><strong>Area:</strong> <span style="color: ${areaColor}; font-weight: ${areaWeight};">${segmentArea}</span></div>
+                                        <div><strong>Total Segments:</strong> ${segments.filter(s => s.length >= 2).length}</div>
+                                        <div><strong>Current Segment:</strong> ${segmentIndex + 1}</div>
+                                        <div><strong>Points in This Segment:</strong> ${segment.length}</div>
+                                        <div><strong>Database Records:</strong> ${totalDatabaseRecords}</div>
+                                        <div><strong>Visible on Map:</strong> ${totalPointsInSegments} ${skippedPoints > 0 ? `<span class="text-orange-600">(${skippedPoints} isolated)</span>` : ''}</div>
                                         <div><strong>Latitude:</strong> ${segment.length > 0 ? segment[segment.length - 1][0].toFixed(6) : 'N/A'}</div>
                                         <div><strong>Longitude:</strong> ${segment.length > 0 ? segment[segment.length - 1][1].toFixed(6) : 'N/A'}</div>
                                         <div><strong>Duration:</strong> ${data.journey.total_time || 'N/A'}</div>
                                         <div class="flex items-center mt-2">
-                                            <div class="w-4 h-4 rounded mr-2" style="background-color: #FF6B35"></div>
-                                            <span class="text-xs">Segment ${segmentIndex + 1}</span>
+                                            <div class="w-4 h-4 rounded mr-2" style="background-color: ${segmentColor}; border: 2px solid white;"></div>
+                                            <span class="text-xs">Current Segment Color</span>
                                         </div>
                                     </div>
                                 </div>
-                            `);
+                            `, {
+                                maxWidth: 380,
+                                className: 'segment-popup'
+                            });
+                            
+                            console.log(`📍 Segment ${segmentIndex + 1}: Created polyline with ${segment.length} points, color: ${segmentColor}`);
                             
                             // Store reference for cleanup with segment-specific key
                             forkliftPaths[`filtered-segment-${segmentIndex}`] = polyline;
                             allPolylines.push(polyline);
                         }
                     });
+                    
+                    // Show segment list panel with segments
+                    if (segments.filter(s => s.length >= 2).length > 1) {
+                        showSegmentListPanel(segments, segmentColors, formattedDate);
+                    }
                     
                     // Fit map to all polylines bounds
                     if (allPolylines.length > 0) {
@@ -2071,6 +2297,22 @@
                             map.fitBounds(bounds, { padding: [50, 50] });
                         }
                     }
+                    
+                    // Log data points analysis
+                    const totalPointsInSegments = segments.filter(s => s.length >= 2).reduce((sum, seg) => sum + seg.length, 0);
+                    const totalRawPoints = data.polyline.length;
+                    const totalDataPoints = data.journey.points_count;
+                    
+                    console.log(`📊 Data Points Analysis:
+                        - Raw polyline points: ${totalRawPoints}
+                        - Points in valid segments: ${totalPointsInSegments}
+                        - Database points count: ${totalDataPoints}
+                        - Difference: ${totalDataPoints - totalPointsInSegments}
+                        - Segments created: ${segments.filter(s => s.length >= 2).length}
+                        - Points not in segments: ${totalRawPoints - totalPointsInSegments} (likely isolated points)`);
+                    
+                    // Display isolated points as markers
+                    displayIsolatedPoints(data.polyline, segments, formattedDate);
                 }
             }
             
@@ -2137,9 +2379,18 @@
             // Determine the correct area name to display
             let displayAreaName;
             if (data.warehouse_filter === 'all') {
-                displayAreaName = 'All Areas';
+                // When filter is "all", show the actual area from GPS data
+                if (data.area_info && data.area_info.length > 0) {
+                    // Get the area with most time spent or first area
+                    const primaryArea = data.area_info.reduce((max, area) => 
+                        (area.time_spent || 0) > (max.time_spent || 0) ? area : max
+                    , data.area_info[0]);
+                    displayAreaName = primaryArea.area_name || 'Unknown';
+                } else {
+                    displayAreaName = 'Unknown';
+                }
             } else {
-                // For specific warehouse, show warehouse name
+                // For specific warehouse filter, show warehouse name
                 displayAreaName = data.warehouse_filter;
             }
             
@@ -2213,7 +2464,25 @@
             });
             forkliftPaths = {};
             
-            console.log(`✅ Cleared ${pathCount} polyline paths`);
+            // Clear isolated point markers
+            isolatedPointMarkers.forEach(marker => {
+                if (map.hasLayer(marker)) {
+                    map.removeLayer(marker);
+                }
+            });
+            isolatedPointMarkers = [];
+            
+            // Hide segment list panel
+            const panel = document.getElementById('segment-list-panel');
+            if (panel) {
+                panel.classList.remove('show');
+            }
+            
+            // Clear global segments
+            globalSegments = [];
+            currentActiveSegment = null;
+            
+            console.log(`✅ Cleared ${pathCount} polyline paths and hidden segment panel`);
         }
 
         // Function to clear tracking cache for fresh data
@@ -3409,6 +3678,241 @@
             // Historical paths for other dates will be loaded when user applies filters
             console.log('🚀 Starting in real-time mode - showing current day data with paths');
         });
+
+        /**
+         * Store segments globally for centering functionality
+         */
+        let globalSegments = [];
+        let currentActiveSegment = null;
+        let isolatedPointMarkers = []; // Store isolated point markers
+        
+        /**
+         * Determine which area a GPS point belongs to by checking warehouse polygons
+         */
+        function determineAreaForPoint(latitude, longitude) {
+            let areaName = 'Unknown';
+            
+            if (warehouseLayer) {
+                warehouseLayer.eachLayer(function(layer) {
+                    if (layer.feature && layer.feature.geometry) {
+                        // Check if point is inside this polygon using ray casting
+                        const latLng = L.latLng(latitude, longitude);
+                        if (isPointInPolygon(latLng, layer.feature.geometry.coordinates[0])) {
+                            areaName = layer.feature.properties.name;
+                            return false; // Break loop
+                        }
+                    }
+                });
+            }
+            
+            return areaName;
+        }
+        
+        /**
+         * Ray casting algorithm to check if point is inside polygon
+         */
+        function isPointInPolygon(latLng, polygon) {
+            const x = latLng.lng;
+            const y = latLng.lat;
+            let inside = false;
+            
+            for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+                const xi = polygon[i][0];
+                const yi = polygon[i][1];
+                const xj = polygon[j][0];
+                const yj = polygon[j][1];
+                
+                const intersect = ((yi > y) !== (yj > y)) && 
+                    (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
+                if (intersect) inside = !inside;
+            }
+            
+            return inside;
+        }
+        
+        /**
+         * Display isolated points (points not in any segment) as markers
+         */
+        function displayIsolatedPoints(allPoints, segments, dateLabel) {
+            // Clear previous isolated point markers
+            isolatedPointMarkers.forEach(marker => {
+                if (map.hasLayer(marker)) {
+                    map.removeLayer(marker);
+                }
+            });
+            isolatedPointMarkers = [];
+            
+            // Get all points that are in segments
+            const pointsInSegments = new Set();
+            segments.forEach(segment => {
+                segment.forEach(point => {
+                    const key = `${point[0]},${point[1]}`;
+                    pointsInSegments.add(key);
+                });
+            });
+            
+            // Find isolated points
+            const isolatedPoints = allPoints.filter(point => {
+                const key = `${point[0]},${point[1]}`;
+                return !pointsInSegments.has(key);
+            });
+            
+            console.log(`🔍 Found ${isolatedPoints.length} isolated points`);
+            
+            // Display each isolated point as a small marker
+            isolatedPoints.forEach((point, index) => {
+                // Determine area for this point
+                const pointArea = determineAreaForPoint(point[0], point[1]);
+                
+                const marker = L.circleMarker([point[0], point[1]], {
+                    radius: 5,
+                    fillColor: '#FF6B6B',
+                    color: '#ffffff',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.8
+                }).addTo(map);
+                
+                // Add popup with info including area determination
+                marker.bindPopup(`
+                    <div class="p-2">
+                        <h4 class="font-bold text-sm mb-1 text-orange-600">⚠️ Isolated Point</h4>
+                        <div class="text-xs space-y-1">
+                            <div><strong>Date:</strong> ${dateLabel}</div>
+                            <div><strong>Area:</strong> <span class="${pointArea === 'Unknown' ? 'text-red-600 font-semibold' : 'text-green-600 font-semibold'}">${pointArea}</span></div>
+                            <div><strong>Latitude:</strong> ${point[0].toFixed(6)}</div>
+                            <div><strong>Longitude:</strong> ${point[1].toFixed(6)}</div>
+                            <div class="text-gray-600 italic mt-2">${pointArea === 'Unknown' ? 'Outside any defined area' : 'Point too far from cluster'}</div>
+                        </div>
+                    </div>
+                `, {
+                    maxWidth: 270,
+                    className: 'isolated-point-popup'
+                });
+                
+                isolatedPointMarkers.push(marker);
+            });
+            
+            if (isolatedPoints.length > 0) {
+                console.log(`✅ Displayed ${isolatedPoints.length} isolated points as red markers`);
+            }
+        }
+        
+        /**
+         * Show segment list panel
+         */
+        function showSegmentListPanel(segments, colors, dateLabel) {
+            const panel = document.getElementById('segment-list-panel');
+            const listContainer = document.getElementById('segment-list-items');
+            
+            if (!panel || !listContainer) return;
+            
+            // Clear existing list
+            listContainer.innerHTML = '';
+            
+            // Calculate total points
+            const visiblePoints = segments.filter(s => s.length >= 2).reduce((sum, seg) => sum + seg.length, 0);
+            const totalSegments = segments.filter(s => s.length >= 2).length;
+            const isolatedCount = isolatedPointMarkers.length;
+            
+            // Add date info
+            const dateInfo = document.createElement('div');
+            dateInfo.className = 'text-sm text-gray-600 mb-3 pb-2 border-b border-gray-200';
+            dateInfo.innerHTML = `
+                <div><strong>📅 Date:</strong> ${dateLabel}</div>
+                <div class="text-xs mt-1 text-gray-500">
+                    <strong>Visible Points:</strong> ${visiblePoints} in ${totalSegments} segment${totalSegments > 1 ? 's' : ''}
+                    ${isolatedCount > 0 ? `<br><span class="text-orange-600">⚠️ ${isolatedCount} isolated point${isolatedCount > 1 ? 's' : ''}</span>` : ''}
+                </div>
+            `;
+            listContainer.appendChild(dateInfo);
+            
+            // Create list items for each segment
+            segments.forEach((seg, idx) => {
+                if (seg.length >= 2) {
+                    const color = colors[idx % colors.length];
+                    const li = document.createElement('li');
+                    li.setAttribute('data-segment-index', idx);
+                    li.onclick = function() { centerOnSegment(idx); };
+                    
+                    li.innerHTML = `
+                        <div style="display: flex; align-items: center; justify-content: space-between;">
+                            <div style="display: flex; align-items: center;">
+                                <div style="width: 16px; height: 16px; background-color: ${color}; border: 2px solid white; box-shadow: 0 0 4px rgba(0,0,0,0.3); border-radius: 4px; margin-right: 8px;"></div>
+                                <span style="font-weight: 600; color: #1f2937; font-size: 14px;">Segment ${idx + 1}</span>
+                            </div>
+                            <span style="color: #6b7280; font-size: 12px;">${seg.length} points</span>
+                        </div>
+                    `;
+                    
+                    listContainer.appendChild(li);
+                }
+            });
+            
+            // Show panel
+            panel.classList.add('show');
+            
+            console.log(`📋 Segment list panel shown with ${segments.filter(s => s.length >= 2).length} segments`);
+        }
+        
+        /**
+         * Toggle segment panel visibility
+         */
+        window.toggleSegmentPanel = function() {
+            const panel = document.getElementById('segment-list-panel');
+            if (panel) {
+                if (panel.classList.contains('show')) {
+                    panel.classList.remove('show');
+                } else {
+                    panel.classList.add('show');
+                }
+            }
+        };
+        
+        /**
+         * Center map on specific segment
+         * @param {number} segmentIndex - Index of the segment to center on
+         */
+        window.centerOnSegment = function(segmentIndex) {
+            if (globalSegments && globalSegments[segmentIndex]) {
+                const segment = globalSegments[segmentIndex];
+                if (segment.length >= 2) {
+                    // Remove active class from all segments
+                    document.querySelectorAll('#segment-list-items li').forEach(li => {
+                        li.classList.remove('active');
+                    });
+                    
+                    // Add active class to selected segment
+                    const selectedLi = document.querySelector(`#segment-list-items li[data-segment-index="${segmentIndex}"]`);
+                    if (selectedLi) {
+                        selectedLi.classList.add('active');
+                    }
+                    
+                    currentActiveSegment = segmentIndex;
+                    
+                    // Create bounds for the segment
+                    const bounds = L.latLngBounds(segment);
+                    
+                    // Fit map to segment bounds with padding
+                    map.fitBounds(bounds, { 
+                        padding: [50, 50],
+                        maxZoom: 18
+                    });
+                    
+                    // Find and open the popup for this segment
+                    const segmentKey = `filtered-segment-${segmentIndex}`;
+                    if (forkliftPaths[segmentKey]) {
+                        setTimeout(() => {
+                            forkliftPaths[segmentKey].openPopup();
+                        }, 300);
+                    }
+                    
+                    console.log(`📍 Centered on segment ${segmentIndex + 1} with ${segment.length} points`);
+                }
+            } else {
+                console.warn(`⚠️ Segment ${segmentIndex} not found`);
+            }
+        };
 
         window.addEventListener('beforeunload', function() {
             if (trackingInterval) {

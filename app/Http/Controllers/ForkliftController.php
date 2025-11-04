@@ -604,8 +604,20 @@ class ForkliftController extends Controller
         // Count stops based on no movement for 10 minutes (not speed)
         $stopsCount = $this->calculateStopsByMovementGap($forklift->id);
 
-        // Current area info
-        $currentArea = $forklift->currentArea ? $forklift->currentArea->name : 'Unknown';
+        // Current area info - determine from GPS coordinates using polygon check
+        $currentArea = 'Unknown';
+        if ($todayLocations->count() > 0) {
+            $latestLocation = $todayLocations->last();
+            if ($latestLocation->latitude && $latestLocation->longitude) {
+                // Use determineAreaForPoint to check if coordinates are within any warehouse polygon
+                $currentArea = $this->determineAreaForPoint($latestLocation->latitude, $latestLocation->longitude);
+            }
+        }
+        
+        // Fallback to relationship if no GPS data available
+        if ($currentArea === 'Unknown' && $forklift->currentArea) {
+            $currentArea = $forklift->currentArea->name;
+        }
         
         // Time in current area (improved calculation)
         $timeInArea = '00:00:00';
@@ -1444,6 +1456,28 @@ class ForkliftController extends Controller
         $currentSpeed = !empty($speeds) ? end($speeds) : 0;
         $averageSpeed = !empty($speeds) ? array_sum($speeds) / count($speeds) : 0;
 
+        // Determine actual date from data (the date that has actual tracking data)
+        $actualDate = null;
+        if ($locations->isNotEmpty()) {
+            // Get the most common date from actual data
+            $dateCounts = [];
+            foreach ($locations as $location) {
+                if ($location->gps_timestamp) {
+                    $date = Carbon::parse($location->gps_timestamp)->format('Y-m-d');
+                    if (!isset($dateCounts[$date])) {
+                        $dateCounts[$date] = 0;
+                    }
+                    $dateCounts[$date]++;
+                }
+            }
+            
+            // Get the date with the most data points
+            if (!empty($dateCounts)) {
+                arsort($dateCounts);
+                $actualDate = array_key_first($dateCounts);
+            }
+        }
+
         // Add date information to response for multi-day filtering
         $response = [
             'warehouse_filter' => $warehouseName,
@@ -1451,6 +1485,7 @@ class ForkliftController extends Controller
             'polyline_by_day' => $isMultiDay && !empty($polylineByDay) ? $polylineByDay : null,
             'start_date' => $startDate,
             'end_date' => $endDate,
+            'actual_date' => $actualDate, // Date with actual data
             'is_multi_day' => $isMultiDay,
             'speed' => [
                 'current' => round($currentSpeed, 2),
