@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -533,8 +533,8 @@
             border-top-color: #FF6B6B !important;
         }
         
-        /* Segment List Panel Styling */
-        .segment-list-panel {
+        /* Segment Selector Container Styling */
+        .segment-selector-container {
             position: absolute;
             bottom: 20px;
             right: 20px;
@@ -543,16 +543,10 @@
             border-radius: 12px;
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
             padding: 16px;
-            max-width: 300px;
-            max-height: 400px;
-            overflow-y: auto;
+            min-width: 280px;
+            max-width: 350px;
             z-index: 1000;
-            display: none;
             border: 2px solid rgba(59, 130, 246, 0.3);
-        }
-        
-        .segment-list-panel.show {
-            display: block;
             animation: slideInRight 0.3s ease-out;
         }
         
@@ -567,91 +561,67 @@
             }
         }
         
-        .segment-list-panel h3 {
-            margin: 0 0 12px 0;
-            font-size: 16px;
-            font-weight: bold;
-            color: #1f2937;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 2px solid #e5e7eb;
-            padding-bottom: 8px;
-        }
-        
-        .segment-list-panel .close-btn {
-            cursor: pointer;
-            color: #6b7280;
-            transition: color 0.2s;
-            font-size: 20px;
-            line-height: 1;
-        }
-        
-        .segment-list-panel .close-btn:hover {
-            color: #ef4444;
-        }
-        
-        .segment-list-panel ul {
-            list-style: none;
-            padding: 0;
-            margin: 0;
-        }
-        
-        .segment-list-panel li {
-            cursor: pointer;
-            padding: 12px;
-            margin: 6px 0;
+        /* Segment Selector (Select Dropdown) Styling */
+        .segment-selector {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #e5e7eb;
             border-radius: 8px;
-            transition: all 0.2s;
-            border: 2px solid transparent;
-            background: #f9fafb;
+            font-size: 14px;
+            font-weight: 500;
+            color: #1f2937;
+            background: white;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            outline: none;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%233b82f6' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            padding-right: 36px;
         }
         
-        .segment-list-panel li:hover {
-            background: #eff6ff;
+        .segment-selector:hover {
             border-color: #3b82f6;
-            transform: translateX(4px);
+            background-color: #f9fafb;
         }
         
-        .segment-list-panel li.active {
-            background: #dbeafe;
+        .segment-selector:focus {
             border-color: #2563eb;
-            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.2);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
         }
         
-        /* Segment list scrollbar */
-        .segment-list-panel::-webkit-scrollbar {
-            width: 6px;
+        .segment-selector option {
+            padding: 10px;
+            font-size: 14px;
         }
         
-        .segment-list-panel::-webkit-scrollbar-track {
-            background: #f1f1f1;
-            border-radius: 3px;
+        .segment-selector option[value=""] {
+            color: #9ca3af;
         }
         
-        .segment-list-panel::-webkit-scrollbar-thumb {
-            background: #3b82f6;
-            border-radius: 3px;
+        /* Segment info text */
+        .segment-info {
+            padding: 8px 12px;
+            background: #f3f4f6;
+            border-radius: 6px;
+            border-left: 3px solid #3b82f6;
         }
         
-        .segment-list-panel::-webkit-scrollbar-thumb:hover {
-            background: #2563eb;
-        }
-        
-        /* Mobile responsive for segment panel */
+        /* Mobile responsive for segment selector */
         @media (max-width: 768px) {
-            .segment-list-panel {
+            .segment-selector-container {
                 left: 10px;
                 right: 10px;
                 bottom: 10px;
                 max-width: calc(100% - 20px);
-                max-height: 40vh;
+                min-width: auto;
             }
         }
         
         /* Adjust position to avoid map controls on desktop */
         @media (min-width: 769px) {
-            .segment-list-panel {
+            .segment-selector-container {
                 right: 80px; /* Space for map controls on the right */
                 bottom: 20px;
             }
@@ -1467,15 +1437,30 @@
                     <div class="map-container" style="position: relative;">
                         <div id="map"></div>
                         
-                        <!-- Segment List Panel (Outside Popup) -->
-                        <div id="segment-list-panel" class="segment-list-panel">
-                            <h3>
-                                <span>📍 Journey Segments</span>
-                                <span class="close-btn" onclick="toggleSegmentPanel()">&times;</span>
-                            </h3>
-                            <ul id="segment-list-items">
-                                <!-- Segments will be dynamically added here -->
-                            </ul>
+                        <!-- Day Selector for Multi-Day View (Dropdown) -->
+                        <div id="day-selector-container" class="segment-selector-container" style="display: none;">
+                            <label for="day-selector" style="font-weight: 600; color: #1f2937; font-size: 14px; margin-bottom: 6px; display: block;">
+                                📅 Select Day
+                            </label>
+                            <select id="day-selector" class="segment-selector" onchange="onDayChange(this.value)">
+                                <option value="">-- View All Days --</option>
+                            </select>
+                            <div id="day-info" class="segment-info" style="margin-top: 8px; font-size: 12px; color: #6b7280;">
+                                <!-- Day info will be displayed here -->
+                            </div>
+                        </div>
+                        
+                        <!-- Segment Selector (Dropdown) -->
+                        <div id="segment-selector-container" class="segment-selector-container" style="display: none;">
+                            <label for="segment-selector" style="font-weight: 600; color: #1f2937; font-size: 14px; margin-bottom: 6px; display: block;">
+                                📍 Journey Segments
+                            </label>
+                            <select id="segment-selector" class="segment-selector" onchange="onSegmentChange(this.value)">
+                                <option value="">-- Select Segment to View --</option>
+                            </select>
+                            <div id="segment-info" class="segment-info" style="margin-top: 8px; font-size: 12px; color: #6b7280;">
+                                <!-- Segment info will be displayed here -->
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1817,9 +1802,9 @@
             await applyWarehouseFilter(warehouseName, startDate, endDate);
         }
 
-        async function applyWarehouseFilter(warehouseName, startDate = null, endDate = null) {
+        async function applyWarehouseFilter(warehouseName, startDate = null, endDate = null, showSelectors = true) {
             try {
-                console.log(`🔍 Applying filters - Warehouse: ${warehouseName}, Date Range: ${startDate} to ${endDate}`);
+                console.log(`🔍 Applying filters - Warehouse: ${warehouseName}, Date Range: ${startDate} to ${endDate}, Show Selectors: ${showSelectors}`);
                 
                 // Stop auto-updates when filter is applied (except for live view)
                 const isLiveView = warehouseName === 'all' && !startDate && !endDate;
@@ -1861,7 +1846,7 @@
                 console.log('📋 Area info in response:', filteredTrackingData.area_info);
                 
                 // Update map and widgets with filtered data
-                updateMapWithFilteredData(filteredTrackingData);
+                updateMapWithFilteredData(filteredTrackingData, showSelectors);
                 updateWidgetsWithFilteredData(filteredTrackingData);
                 
                 // Update button visibility
@@ -1934,8 +1919,8 @@
             await updateForkliftPositions();
             await loadDashboardStats();
             
-            // Load today's tracking data to update widgets
-            await applyWarehouseFilter('all', null, null);
+            // Load today's tracking data to show polyline, but without showing selectors
+            await applyWarehouseFilter('all', null, null, false);
             
             // Resume real-time updates after immediate refresh
             startRealTimeUpdates();
@@ -2066,11 +2051,12 @@
             return segments;
         }
 
-        function updateMapWithFilteredData(data) {
+        function updateMapWithFilteredData(data, showSelectors = true) {
             console.log('🗺️ Updating map with filtered data');
             console.log('📅 Date range:', data.start_date, 'to', data.end_date);
             console.log('🌍 Is multi-day:', data.is_multi_day);
             console.log('📊 Polyline by day:', data.polyline_by_day);
+            console.log('🎛️ Show selectors:', showSelectors);
             
             // Clear existing polylines
             clearAllPaths();
@@ -2174,6 +2160,11 @@
                         }
                     }
                     
+                    // Show day selector for multi-day view (only if showSelectors is true)
+                    if (showSelectors && isFilterActive) {
+                        showDaySelector(data.polyline_by_day, dayColors);
+                    }
+                    
                 } else {
                     // Single day or fallback: Create polyline(s) with different colors per segment
                     console.log('📍 Creating single-day polyline (fallback)');
@@ -2253,17 +2244,13 @@
                                     <div class="space-y-1 text-sm">
                                         <div><strong>Forklift:</strong> ${activeForkliftId || 'N/A'}</div>
                                         <div><strong>Area:</strong> <span style="color: ${areaColor}; font-weight: ${areaWeight};">${segmentArea}</span></div>
-                                        <div><strong>Total Segments:</strong> ${segments.filter(s => s.length >= 2).length}</div>
-                                        <div><strong>Current Segment:</strong> ${segmentIndex + 1}</div>
+                                        <div><strong>Segment:</strong> ${segmentIndex + 1}</div>
                                         <div><strong>Points in This Segment:</strong> ${segment.length}</div>
-                                        <div><strong>Database Records:</strong> ${totalDatabaseRecords}</div>
-                                        <div><strong>Visible on Map:</strong> ${totalPointsInSegments} ${skippedPoints > 0 ? `<span class="text-orange-600">(${skippedPoints} isolated)</span>` : ''}</div>
                                         <div><strong>Latitude:</strong> ${segment.length > 0 ? segment[segment.length - 1][0].toFixed(6) : 'N/A'}</div>
                                         <div><strong>Longitude:</strong> ${segment.length > 0 ? segment[segment.length - 1][1].toFixed(6) : 'N/A'}</div>
-                                        <div><strong>Duration:</strong> ${data.journey.total_time || 'N/A'}</div>
                                         <div class="flex items-center mt-2">
                                             <div class="w-4 h-4 rounded mr-2" style="background-color: ${segmentColor}; border: 2px solid white;"></div>
-                                            <span class="text-xs">Current Segment Color</span>
+                                            <span class="text-xs">Segment Color</span>
                                         </div>
                                     </div>
                                 </div>
@@ -2280,8 +2267,8 @@
                         }
                     });
                     
-                    // Show segment list panel with segments
-                    if (segments.filter(s => s.length >= 2).length > 1) {
+                    // Show segment list panel with segments (only if showSelectors is true)
+                    if (segments.filter(s => s.length >= 2).length > 1 && showSelectors && isFilterActive) {
                         showSegmentListPanel(segments, segmentColors, formattedDate);
                     }
                     
@@ -2472,17 +2459,25 @@
             });
             isolatedPointMarkers = [];
             
-            // Hide segment list panel
-            const panel = document.getElementById('segment-list-panel');
-            if (panel) {
-                panel.classList.remove('show');
+            // Hide segment selector container
+            const segmentContainer = document.getElementById('segment-selector-container');
+            if (segmentContainer) {
+                segmentContainer.style.display = 'none';
             }
             
-            // Clear global segments
+            // Hide day selector container
+            const dayContainer = document.getElementById('day-selector-container');
+            if (dayContainer) {
+                dayContainer.style.display = 'none';
+            }
+            
+            // Clear global segments and day data
             globalSegments = [];
             currentActiveSegment = null;
+            window.segmentData = null;
+            window.dayData = null;
             
-            console.log(`✅ Cleared ${pathCount} polyline paths and hidden segment panel`);
+            console.log(`✅ Cleared ${pathCount} polyline paths and hidden selectors`);
         }
 
         // Function to clear tracking cache for fresh data
@@ -3782,7 +3777,7 @@
                             <div><strong>Area:</strong> <span class="${pointArea === 'Unknown' ? 'text-red-600 font-semibold' : 'text-green-600 font-semibold'}">${pointArea}</span></div>
                             <div><strong>Latitude:</strong> ${point[0].toFixed(6)}</div>
                             <div><strong>Longitude:</strong> ${point[1].toFixed(6)}</div>
-                            <div class="text-gray-600 italic mt-2">${pointArea === 'Unknown' ? 'Outside any defined area' : 'Point too far from cluster'}</div>
+                            <div class="text-gray-600 italic mt-2">${pointArea === 'Unknown' ? 'Point error' : 'Point too far from cluster'}</div>
                         </div>
                     </div>
                 `, {
@@ -3799,73 +3794,81 @@
         }
         
         /**
-         * Show segment list panel
+         * Show segment selector dropdown
          */
         function showSegmentListPanel(segments, colors, dateLabel) {
-            const panel = document.getElementById('segment-list-panel');
-            const listContainer = document.getElementById('segment-list-items');
+            const container = document.getElementById('segment-selector-container');
+            const selector = document.getElementById('segment-selector');
+            const infoDiv = document.getElementById('segment-info');
             
-            if (!panel || !listContainer) return;
+            if (!container || !selector || !infoDiv) return;
             
-            // Clear existing list
-            listContainer.innerHTML = '';
+            // Clear existing options (keep the first default option)
+            selector.innerHTML = '<option value="">-- Select Segment to View --</option>';
             
             // Calculate total points
             const visiblePoints = segments.filter(s => s.length >= 2).reduce((sum, seg) => sum + seg.length, 0);
             const totalSegments = segments.filter(s => s.length >= 2).length;
             const isolatedCount = isolatedPointMarkers.length;
             
-            // Add date info
-            const dateInfo = document.createElement('div');
-            dateInfo.className = 'text-sm text-gray-600 mb-3 pb-2 border-b border-gray-200';
-            dateInfo.innerHTML = `
-                <div><strong>📅 Date:</strong> ${dateLabel}</div>
-                <div class="text-xs mt-1 text-gray-500">
-                    <strong>Visible Points:</strong> ${visiblePoints} in ${totalSegments} segment${totalSegments > 1 ? 's' : ''}
-                    ${isolatedCount > 0 ? `<br><span class="text-orange-600">⚠️ ${isolatedCount} isolated point${isolatedCount > 1 ? 's' : ''}</span>` : ''}
-                </div>
-            `;
-            listContainer.appendChild(dateInfo);
+            // Store segment data for later use
+            window.segmentData = {
+                segments: segments,
+                colors: colors,
+                dateLabel: dateLabel
+            };
             
-            // Create list items for each segment
+            // Create options for each segment
             segments.forEach((seg, idx) => {
                 if (seg.length >= 2) {
                     const color = colors[idx % colors.length];
-                    const li = document.createElement('li');
-                    li.setAttribute('data-segment-index', idx);
-                    li.onclick = function() { centerOnSegment(idx); };
-                    
-                    li.innerHTML = `
-                        <div style="display: flex; align-items: center; justify-content: space-between;">
-                            <div style="display: flex; align-items: center;">
-                                <div style="width: 16px; height: 16px; background-color: ${color}; border: 2px solid white; box-shadow: 0 0 4px rgba(0,0,0,0.3); border-radius: 4px; margin-right: 8px;"></div>
-                                <span style="font-weight: 600; color: #1f2937; font-size: 14px;">Segment ${idx + 1}</span>
-                            </div>
-                            <span style="color: #6b7280; font-size: 12px;">${seg.length} points</span>
-                        </div>
-                    `;
-                    
-                    listContainer.appendChild(li);
+                    const option = document.createElement('option');
+                    option.value = idx;
+                    option.textContent = `Segment ${idx + 1} (${seg.length} points)`;
+                    option.setAttribute('data-color', color);
+                    selector.appendChild(option);
                 }
             });
             
-            // Show panel
-            panel.classList.add('show');
+            // Update info text
+            infoDiv.innerHTML = `
+                <strong>📅 Date:</strong> ${dateLabel}<br>
+                <strong>Total Segments:</strong> ${totalSegments}<br>
+                <strong>Visible Points:</strong> ${visiblePoints}
+                ${isolatedCount > 0 ? `<br><span class="text-orange-600" style="font-weight: 600;">⚠️ ${isolatedCount} isolated point${isolatedCount > 1 ? 's' : ''}</span>` : ''}
+            `;
             
-            console.log(`📋 Segment list panel shown with ${segments.filter(s => s.length >= 2).length} segments`);
+            // Show container
+            container.style.display = 'block';
+            
+            console.log(`📋 Segment selector shown with ${totalSegments} segments`);
         }
         
         /**
-         * Toggle segment panel visibility
+         * Handle segment selection change
          */
-        window.toggleSegmentPanel = function() {
-            const panel = document.getElementById('segment-list-panel');
-            if (panel) {
-                if (panel.classList.contains('show')) {
-                    panel.classList.remove('show');
-                } else {
-                    panel.classList.add('show');
+        window.onSegmentChange = function(value) {
+            if (value === '') {
+                // Reset view - fit all segments
+                if (globalSegments && globalSegments.length > 0) {
+                    const allBounds = L.latLngBounds();
+                    globalSegments.forEach(seg => {
+                        if (seg.length >= 2) {
+                            seg.forEach(point => {
+                                allBounds.extend(point);
+                            });
+                        }
+                    });
+                    if (allBounds.isValid()) {
+                        map.fitBounds(allBounds, { padding: [50, 50] });
+                    }
                 }
+                currentActiveSegment = null;
+                console.log('🔄 Reset to view all segments');
+            } else {
+                // Center on selected segment
+                const segmentIndex = parseInt(value);
+                centerOnSegment(segmentIndex);
             }
         };
         
@@ -3877,18 +3880,13 @@
             if (globalSegments && globalSegments[segmentIndex]) {
                 const segment = globalSegments[segmentIndex];
                 if (segment.length >= 2) {
-                    // Remove active class from all segments
-                    document.querySelectorAll('#segment-list-items li').forEach(li => {
-                        li.classList.remove('active');
-                    });
-                    
-                    // Add active class to selected segment
-                    const selectedLi = document.querySelector(`#segment-list-items li[data-segment-index="${segmentIndex}"]`);
-                    if (selectedLi) {
-                        selectedLi.classList.add('active');
-                    }
-                    
                     currentActiveSegment = segmentIndex;
+                    
+                    // Update select dropdown to show selected segment
+                    const selector = document.getElementById('segment-selector');
+                    if (selector) {
+                        selector.value = segmentIndex;
+                    }
                     
                     // Create bounds for the segment
                     const bounds = L.latLngBounds(segment);
@@ -3899,6 +3897,21 @@
                         maxZoom: 18
                     });
                     
+                    // Get segment color for visual feedback
+                    const color = window.segmentColors ? window.segmentColors[segmentIndex % window.segmentColors.length] : '#3b82f6';
+                    
+                    // Update info div to show selected segment info
+                    const infoDiv = document.getElementById('segment-info');
+                    if (infoDiv && window.segmentData) {
+                        const isolatedCount = isolatedPointMarkers.length;
+                        infoDiv.innerHTML = `
+                            <strong>📅 Date:</strong> ${window.segmentData.dateLabel}<br>
+                            <strong>Selected:</strong> <span style="color: ${color}; font-weight: 700;">Segment ${segmentIndex + 1}</span><br>
+                            <strong>Points in Segment:</strong> ${segment.length}
+                            ${isolatedCount > 0 ? `<br><span class="text-orange-600" style="font-weight: 600;">⚠️ ${isolatedCount} isolated point${isolatedCount > 1 ? 's' : ''}</span>` : ''}
+                        `;
+                    }
+                    
                     // Find and open the popup for this segment
                     const segmentKey = `filtered-segment-${segmentIndex}`;
                     if (forkliftPaths[segmentKey]) {
@@ -3907,11 +3920,232 @@
                         }, 300);
                     }
                     
-                    console.log(`📍 Centered on segment ${segmentIndex + 1} with ${segment.length} points`);
+                    console.log(`🎯 Centered on segment ${segmentIndex + 1} with ${segment.length} points`);
                 }
             } else {
                 console.warn(`⚠️ Segment ${segmentIndex} not found`);
             }
+        };
+        
+        /**
+         * Show day selector dropdown for multi-day view
+         * @param {Object} polylineByDay - Object with date keys and day data
+         * @param {Array} dayColors - Array of colors for each day
+         */
+        function showDaySelector(polylineByDay, dayColors) {
+            const container = document.getElementById('day-selector-container');
+            const selector = document.getElementById('day-selector');
+            const infoDiv = document.getElementById('day-info');
+            
+            if (!container || !selector || !infoDiv) return;
+            
+            // Clear existing options (keep the first default option)
+            selector.innerHTML = '<option value="">-- View All Days --</option>';
+            
+            // Store day data globally for later use
+            window.dayData = {
+                polylineByDay: polylineByDay,
+                dayColors: dayColors
+            };
+            
+            // Sort days chronologically
+            const sortedDays = Object.keys(polylineByDay).sort();
+            let totalPoints = 0;
+            
+            // Create options for each day
+            sortedDays.forEach((dayKey, idx) => {
+                const dayData = polylineByDay[dayKey];
+                if (dayData && dayData.coordinates && dayData.coordinates.length > 0) {
+                    const color = dayColors[idx % dayColors.length];
+                    const dayDate = new Date(dayKey);
+                    const dayLabel = dayDate.toLocaleDateString('en-US', { 
+                        weekday: 'short', 
+                        year: 'numeric', 
+                        month: 'short', 
+                        day: 'numeric' 
+                    });
+                    
+                    const option = document.createElement('option');
+                    option.value = dayKey;
+                    option.textContent = `${dayLabel} (${dayData.coordinates.length} points)`;
+                    option.setAttribute('data-color', color);
+                    option.setAttribute('data-index', idx);
+                    selector.appendChild(option);
+                    
+                    totalPoints += dayData.coordinates.length;
+                }
+            });
+            
+            // Format dates for display
+            const formatDate = (dateStr) => {
+                const [year, month, day] = dateStr.split('-');
+                return `${day}/${month}/${year}`;
+            };
+            
+            const startDate = formatDate(sortedDays[0]);
+            const endDate = formatDate(sortedDays[sortedDays.length - 1]);
+            
+            // Update info text
+            infoDiv.innerHTML = `
+                <strong>📊 Total Days:</strong> ${sortedDays.length}<br>
+                <strong>Total Points:</strong> ${totalPoints}<br>
+                <strong>Date Range:</strong> ${startDate} to ${endDate}
+            `;
+            
+            // Show container
+            container.style.display = 'block';
+            
+            console.log(`📅 Day selector shown with ${sortedDays.length} days`);
+        }
+        
+        /**
+         * Handle day selection change for multi-day view
+         */
+        window.onDayChange = function(value) {
+            if (!window.dayData) {
+                console.warn('⚠️ No day data available');
+                return;
+            }
+            
+            if (value === '') {
+                // Reset view - show all days
+                const allBounds = L.latLngBounds();
+                Object.keys(window.dayData.polylineByDay).forEach(dayKey => {
+                    const dayData = window.dayData.polylineByDay[dayKey];
+                    if (dayData && dayData.coordinates && dayData.coordinates.length > 0) {
+                        dayData.coordinates.forEach(coord => {
+                            allBounds.extend(coord);
+                        });
+                    }
+                });
+                
+                if (allBounds.isValid()) {
+                    map.fitBounds(allBounds, { padding: [50, 50] });
+                }
+                
+                // Show all polylines
+                Object.keys(forkliftPaths).forEach(key => {
+                    if (key.startsWith('filtered-day-')) {
+                        forkliftPaths[key].setStyle({ opacity: 0.8 });
+                    }
+                });
+                
+                // Update info
+                const sortedDays = Object.keys(window.dayData.polylineByDay).sort();
+                let totalPoints = 0;
+                sortedDays.forEach(dayKey => {
+                    const dayData = window.dayData.polylineByDay[dayKey];
+                    if (dayData && dayData.coordinates) {
+                        totalPoints += dayData.coordinates.length;
+                    }
+                });
+                
+                // Format dates for display
+                const formatDate = (dateStr) => {
+                    const [year, month, day] = dateStr.split('-');
+                    return `${day}/${month}/${year}`;
+                };
+                
+                const startDate = formatDate(sortedDays[0]);
+                const endDate = formatDate(sortedDays[sortedDays.length - 1]);
+                
+                const infoDiv = document.getElementById('day-info');
+                if (infoDiv) {
+                    infoDiv.innerHTML = `
+                        <strong>📊 Total Days:</strong> ${sortedDays.length}<br>
+                        <strong>Total Points:</strong> ${totalPoints}<br>
+                        <strong>Date Range:</strong> ${startDate} to ${endDate}
+                    `;
+                }
+                
+                console.log('🔄 Reset to view all days');
+            } else {
+                // Center on selected day
+                centerOnDay(value);
+            }
+        };
+        
+        /**
+         * Center map on specific day
+         * @param {string} dayKey - Date key for the selected day
+         */
+        window.centerOnDay = function(dayKey) {
+            if (!window.dayData || !window.dayData.polylineByDay[dayKey]) {
+                console.warn(`⚠️ Day ${dayKey} not found`);
+                return;
+            }
+            
+            const dayData = window.dayData.polylineByDay[dayKey];
+            if (!dayData || !dayData.coordinates || dayData.coordinates.length === 0) {
+                console.warn(`⚠️ No coordinates for day ${dayKey}`);
+                return;
+            }
+            
+            // Find the day index
+            const sortedDays = Object.keys(window.dayData.polylineByDay).sort();
+            const dayIndex = sortedDays.indexOf(dayKey);
+            
+            if (dayIndex === -1) {
+                console.warn(`⚠️ Day index not found for ${dayKey}`);
+                return;
+            }
+            
+            // Hide other days' polylines (reduce opacity)
+            Object.keys(forkliftPaths).forEach((key, idx) => {
+                if (key.startsWith('filtered-day-')) {
+                    if (idx === dayIndex) {
+                        forkliftPaths[key].setStyle({ opacity: 0.8, weight: 5 });
+                    } else {
+                        forkliftPaths[key].setStyle({ opacity: 0.2, weight: 3 });
+                    }
+                }
+            });
+            
+            // Create bounds for the selected day
+            const bounds = L.latLngBounds(dayData.coordinates);
+            
+            // Fit map to day bounds with padding
+            map.fitBounds(bounds, { 
+                padding: [50, 50],
+                maxZoom: 16
+            });
+            
+            // Get day color
+            const color = window.dayData.dayColors[dayIndex % window.dayData.dayColors.length];
+            
+            // Format date for display
+            const dayDate = new Date(dayKey);
+            const dayLabel = dayDate.toLocaleDateString('en-US', { 
+                weekday: 'long', 
+                year: 'numeric', 
+                month: 'long', 
+                day: 'numeric' 
+            });
+            
+            // Update info div
+            const infoDiv = document.getElementById('day-info');
+            if (infoDiv) {
+                infoDiv.innerHTML = `
+                    <strong>📅 Selected Day:</strong><br>
+                    <span style="color: ${color}; font-weight: 700;">${dayLabel}</span><br>
+                    <strong>Points:</strong> ${dayData.coordinates.length}<br>
+                    <strong>End Location:</strong> ${dayData.end_point ? dayData.end_point.address : 'Unknown'}<br>
+                    <div class="flex items-center mt-2">
+                        <div class="w-4 h-4 rounded mr-2" style="background-color: ${color}"></div>
+                        <span class="text-xs">Day ${dayIndex + 1} Color</span>
+                    </div>
+                `;
+            }
+            
+            // Open popup for this day's polyline
+            const polylineKey = `filtered-day-${dayIndex}`;
+            if (forkliftPaths[polylineKey]) {
+                setTimeout(() => {
+                    forkliftPaths[polylineKey].openPopup();
+                }, 300);
+            }
+            
+            console.log(`🎯 Centered on day ${dayLabel} with ${dayData.coordinates.length} points`);
         };
 
         window.addEventListener('beforeunload', function() {
