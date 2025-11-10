@@ -1483,6 +1483,19 @@
         let currentSelectedArea = null; // Store current selected area data
         let isFilterActive = false; // Track if filter is active to stop auto-updates
         
+        // Request throttling to prevent duplicate API calls
+        let pendingRequests = {
+            stats: null,
+            positions: null,
+            overview: null
+        };
+        let lastRequestTime = {
+            stats: 0,
+            positions: 0,
+            overview: 0
+        };
+        const REQUEST_THROTTLE_MS = 2000; // Minimum 2 seconds between same requests
+        
         // Speed tracking variables
         let realTimeSpeed = {
             current: 0,
@@ -2930,6 +2943,23 @@
 
         async function updateForkliftPositions() {
             try {
+                // Throttle requests to prevent duplicates
+                const now = Date.now();
+                const timeSinceLastRequest = now - lastRequestTime.positions;
+                
+                if (timeSinceLastRequest < REQUEST_THROTTLE_MS) {
+                    console.log(`⏱️ Throttling positions request (${timeSinceLastRequest}ms < ${REQUEST_THROTTLE_MS}ms)`);
+                    return;
+                }
+                
+                // If there's already a pending request, return it instead of making a new one
+                if (pendingRequests.positions) {
+                    console.log('🔄 Reusing pending positions request');
+                    return pendingRequests.positions;
+                }
+                
+                lastRequestTime.positions = now;
+                
                 // Build URL with warehouse filter and skip sync for performance
                 let url = '/forklift/positions?skip_sync=1';
                 if (selectedWarehouseId) {
@@ -2939,118 +2969,129 @@
                     console.log('Updating all forklift positions (no filter)');
                 }
                 
-                const response = await fetch(url);
-                const forklifts = await response.json();
-                console.log(`Position update: received ${forklifts.length} forklifts`);
+                const requestPromise = fetch(url)
+                    .then(response => response.json())
+                    .then(forklifts => {
+                        console.log(`Position update: received ${forklifts.length} forklifts`);
 
-                // Get list of current filtered forklift IDs
-                const currentForkliftIds = forklifts.map(f => f.id || f.unit_id);
-                const existingMarkerIds = Object.keys(forkliftMarkers);
+                        // Get list of current filtered forklift IDs
+                        const currentForkliftIds = forklifts.map(f => f.id || f.unit_id);
+                        const existingMarkerIds = Object.keys(forkliftMarkers);
                 
-                // Remove markers that are not in the filtered results
-                existingMarkerIds.forEach(markerId => {
-                    if (!currentForkliftIds.includes(markerId)) {
-                        console.log(`Removing marker for forklift ${markerId} (not in filtered results)`);
-                        if (forkliftMarkers[markerId] && map.hasLayer(forkliftMarkers[markerId])) {
-                            map.removeLayer(forkliftMarkers[markerId]);
-                        }
-                        delete forkliftMarkers[markerId];
-                        
-                        // Also remove path
-                        if (forkliftPaths[markerId] && map.hasLayer(forkliftPaths[markerId])) {
-                            map.removeLayer(forkliftPaths[markerId]);
-                        }
-                        delete forkliftPaths[markerId];
-                        
-                        // Remove from data cache
-                        delete forkliftData[markerId];
-                    }
-                });
-
-                // Update or add markers for filtered forklifts
-                forklifts.forEach(forklift => {
-                    const unitId = forklift.id || forklift.unit_id;
-                    const lat = forklift.lat || forklift.current_latitude || forklift.latitude;
-                    const lng = forklift.lng || forklift.current_longitude || forklift.longitude;
-                    
-                    // Log GPS coordinates for debugging
-                    console.log(`GPS Update for ${unitId}: lat=${lat}, lng=${lng}, speed=${forklift.speed}, area=${forklift.area}`);
-                    
-                    // Update stored forklift data
-                    forkliftData[unitId] = forklift;
-                    
-                    if (forkliftMarkers[unitId]) {
-                        // Update existing marker
-                        const marker = forkliftMarkers[unitId];
-                        const oldLatLng = marker.getLatLng();
-                        const newLatLng = [lat, lng];
-                        
-                        if (lat && lng) {
-                            // Check if position actually changed (to avoid duplicate points)
-                            const positionChanged = !oldLatLng || 
-                                Math.abs(oldLatLng.lat - lat) > 0.00001 || 
-                                Math.abs(oldLatLng.lng - lng) > 0.00001;
-                            
-                            if (positionChanged) {
-                                // Update marker position
-                                marker.setLatLng(newLatLng);
-                                
-                                // Add new point to existing polyline for real-time path tracking
-                                if (forkliftPaths[unitId]) {
-                                    const pathPolyline = forkliftPaths[unitId];
-                                    const currentLatLngs = pathPolyline.getLatLngs();
-                                    
-                                    // Add new point to the end of the path
-                                    currentLatLngs.push(newLatLng);
-                                    pathPolyline.setLatLngs(currentLatLngs);
-                                    
-                                    console.log(`Added new point to path for ${unitId}: ${lat}, ${lng}`);
-                                } else {
-                                    // If no path exists, create one with current position
-                                    console.log(`Creating new path for moving forklift ${unitId}`);
-                                    createOrUpdateForkliftPath(unitId, [newLatLng]);
+                        // Remove markers that are not in the filtered results
+                        existingMarkerIds.forEach(markerId => {
+                            if (!currentForkliftIds.includes(markerId)) {
+                                console.log(`Removing marker for forklift ${markerId} (not in filtered results)`);
+                                if (forkliftMarkers[markerId] && map.hasLayer(forkliftMarkers[markerId])) {
+                                    map.removeLayer(forkliftMarkers[markerId]);
                                 }
-                            } else {
-                                // Position didn't change significantly, just update marker
-                                marker.setLatLng(newLatLng);
+                                delete forkliftMarkers[markerId];
+                                
+                                // Also remove path
+                                if (forkliftPaths[markerId] && map.hasLayer(forkliftPaths[markerId])) {
+                                    map.removeLayer(forkliftPaths[markerId]);
+                                }
+                                delete forkliftPaths[markerId];
+                                
+                                // Remove from data cache
+                                delete forkliftData[markerId];
                             }
-                        }
-                        
-                        if (forklift.area) {
-                            forkliftAreaCache[unitId] = forklift.area;
-                        }
+                        });
 
-                        // Update marker icon with current active state
-                        updateForkliftMarkerIcon(unitId, unitId === activeForkliftId);
-                        
-                        // Update popup content
-                        updateMarkerPopup(marker, forklift);
-                        
-                        // Update active forklift info if this is the selected one
-                        if (unitId === activeForkliftId) {
-                            const updatedForklift = {
-                                ...forklift,
-                                area: forklift.area || forkliftAreaCache[unitId] || 'Unknown'
-                            };
-                            updateActiveForkliftInfo(updatedForklift);
+                        // Update or add markers for filtered forklifts
+                        forklifts.forEach(forklift => {
+                            const unitId = forklift.id || forklift.unit_id;
+                            const lat = forklift.lat || forklift.current_latitude || forklift.latitude;
+                            const lng = forklift.lng || forklift.current_longitude || forklift.longitude;
                             
-                            // Force refresh area stats when forklift position updates (only if no filter active)
-                            if (!isFilterActive) {
-                                loadForkliftStats(unitId);
+                            // Log GPS coordinates for debugging
+                            console.log(`GPS Update for ${unitId}: lat=${lat}, lng=${lng}, speed=${forklift.speed}, area=${forklift.area}`);
+                            
+                            // Update stored forklift data
+                            forkliftData[unitId] = forklift;
+                            
+                            if (forkliftMarkers[unitId]) {
+                                // Update existing marker
+                                const marker = forkliftMarkers[unitId];
+                                const oldLatLng = marker.getLatLng();
+                                const newLatLng = [lat, lng];
+                                
+                                if (lat && lng) {
+                                    // Check if position actually changed (to avoid duplicate points)
+                                    const positionChanged = !oldLatLng || 
+                                        Math.abs(oldLatLng.lat - lat) > 0.00001 || 
+                                        Math.abs(oldLatLng.lng - lng) > 0.00001;
+                                    
+                                    if (positionChanged) {
+                                        // Update marker position
+                                        marker.setLatLng(newLatLng);
+                                        
+                                        // Add new point to existing polyline for real-time path tracking
+                                        if (forkliftPaths[unitId]) {
+                                            const pathPolyline = forkliftPaths[unitId];
+                                            const currentLatLngs = pathPolyline.getLatLngs();
+                                            
+                                            // Add new point to the end of the path
+                                            currentLatLngs.push(newLatLng);
+                                            pathPolyline.setLatLngs(currentLatLngs);
+                                            
+                                            console.log(`Added new point to path for ${unitId}: ${lat}, ${lng}`);
+                                        } else {
+                                            // If no path exists, create one with current position
+                                            console.log(`Creating new path for moving forklift ${unitId}`);
+                                            createOrUpdateForkliftPath(unitId, [newLatLng]);
+                                        }
+                                    } else {
+                                        // Position didn't change significantly, just update marker
+                                        marker.setLatLng(newLatLng);
+                                    }
+                                }
+                                
+                                if (forklift.area) {
+                                    forkliftAreaCache[unitId] = forklift.area;
+                                }
+
+                                // Update marker icon with current active state
+                                updateForkliftMarkerIcon(unitId, unitId === activeForkliftId);
+                        
+                                // Update popup content
+                                updateMarkerPopup(marker, forklift);
+                                
+                                // Update active forklift info if this is the selected one
+                                if (unitId === activeForkliftId) {
+                                    const updatedForklift = {
+                                        ...forklift,
+                                        area: forklift.area || forkliftAreaCache[unitId] || 'Unknown'
+                                    };
+                                    updateActiveForkliftInfo(updatedForklift);
+                                    
+                                    // Force refresh area stats when forklift position updates (only if no filter active)
+                                    if (!isFilterActive) {
+                                        loadForkliftStats(unitId);
+                                    }
+                                }
+                            } else if (lat && lng) {
+                                // Add new marker for filtered forklift
+                                console.log(`Adding new marker for forklift ${unitId}`);
+                                addForkliftMarker(forklift);
+                                loadForkliftPath(unitId); // Load path for new forklift
                             }
-                        }
-                    } else if (lat && lng) {
-                        // Add new marker for filtered forklift
-                        console.log(`Adding new marker for forklift ${unitId}`);
-                        addForkliftMarker(forklift);
-                        loadForkliftPath(unitId); // Load path for new forklift
-                    }
-                });
+                        });
+                        
+                        console.log(`Active markers after update: ${Object.keys(forkliftMarkers).length}`);
+                        
+                        return forklifts;
+                    })
+                    .finally(() => {
+                        pendingRequests.positions = null;
+                    });
                 
-                console.log(`Active markers after update: ${Object.keys(forkliftMarkers).length}`);
+                pendingRequests.positions = requestPromise;
+                return requestPromise;
                 
             } catch (error) {
                 console.error('Error updating forklift positions:', error);
+                pendingRequests.positions = null;
             }
         }
 
@@ -3062,78 +3103,106 @@
                     return;
                 }
                 
+                // Throttle requests to prevent duplicates
+                const now = Date.now();
+                const timeSinceLastRequest = now - lastRequestTime.stats;
+                
+                if (timeSinceLastRequest < REQUEST_THROTTLE_MS) {
+                    console.log(`⏱️ Throttling stats request (${timeSinceLastRequest}ms < ${REQUEST_THROTTLE_MS}ms)`);
+                    return;
+                }
+                
+                // If there's already a pending request, return it instead of making a new one
+                if (pendingRequests.stats) {
+                    console.log('🔄 Reusing pending stats request');
+                    return pendingRequests.stats;
+                }
+                
+                lastRequestTime.stats = now;
+                
                 console.log(`Loading stats for forklift: ${unitId}`);
-                const response = await fetch(`/forklift/stats/${unitId}`);
+                const requestPromise = fetch(`/forklift/stats/${unitId}`)
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error(`HTTP error! status: ${response.status}`);
+                        }
+                        return response.json();
+                    })
+                    .then(stats => {
+                        console.log('Received forklift stats:', stats);
+                        
+                        // Update Speed widget with live data
+                        const avgSpeed = parseFloat(stats.average_speed || 0);
+                        const currentSpeed = parseFloat(stats.current_speed || 0);
+                        
+                        // Update real-time speed tracking
+                        const updateTime = new Date();
+                        
+                        // Update average speed using stable function
+                        realTimeSpeed.average = avgSpeed;
+                        updateAverageSpeed(avgSpeed);
+                        
+                        // Only update current speed if we don't have fresher data from fetchRealTimeSpeed
+                        if (!realTimeSpeed.lastUpdate || (updateTime - realTimeSpeed.lastUpdate) > 10000) {
+                            realTimeSpeed.current = currentSpeed;
+                            // Update current speed display
+                            document.getElementById('current-speed').textContent = currentSpeed.toFixed(1) + ' km/h';
+                            
+                            // Update speed indicator
+                            const speedIndicatorElement = document.getElementById('speed-indicator');
+                            if (speedIndicatorElement) {
+                                const speedPercent = Math.min((currentSpeed / 20) * 100, 100);
+                                speedIndicatorElement.style.width = `${speedPercent}%`;
+                            }
+                        } else {
+                            console.log('📈 Using fresher current speed from fetchRealTimeSpeed');
+                        }
+                        
+                        // Ensure live mode indicator is displayed
+                        const speedModeIndicator = document.getElementById('speed-mode-indicator');
+                        if (speedModeIndicator) {
+                            speedModeIndicator.textContent = 'Live';
+                            speedModeIndicator.style.color = '#86efac'; // Green for live mode
+                        }
+                        
+                        console.log(`✅ Live speed stats updated - Current: ${realTimeSpeed.current.toFixed(1)} km/h, Average: ${avgSpeed.toFixed(1)} km/h`);
+                        
+                        // Update Area Info widget with detailed information
+                        const currentArea = stats.current_area || 'Unknown';
+                        document.getElementById('current-area-name').textContent = currentArea;
+                        document.getElementById('time-in-area').textContent = stats.time_in_area || '00:00:00';
+                        // document.getElementById('area-stops').textContent = stats.area_stops || 0; // Removed stops field
+                        document.getElementById('journey-points').textContent = stats.data_points || 0;
+                        
+                        // Update speed indicator (adjusted for new speed range 0-5 km/h)
+                        const speedPercentage = Math.min(100, (currentSpeed / 5) * 100);
+                        document.getElementById('speed-indicator').style.width = `${speedPercentage}%`;
+                        
+                        // Cache area info for this forklift
+                        if (currentArea && currentArea !== 'Unknown') {
+                            forkliftAreaCache[unitId] = currentArea;
+                        }
+                        
+                        console.log(`Successfully updated stats for ${unitId}:`, {
+                            area: currentArea,
+                            timeInArea: stats.time_in_area,
+                            areaStops: stats.area_stops,
+                            dataPoints: stats.data_points,
+                            currentSpeed: currentSpeed
+                        });
+                        
+                        return stats;
+                    })
+                    .finally(() => {
+                        pendingRequests.stats = null;
+                    });
                 
-                if (!response.ok) {
-                    throw new Error(`HTTP error! status: ${response.status}`);
-                }
-                
-                const stats = await response.json();
-                console.log('Received forklift stats:', stats);
-                
-                // Update Speed widget with live data
-                const avgSpeed = parseFloat(stats.average_speed || 0);
-                const currentSpeed = parseFloat(stats.current_speed || 0);
-                
-                // Update real-time speed tracking
-                const now = new Date();
-                
-                // Update average speed using stable function
-                realTimeSpeed.average = avgSpeed;
-                updateAverageSpeed(avgSpeed);
-                
-                // Only update current speed if we don't have fresher data from fetchRealTimeSpeed
-                if (!realTimeSpeed.lastUpdate || (now - realTimeSpeed.lastUpdate) > 10000) {
-                    realTimeSpeed.current = currentSpeed;
-                    // Update current speed display
-                    document.getElementById('current-speed').textContent = currentSpeed.toFixed(1) + ' km/h';
-                    
-                    // Update speed indicator
-                    const speedIndicatorElement = document.getElementById('speed-indicator');
-                    if (speedIndicatorElement) {
-                        const speedPercent = Math.min((currentSpeed / 20) * 100, 100);
-                        speedIndicatorElement.style.width = `${speedPercent}%`;
-                    }
-                } else {
-                    console.log('📈 Using fresher current speed from fetchRealTimeSpeed');
-                }
-                
-                // Ensure live mode indicator is displayed
-                const speedModeIndicator = document.getElementById('speed-mode-indicator');
-                if (speedModeIndicator) {
-                    speedModeIndicator.textContent = 'Live';
-                    speedModeIndicator.style.color = '#86efac'; // Green for live mode
-                }
-                
-                console.log(`✅ Live speed stats updated - Current: ${realTimeSpeed.current.toFixed(1)} km/h, Average: ${avgSpeed.toFixed(1)} km/h`);
-                
-                // Update Area Info widget with detailed information
-                const currentArea = stats.current_area || 'Unknown';
-                document.getElementById('current-area-name').textContent = currentArea;
-                document.getElementById('time-in-area').textContent = stats.time_in_area || '00:00:00';
-                // document.getElementById('area-stops').textContent = stats.area_stops || 0; // Removed stops field
-                document.getElementById('journey-points').textContent = stats.data_points || 0;
-                
-                // Update speed indicator (adjusted for new speed range 0-5 km/h)
-                const speedPercentage = Math.min(100, (currentSpeed / 5) * 100);
-                document.getElementById('speed-indicator').style.width = `${speedPercentage}%`;
-                
-                // Cache area info for this forklift
-                if (currentArea && currentArea !== 'Unknown') {
-                    forkliftAreaCache[unitId] = currentArea;
-                }
-                
-                console.log(`Successfully updated stats for ${unitId}:`, {
-                    area: currentArea,
-                    timeInArea: stats.time_in_area,
-                    areaStops: stats.area_stops,
-                    dataPoints: stats.data_points,
-                    currentSpeed: currentSpeed
-                });
+                pendingRequests.stats = requestPromise;
+                return requestPromise;
                 
             } catch (error) {
                 console.error('Error loading forklift stats:', error);
+                pendingRequests.stats = null;
                 // Set default values if API fails
                 document.getElementById('current-area-name').textContent = 'Unknown';
                 document.getElementById('time-in-area').textContent = '00:00:00';
@@ -3150,42 +3219,69 @@
                     return;
                 }
                 
-                // First load stats for active forklift
+                // Throttle requests to prevent duplicates
+                const now = Date.now();
+                const timeSinceLastRequest = now - lastRequestTime.overview;
+                
+                if (timeSinceLastRequest < REQUEST_THROTTLE_MS) {
+                    console.log(`⏱️ Throttling overview request (${timeSinceLastRequest}ms < ${REQUEST_THROTTLE_MS}ms)`);
+                    return;
+                }
+                
+                // If there's already a pending request, return it instead of making a new one
+                if (pendingRequests.overview) {
+                    console.log('🔄 Reusing pending overview request');
+                    return pendingRequests.overview;
+                }
+                
+                lastRequestTime.overview = now;
+                
+                // First load stats for active forklift (with throttling)
                 await loadForkliftStats(activeForkliftId);
                 
-                const overviewResponse = await fetch('/forklift/overview');
-                const overview = await overviewResponse.json();
-
-                document.getElementById('active-forklifts').textContent = overview.active_forklifts || '0';
-                document.getElementById('warehouse-areas').textContent = overview.warehouse_areas || '0';
-                document.getElementById('operation-hours').textContent = (overview.operation_hours || 0).toFixed(1) + 'h';
+                const requestPromise = fetch('/forklift/overview')
+                    .then(response => response.json())
+                    .then(overview => {
+                        document.getElementById('active-forklifts').textContent = overview.active_forklifts || '0';
+                        document.getElementById('warehouse-areas').textContent = overview.warehouse_areas || '0';
+                        document.getElementById('operation-hours').textContent = (overview.operation_hours || 0).toFixed(1) + 'h';
+                        
+                        // Update Total Stops widget with today's data
+                        const sidebarTotalStopsElement = document.getElementById('sidebar-total-stops');
+                        const stopsDurationElement = document.getElementById('stops-duration');
+                        
+                        if (sidebarTotalStopsElement) {
+                            sidebarTotalStopsElement.textContent = overview.total_stops || '0';
+                        }
+                        
+                        if (stopsDurationElement) {
+                            // Use actual calculated stops duration from backend
+                            if (overview.stops_duration) {
+                                stopsDurationElement.textContent = overview.stops_duration;
+                            } else {
+                                // Fallback: more realistic estimation (2 minutes per stop average)
+                                const estimatedHours = Math.round(((overview.total_stops || 0) * 2) / 60 * 100) / 100;
+                                stopsDurationElement.textContent = `${estimatedHours}h`;
+                            }
+                        }
+                        
+                        console.log(`✅ Updated dashboard stats - Active forklifts: ${overview.active_forklifts}, Total stops: ${overview.total_stops}`);
+                        
+                        // Update Last GPS Update
+                        updateLastGpsUpdate(overview.last_gps_update);
+                        
+                        return overview;
+                    })
+                    .finally(() => {
+                        pendingRequests.overview = null;
+                    });
                 
-                // Update Total Stops widget with today's data
-                const sidebarTotalStopsElement = document.getElementById('sidebar-total-stops');
-                const stopsDurationElement = document.getElementById('stops-duration');
-                
-                if (sidebarTotalStopsElement) {
-                    sidebarTotalStopsElement.textContent = overview.total_stops || '0';
-                }
-                
-                if (stopsDurationElement) {
-                    // Use actual calculated stops duration from backend
-                    if (overview.stops_duration) {
-                        stopsDurationElement.textContent = overview.stops_duration;
-                    } else {
-                        // Fallback: more realistic estimation (2 minutes per stop average)
-                        const estimatedHours = Math.round(((overview.total_stops || 0) * 2) / 60 * 100) / 100;
-                        stopsDurationElement.textContent = `${estimatedHours}h`;
-                    }
-                }
-                
-                console.log(`✅ Updated dashboard stats - Active forklifts: ${overview.active_forklifts}, Total stops: ${overview.total_stops}`);
-                
-                // Update Last GPS Update
-                updateLastGpsUpdate(overview.last_gps_update);
+                pendingRequests.overview = requestPromise;
+                return requestPromise;
                 
             } catch (error) {
                 console.error('Error loading dashboard stats:', error);
+                pendingRequests.overview = null;
             }
         }
 
