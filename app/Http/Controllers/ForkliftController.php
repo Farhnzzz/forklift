@@ -1192,9 +1192,12 @@ class ForkliftController extends Controller
         // Update areaStopsInfo with filtered data
         $areaStopsInfo = $filteredAreaStopsInfo;
 
-        // Calculate speeds
+        // Calculate speeds - only include speeds > 0 (moving speeds only)
         $currentSpeed = !empty($speeds) ? end($speeds) : 0;
-        $averageSpeed = !empty($speeds) ? array_sum($speeds) / count($speeds) : 0;
+        $movingSpeeds = array_filter($speeds, function($speed) {
+            return $speed > 0;
+        });
+        $averageSpeed = !empty($movingSpeeds) ? array_sum($movingSpeeds) / count($movingSpeeds) : 0;
 
         return [
             'warehouse_filter' => $warehouseName,
@@ -1452,9 +1455,12 @@ class ForkliftController extends Controller
             $filteredAreaStopsInfo[$areaName] = $areaInfo;
         }
 
-        // Calculate speeds
+        // Calculate speeds - only include speeds > 0 (moving speeds only)
         $currentSpeed = !empty($speeds) ? end($speeds) : 0;
-        $averageSpeed = !empty($speeds) ? array_sum($speeds) / count($speeds) : 0;
+        $movingSpeeds = array_filter($speeds, function($speed) {
+            return $speed > 0;
+        });
+        $averageSpeed = !empty($movingSpeeds) ? array_sum($movingSpeeds) / count($movingSpeeds) : 0;
 
         // Determine actual date from data (the date that has actual tracking data)
         $actualDate = null;
@@ -1710,9 +1716,12 @@ class ForkliftController extends Controller
             unset($areaInfo['first_entry'], $areaInfo['last_activity']);
         }
         
-        // Get current speed (from latest location) and calculate average
+        // Get current speed (from latest location) and calculate average - only include speeds > 0 (moving speeds only)
         $currentSpeed = !empty($speeds) ? $speeds[count($speeds) - 1] : 0;
-        $averageSpeed = !empty($speeds) ? array_sum($speeds) / count($speeds) : 0;
+        $movingSpeeds = array_filter($speeds, function($speed) {
+            return $speed > 0;
+        });
+        $averageSpeed = !empty($movingSpeeds) ? array_sum($movingSpeeds) / count($movingSpeeds) : 0;
         
         // Filter area info for selected area if specified (improved filtering)
         $filteredAreaInfo = array_values($areaStopsInfo);
