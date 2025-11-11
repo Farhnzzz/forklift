@@ -533,11 +533,10 @@
             border-top-color: #FF6B6B !important;
         }
         
-        /* Segment Selector Container Styling */
         .segment-selector-container {
             position: absolute;
             bottom: 20px;
-            right: 20px;
+            right: 10px;
             background: rgba(255, 255, 255, 0.98);
             backdrop-filter: blur(10px);
             border-radius: 12px;
@@ -622,7 +621,7 @@
         /* Adjust position to avoid map controls on desktop */
         @media (min-width: 769px) {
             .segment-selector-container {
-                right: 80px; /* Space for map controls on the right */
+                right: 10px; /* Closer to right edge */
                 bottom: 20px;
             }
         }
@@ -2085,8 +2084,8 @@
                 console.log('🔍 Using backend multi-day flag:', isMultiDay, 'from data.is_multi_day:', data.is_multi_day);
                 
                 if (isMultiDay && data.polyline_by_day && Object.keys(data.polyline_by_day).length > 0) {
-                    // Multi-day view: Create separate polylines for each day with different colors
-                    console.log('🌈 Creating multi-day polylines with different colors');
+                    // Multi-day view: Create separate polylines for each day with segmentation (like single day)
+                    console.log('🌈 Creating multi-day polylines with segmentation');
                     console.log('📊 Multi-day data received:', data.polyline_by_day);
                     
                     const dayColors = [
@@ -2104,11 +2103,12 @@
                     let dayIndex = 0;
                     const sortedDays = Object.keys(data.polyline_by_day).sort();
                     const allDayPolylines = []; // Array to store all polylines for bounds fitting
+                    const allDaySegments = []; // Store all segments for day selector
                     
                     sortedDays.forEach(dayKey => {
                         const dayData = data.polyline_by_day[dayKey];
                         if (dayData && dayData.coordinates && dayData.coordinates.length > 0) {
-                            const color = dayColors[dayIndex % dayColors.length];
+                            const dayColor = dayColors[dayIndex % dayColors.length];
                             const dayDate = new Date(dayKey);
                             const day = dayDate.toLocaleDateString('en-US', { weekday: 'long' });
                             const month = dayDate.toLocaleDateString('en-US', { month: 'long' });
@@ -2116,45 +2116,89 @@
                             const year = dayDate.getFullYear();
                             const dayLabel = `${day}, ${dayNum} ${month} ${year}`;
                             
-                            // For multi-day view, create ONE polyline per day without splitting
-                            // This ensures each day's journey is completely separate
-                            if (dayData.coordinates.length >= 2) { // Need at least 2 points to draw a line
-                                const polyline = L.polyline(dayData.coordinates, {
-                                    color: color,
-                                    weight: 4,
-                                    opacity: 0.8,
-                                    smoothFactor: 2
-                                }).addTo(map);
-                                
-                                // Add popup with day-specific journey info including end point details
-                                polyline.bindPopup(`
-                                    <div class="p-3">
-                                        <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
-                                        <h4 class="font-bold text-lg mb-2">${dayLabel}</h4>
-                                        <div class="space-y-1 text-sm">
-                                            <div><strong>Forklift:</strong> ${activeForkliftId || 'N/A'}</div>
-                                            <div><strong>Area:</strong> ${data.warehouse_filter}</div>
-                                            <div><strong>Tracking Points:</strong> ${dayData.coordinates.length}</div>
-                                            <div><strong>End Location:</strong> ${dayData.end_point ? dayData.end_point.address : 'Unknown'}</div>
-                                            <div><strong>Latitude:</strong> ${dayData.end_point ? dayData.end_point.latitude.toFixed(6) : 'N/A'}</div>
-                                            <div><strong>Longitude:</strong> ${dayData.end_point ? dayData.end_point.longitude.toFixed(6) : 'N/A'}</div>
-                                            <div><strong>Speed:</strong> ${dayData.end_point ? dayData.end_point.speed.toFixed(1) + ' km/h' : '0.0 km/h'}</div>
-                                            <div class="flex items-center mt-2">
-                                                <div class="w-4 h-4 rounded mr-2" style="background-color: ${color}"></div>
-                                                <span class="text-xs">Day ${dayIndex + 1} Color</span>
+                            // Apply segmentation to each day's coordinates (like single day)
+                            const daySegments = splitIntoSegments(dayData.coordinates, 0.01); // 0.01 degree threshold (~1.1km)
+                            console.log(`📍 Day ${dayIndex + 1} (${dayLabel}): ${dayData.coordinates.length} points split into ${daySegments.length} segments`);
+                            
+                            // Define segment colors for this day (variations of the day color)
+                            const segmentColors = [
+                                dayColor, // Base day color
+                                adjustColorBrightness(dayColor, -30), // Darker
+                                adjustColorBrightness(dayColor, 30),  // Lighter
+                                adjustColorBrightness(dayColor, -60), // Much darker
+                                adjustColorBrightness(dayColor, 60),  // Much lighter
+                                '#FFE66D', // Yellow fallback
+                                '#A8E6CF', // Mint Green fallback
+                                '#FF8B94'  // Pink fallback
+                            ];
+                            
+                            // Store segments for this day
+                            const daySegmentData = {
+                                dayKey: dayKey,
+                                dayLabel: dayLabel,
+                                segments: daySegments.filter(s => s.length >= 2),
+                                colors: segmentColors,
+                                dayIndex: dayIndex,
+                                isolatedPointsCount: 0 // Will be updated after displayIsolatedPointsForDay
+                            };
+                            allDaySegments.push(daySegmentData);
+                            
+                            // Create polylines for each segment in this day
+                            daySegments.forEach((segment, segmentIndex) => {
+                                if (segment.length >= 2) { // Need at least 2 points to draw a line
+                                    const segmentColor = segmentColors[segmentIndex % segmentColors.length];
+                                    
+                                    const polyline = L.polyline(segment, {
+                                        color: segmentColor,
+                                        weight: 4,
+                                        opacity: 0.8,
+                                        smoothFactor: 2
+                                    }).addTo(map);
+                                    
+                                    // Calculate segment info
+                                    const segmentLat = segment.length > 0 ? segment[segment.length - 1][0] : null;
+                                    const segmentLng = segment.length > 0 ? segment[segment.length - 1][1] : null;
+                                    const segmentArea = (segmentLat && segmentLng) ? determineAreaForPoint(segmentLat, segmentLng) : 'N/A';
+                                    const areaColor = segmentArea === 'Unknown' ? '#ef4444' : '#22c55e';
+                                    const areaWeight = segmentArea === 'Unknown' ? 'bold' : 'normal';
+                                    
+                                    // Add popup with segment-specific journey info
+                                    polyline.bindPopup(`
+                                        <div class="p-3">
+                                            <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
+                                            <h4 class="font-bold text-lg mb-2">${dayLabel}</h4>
+                                            <div class="space-y-1 text-sm">
+                                                <div><strong>Forklift:</strong> ${activeForkliftId || 'N/A'}</div>
+                                                <div><strong>Area:</strong> <span style="color: ${areaColor}; font-weight: ${areaWeight};">${segmentArea}</span></div>
+                                                <div><strong>Segment:</strong> ${segmentIndex + 1}</div>
+                                                <div><strong>Points in This Segment:</strong> ${segment.length}</div>
+                                                <div><strong>Latitude:</strong> ${segment.length > 0 ? segment[segment.length - 1][0].toFixed(6) : 'N/A'}</div>
+                                                <div><strong>Longitude:</strong> ${segment.length > 0 ? segment[segment.length - 1][1].toFixed(6) : 'N/A'}</div>
+                                                ${daySegmentData.isolatedPointsCount > 0 ? `<div><strong>⚠️ Isolated Points:</strong> <span class="text-orange-600 font-semibold">${daySegmentData.isolatedPointsCount} point${daySegmentData.isolatedPointsCount > 1 ? 's' : ''}</span></div>` : ''}
+                                                <div class="flex items-center mt-2">
+                                                    <div class="w-4 h-4 rounded mr-2" style="background-color: ${segmentColor}; border: 2px solid white;"></div>
+                                                    <span class="text-xs">Segment Color</span>
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
-                                `);
-                                
-                                // Store reference for cleanup with day-specific key
-                                forkliftPaths[`filtered-day-${dayIndex}`] = polyline;
-                                allDayPolylines.push(polyline);
-                                
-                                console.log(`📍 Day ${dayIndex + 1} (${dayLabel}): Created separate polyline with ${dayData.coordinates.length} points, color: ${color}`);
-                            } else {
-                                console.log(`⚠️ Day ${dayIndex + 1} (${dayLabel}): Not enough points (${dayData.coordinates.length}) to create polyline`);
-                            }
+                                    `, {
+                                        maxWidth: 380,
+                                        className: 'segment-popup'
+                                    });
+                                    
+                                    // Store reference for cleanup with day and segment-specific key
+                                    forkliftPaths[`filtered-day${dayIndex}-segment${segmentIndex}`] = polyline;
+                                    allDayPolylines.push(polyline);
+                                    
+                                    console.log(`📍 Day ${dayIndex + 1} Segment ${segmentIndex + 1}: Created polyline with ${segment.length} points, color: ${segmentColor}`);
+                                }
+                            });
+                            
+                            // Display isolated points for this day and get the count
+                            const isolatedPointsCount = displayIsolatedPointsForDay(dayData.coordinates, daySegments, dayLabel, dayIndex);
+                            
+                            // Update the day segment data with isolated points count
+                            daySegmentData.isolatedPointsCount = isolatedPointsCount;
                             
                             dayIndex++;
                         }
@@ -2173,9 +2217,9 @@
                         }
                     }
                     
-                    // Show day selector for multi-day view (only if showSelectors is true)
+                    // Show day selector for multi-day view with segment options
                     if (showSelectors && isFilterActive) {
-                        showDaySelector(data.polyline_by_day, dayColors);
+                        showDaySelectorWithSegments(allDaySegments, dayColors);
                     }
                     
                 } else {
@@ -2261,6 +2305,7 @@
                                         <div><strong>Points in This Segment:</strong> ${segment.length}</div>
                                         <div><strong>Latitude:</strong> ${segment.length > 0 ? segment[segment.length - 1][0].toFixed(6) : 'N/A'}</div>
                                         <div><strong>Longitude:</strong> ${segment.length > 0 ? segment[segment.length - 1][1].toFixed(6) : 'N/A'}</div>
+                                        ${isolatedPointMarkers.length > 0 ? `<div><strong>⚠️ Isolated Points:</strong> <span class="text-orange-600 font-semibold">${isolatedPointMarkers.length} point${isolatedPointMarkers.length > 1 ? 's' : ''}</span></div>` : ''}
                                         <div class="flex items-center mt-2">
                                             <div class="w-4 h-4 rounded mr-2" style="background-color: ${segmentColor}; border: 2px solid white;"></div>
                                             <span class="text-xs">Segment Color</span>
@@ -4024,11 +4069,114 @@
         };
         
         /**
-         * Show day selector dropdown for multi-day view
-         * @param {Object} polylineByDay - Object with date keys and day data
+         * Adjust color brightness
+         * @param {string} color - Hex color code
+         * @param {number} amount - Amount to adjust (-100 to 100)
+         * @returns {string} Adjusted hex color
+         */
+        function adjustColorBrightness(color, amount) {
+            // Remove # if present
+            color = color.replace(/^#/, '');
+            
+            // Parse r, g, b values
+            const num = parseInt(color, 16);
+            let r = (num >> 16) + amount;
+            let g = (num >> 8 & 0x00FF) + amount;
+            let b = (num & 0x0000FF) + amount;
+            
+            // Ensure values stay within 0-255
+            r = r > 255 ? 255 : r < 0 ? 0 : r;
+            g = g > 255 ? 255 : g < 0 ? 0 : g;
+            b = b > 255 ? 255 : b < 0 ? 0 : b;
+            
+            // Convert back to hex
+            return '#' + (0x1000000 + (r << 16) + (g << 8) + b).toString(16).slice(1);
+        }
+        
+        /**
+         * Display isolated points for a specific day
+         * @returns {number} Count of isolated points displayed
+         */
+        function displayIsolatedPointsForDay(allPoints, segments, dateLabel, dayIndex) {
+            // Clear previous isolated point markers for this day
+            const dayIsolatedMarkers = isolatedPointMarkers.filter(marker => 
+                marker.options && marker.options.dayIndex === dayIndex
+            );
+            dayIsolatedMarkers.forEach(marker => {
+                if (map.hasLayer(marker)) {
+                    map.removeLayer(marker);
+                }
+            });
+            isolatedPointMarkers = isolatedPointMarkers.filter(marker => 
+                !(marker.options && marker.options.dayIndex === dayIndex)
+            );
+            
+            // Get all points that are in segments
+            const pointsInSegments = new Set();
+            segments.forEach(segment => {
+                segment.forEach(point => {
+                    const key = `${point[0]},${point[1]}`;
+                    pointsInSegments.add(key);
+                });
+            });
+            
+            // Find isolated points
+            const isolatedPoints = allPoints.filter(point => {
+                const key = `${point[0]},${point[1]}`;
+                return !pointsInSegments.has(key);
+            });
+            
+            console.log(`🔍 Day ${dayIndex + 1}: Found ${isolatedPoints.length} isolated points`);
+            
+            // Display each isolated point as a small marker
+            isolatedPoints.forEach((point, index) => {
+                // Determine area for this point
+                const pointArea = determineAreaForPoint(point[0], point[1]);
+                
+                const marker = L.circleMarker([point[0], point[1]], {
+                    radius: 5,
+                    fillColor: '#FF6B6B',
+                    color: '#ffffff',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.8,
+                    dayIndex: dayIndex // Store day index for cleanup
+                }).addTo(map);
+                
+                // Add popup with info including area determination
+                marker.bindPopup(`
+                    <div class="p-2">
+                        <h4 class="font-bold text-sm mb-1 text-orange-600">⚠️ Isolated Point</h4>
+                        <div class="text-xs space-y-1">
+                            <div><strong>Date:</strong> ${dateLabel}</div>
+                            <div><strong>Area:</strong> <span class="${pointArea === 'Unknown' ? 'text-red-600 font-semibold' : 'text-green-600 font-semibold'}">${pointArea}</span></div>
+                            <div><strong>Latitude:</strong> ${point[0].toFixed(6)}</div>
+                            <div><strong>Longitude:</strong> ${point[1].toFixed(6)}</div>
+                            <div class="text-gray-600 italic mt-2">${pointArea === 'Unknown' ? 'Point error' : 'Point too far from cluster'}</div>
+                        </div>
+                    </div>
+                `, {
+                    maxWidth: 270,
+                    className: 'isolated-point-popup'
+                });
+                
+                isolatedPointMarkers.push(marker);
+            });
+            
+            if (isolatedPoints.length > 0) {
+                console.log(`✅ Day ${dayIndex + 1}: Displayed ${isolatedPoints.length} isolated points as red markers`);
+            }
+            
+            // Return the count of isolated points
+            return isolatedPoints.length;
+        }
+        
+        /**
+         * Show day selector dropdown for multi-day view with segment options
+         * @param {Array} allDaySegments - Array of day segment data
          * @param {Array} dayColors - Array of colors for each day
          */
-        function showDaySelector(polylineByDay, dayColors) {
+        function showDaySelectorWithSegments(allDaySegments, dayColors) {
             const container = document.getElementById('day-selector-container');
             const selector = document.getElementById('day-selector');
             const infoDiv = document.getElementById('day-info');
@@ -4038,81 +4186,75 @@
             // Clear existing options (keep the first default option)
             selector.innerHTML = '<option value="">-- View All Days --</option>';
             
-            // Store day data globally for later use
-            window.dayData = {
-                polylineByDay: polylineByDay,
+            // Store day segment data globally for later use
+            window.daySegmentData = {
+                allDaySegments: allDaySegments,
                 dayColors: dayColors
             };
             
-            // Sort days chronologically
-            const sortedDays = Object.keys(polylineByDay).sort();
             let totalPoints = 0;
+            let totalSegments = 0;
             
-            // Create options for each day
-            sortedDays.forEach((dayKey, idx) => {
-                const dayData = polylineByDay[dayKey];
-                if (dayData && dayData.coordinates && dayData.coordinates.length > 0) {
-                    const color = dayColors[idx % dayColors.length];
-                    const dayDate = new Date(dayKey);
-                    const dayLabel = dayDate.toLocaleDateString('en-US', { 
-                        weekday: 'short', 
-                        year: 'numeric', 
-                        month: 'short', 
-                        day: 'numeric' 
-                    });
-                    
-                    const option = document.createElement('option');
-                    option.value = dayKey;
-                    option.textContent = `${dayLabel} (${dayData.coordinates.length} points)`;
-                    option.setAttribute('data-color', color);
-                    option.setAttribute('data-index', idx);
-                    selector.appendChild(option);
-                    
-                    totalPoints += dayData.coordinates.length;
-                }
+            // Create options for each day with segment info
+            allDaySegments.forEach((dayData, dayIndex) => {
+                const color = dayColors[dayIndex % dayColors.length];
+                const segmentCount = dayData.segments.length;
+                const dayPoints = dayData.segments.reduce((sum, seg) => sum + seg.length, 0);
+                const isolatedCount = dayData.isolatedPointsCount || 0;
+                
+                const option = document.createElement('option');
+                option.value = `day-${dayIndex}`;
+                option.textContent = `${dayData.dayLabel} (${segmentCount} segments, ${dayPoints} points${isolatedCount > 0 ? `, ${isolatedCount} isolated` : ''})`;
+                option.setAttribute('data-color', color);
+                option.setAttribute('data-day-index', dayIndex);
+                selector.appendChild(option);
+                
+                totalPoints += dayPoints;
+                totalSegments += segmentCount;
+                
+                // Add segment sub-options
+                dayData.segments.forEach((segment, segmentIndex) => {
+                    const segmentOption = document.createElement('option');
+                    segmentOption.value = `day-${dayIndex}-segment-${segmentIndex}`;
+                    segmentOption.textContent = `  └─ Segment ${segmentIndex + 1} (${segment.length} points)`;
+                    segmentOption.setAttribute('data-color', dayData.colors[segmentIndex % dayData.colors.length]);
+                    segmentOption.setAttribute('data-day-index', dayIndex);
+                    segmentOption.setAttribute('data-segment-index', segmentIndex);
+                    selector.appendChild(segmentOption);
+                });
             });
-            
-            // Format dates for display
-            const formatDate = (dateStr) => {
-                const [year, month, day] = dateStr.split('-');
-                return `${day}/${month}/${year}`;
-            };
-            
-            const startDate = formatDate(sortedDays[0]);
-            const endDate = formatDate(sortedDays[sortedDays.length - 1]);
             
             // Update info text
             infoDiv.innerHTML = `
-                <strong>📊 Total Days:</strong> ${sortedDays.length}<br>
-                <strong>Total Points:</strong> ${totalPoints}<br>
-                <strong>Date Range:</strong> ${startDate} to ${endDate}
+                <strong>📊 Total Days:</strong> ${allDaySegments.length}<br>
+                <strong>Total Segments:</strong> ${totalSegments}<br>
+                <strong>Total Points:</strong> ${totalPoints}
             `;
             
             // Show container
             container.style.display = 'block';
             
-            console.log(`📅 Day selector shown with ${sortedDays.length} days`);
+            console.log(`📅 Day selector with segments shown: ${allDaySegments.length} days, ${totalSegments} segments`);
         }
         
         /**
-         * Handle day selection change for multi-day view
+         * Handle day/segment selection change for multi-day view
          */
         window.onDayChange = function(value) {
-            if (!window.dayData) {
-                console.warn('⚠️ No day data available');
+            if (!window.daySegmentData) {
+                console.warn('⚠️ No day segment data available');
                 return;
             }
             
             if (value === '') {
-                // Reset view - show all days
+                // Reset view - show all days and segments
                 const allBounds = L.latLngBounds();
-                Object.keys(window.dayData.polylineByDay).forEach(dayKey => {
-                    const dayData = window.dayData.polylineByDay[dayKey];
-                    if (dayData && dayData.coordinates && dayData.coordinates.length > 0) {
-                        dayData.coordinates.forEach(coord => {
-                            allBounds.extend(coord);
+                window.daySegmentData.allDaySegments.forEach(dayData => {
+                    dayData.segments.forEach(segment => {
+                        segment.forEach(point => {
+                            allBounds.extend(point);
                         });
-                    }
+                    });
                 });
                 
                 if (allBounds.isValid()) {
@@ -4121,84 +4263,78 @@
                 
                 // Show all polylines
                 Object.keys(forkliftPaths).forEach(key => {
-                    if (key.startsWith('filtered-day-')) {
-                        forkliftPaths[key].setStyle({ opacity: 0.8 });
+                    if (key.startsWith('filtered-day')) {
+                        forkliftPaths[key].setStyle({ opacity: 0.8, weight: 4 });
+                    }
+                });
+                
+                // Show all isolated points
+                isolatedPointMarkers.forEach(marker => {
+                    if (!map.hasLayer(marker)) {
+                        map.addLayer(marker);
                     }
                 });
                 
                 // Update info
-                const sortedDays = Object.keys(window.dayData.polylineByDay).sort();
-                let totalPoints = 0;
-                sortedDays.forEach(dayKey => {
-                    const dayData = window.dayData.polylineByDay[dayKey];
-                    if (dayData && dayData.coordinates) {
-                        totalPoints += dayData.coordinates.length;
-                    }
-                });
-                
-                // Format dates for display
-                const formatDate = (dateStr) => {
-                    const [year, month, day] = dateStr.split('-');
-                    return `${day}/${month}/${year}`;
-                };
-                
-                const startDate = formatDate(sortedDays[0]);
-                const endDate = formatDate(sortedDays[sortedDays.length - 1]);
+                const totalDays = window.daySegmentData.allDaySegments.length;
+                const totalSegments = window.daySegmentData.allDaySegments.reduce((sum, day) => sum + day.segments.length, 0);
+                const totalPoints = window.daySegmentData.allDaySegments.reduce((sum, day) => 
+                    sum + day.segments.reduce((segSum, seg) => segSum + seg.length, 0), 0);
                 
                 const infoDiv = document.getElementById('day-info');
                 if (infoDiv) {
                     infoDiv.innerHTML = `
-                        <strong>📊 Total Days:</strong> ${sortedDays.length}<br>
-                        <strong>Total Points:</strong> ${totalPoints}<br>
-                        <strong>Date Range:</strong> ${startDate} to ${endDate}
+                        <strong>📊 Total Days:</strong> ${totalDays}<br>
+                        <strong>Total Segments:</strong> ${totalSegments}<br>
+                        <strong>Total Points:</strong> ${totalPoints}
                     `;
                 }
                 
-                console.log('🔄 Reset to view all days');
-            } else {
-                // Center on selected day
-                centerOnDay(value);
+                console.log('🔄 Reset to view all days and segments');
+            } else if (value.startsWith('day-') && !value.includes('-segment-')) {
+                // Center on selected day (show all segments of that day)
+                const dayIndex = parseInt(value.split('-')[1]);
+                centerOnDayWithSegments(dayIndex);
+            } else if (value.includes('-segment-')) {
+                // Center on selected segment
+                const parts = value.split('-');
+                const dayIndex = parseInt(parts[1]);
+                const segmentIndex = parseInt(parts[3]);
+                centerOnDaySegment(dayIndex, segmentIndex);
             }
         };
         
         /**
-         * Center map on specific day
-         * @param {string} dayKey - Date key for the selected day
+         * Center map on specific day (show all segments of that day)
+         * @param {number} dayIndex - Index of the selected day
          */
-        window.centerOnDay = function(dayKey) {
-            if (!window.dayData || !window.dayData.polylineByDay[dayKey]) {
-                console.warn(`⚠️ Day ${dayKey} not found`);
+        window.centerOnDayWithSegments = function(dayIndex) {
+            if (!window.daySegmentData || !window.daySegmentData.allDaySegments[dayIndex]) {
+                console.warn(`⚠️ Day ${dayIndex} not found`);
                 return;
             }
             
-            const dayData = window.dayData.polylineByDay[dayKey];
-            if (!dayData || !dayData.coordinates || dayData.coordinates.length === 0) {
-                console.warn(`⚠️ No coordinates for day ${dayKey}`);
-                return;
-            }
+            const dayData = window.daySegmentData.allDaySegments[dayIndex];
+            const dayColor = window.daySegmentData.dayColors[dayIndex % window.daySegmentData.dayColors.length];
             
-            // Find the day index
-            const sortedDays = Object.keys(window.dayData.polylineByDay).sort();
-            const dayIndex = sortedDays.indexOf(dayKey);
-            
-            if (dayIndex === -1) {
-                console.warn(`⚠️ Day index not found for ${dayKey}`);
-                return;
-            }
-            
-            // Hide other days' polylines (reduce opacity)
-            Object.keys(forkliftPaths).forEach((key, idx) => {
-                if (key.startsWith('filtered-day-')) {
-                    if (idx === dayIndex) {
-                        forkliftPaths[key].setStyle({ opacity: 0.8, weight: 5 });
-                    } else {
-                        forkliftPaths[key].setStyle({ opacity: 0.2, weight: 3 });
-                    }
-                }
+            // Create bounds for all segments of this day
+            const bounds = L.latLngBounds();
+            dayData.segments.forEach(segment => {
+                segment.forEach(point => {
+                    bounds.extend(point);
+                });
             });
             
-            // Create bounds for the selected day
-            const bounds = L.latLngBounds(dayData.coordinates);
+            // Include isolated points for this day in bounds calculation
+            const dayIsolatedPoints = isolatedPointMarkers.filter(marker => 
+                marker.options && marker.options.dayIndex === dayIndex
+            );
+            if (dayIsolatedPoints.length > 0) {
+                dayIsolatedPoints.forEach(marker => {
+                    bounds.extend(marker.getLatLng());
+                });
+                console.log(`📍 Including ${dayIsolatedPoints.length} isolated points in day ${dayIndex + 1} bounds`);
+            }
             
             // Fit map to day bounds with padding
             map.fitBounds(bounds, { 
@@ -4206,42 +4342,147 @@
                 maxZoom: 16
             });
             
-            // Get day color
-            const color = window.dayData.dayColors[dayIndex % window.dayData.dayColors.length];
+            // Highlight this day's segments, dim others
+            Object.keys(forkliftPaths).forEach(key => {
+                if (key.startsWith(`filtered-day${dayIndex}-segment`)) {
+                    forkliftPaths[key].setStyle({ opacity: 0.8, weight: 5 });
+                } else if (key.startsWith('filtered-day')) {
+                    forkliftPaths[key].setStyle({ opacity: 0.2, weight: 3 });
+                }
+            });
             
-            // Format date for display
-            const dayDate = new Date(dayKey);
-            const dayLabel = dayDate.toLocaleDateString('en-US', { 
-                weekday: 'long', 
-                year: 'numeric', 
-                month: 'long', 
-                day: 'numeric' 
+            // Show only isolated points for this day, hide others
+            isolatedPointMarkers.forEach(marker => {
+                if (marker.options && marker.options.dayIndex === dayIndex) {
+                    // Show isolated points for this day
+                    if (!map.hasLayer(marker)) {
+                        map.addLayer(marker);
+                    }
+                } else {
+                    // Hide isolated points from other days
+                    if (map.hasLayer(marker)) {
+                        map.removeLayer(marker);
+                    }
+                }
             });
             
             // Update info div
             const infoDiv = document.getElementById('day-info');
             if (infoDiv) {
+                const segmentCount = dayData.segments.length;
+                const totalPoints = dayData.segments.reduce((sum, seg) => sum + seg.length, 0);
+                const isolatedCount = dayData.isolatedPointsCount || 0;
+                
                 infoDiv.innerHTML = `
                     <strong>📅 Selected Day:</strong><br>
-                    <span style="color: ${color}; font-weight: 700;">${dayLabel}</span><br>
-                    <strong>Points:</strong> ${dayData.coordinates.length}<br>
-                    <strong>End Location:</strong> ${dayData.end_point ? dayData.end_point.address : 'Unknown'}<br>
+                    <span style="color: ${dayColor}; font-weight: 700;">${dayData.dayLabel}</span><br>
+                    <strong>Segments:</strong> ${segmentCount}<br>
+                    <strong>Total Points:</strong> ${totalPoints}<br>
+                    ${isolatedCount > 0 ? `<strong>⚠️ Isolated Points:</strong> <span class="text-orange-600 font-semibold">${isolatedCount}</span><br>` : ''}
                     <div class="flex items-center mt-2">
-                        <div class="w-4 h-4 rounded mr-2" style="background-color: ${color}"></div>
+                        <div class="w-4 h-4 rounded mr-2" style="background-color: ${dayColor}"></div>
                         <span class="text-xs">Day ${dayIndex + 1} Color</span>
                     </div>
                 `;
             }
             
-            // Open popup for this day's polyline
-            const polylineKey = `filtered-day-${dayIndex}`;
-            if (forkliftPaths[polylineKey]) {
+            // Open popup for the first segment of this day
+            if (dayData.segments.length > 0) {
+                const firstSegmentKey = `filtered-day${dayIndex}-segment0`;
+                if (forkliftPaths[firstSegmentKey]) {
+                    setTimeout(() => {
+                        forkliftPaths[firstSegmentKey].openPopup();
+                    }, 300);
+                }
+            }
+            
+            console.log(`🎯 Centered on day ${dayData.dayLabel} with ${dayData.segments.length} segments${dayIsolatedPoints.length > 0 ? ` and ${dayIsolatedPoints.length} isolated points` : ''}`);
+        };
+        
+        /**
+         * Center map on specific segment within a day
+         * @param {number} dayIndex - Index of the day
+         * @param {number} segmentIndex - Index of the segment within the day
+         */
+        window.centerOnDaySegment = function(dayIndex, segmentIndex) {
+            if (!window.daySegmentData || !window.daySegmentData.allDaySegments[dayIndex]) {
+                console.warn(`⚠️ Day ${dayIndex} not found`);
+                return;
+            }
+            
+            const dayData = window.daySegmentData.allDaySegments[dayIndex];
+            if (!dayData.segments[segmentIndex]) {
+                console.warn(`⚠️ Segment ${segmentIndex} not found in day ${dayIndex}`);
+                return;
+            }
+            
+            const segment = dayData.segments[segmentIndex];
+            const segmentColor = dayData.colors[segmentIndex % dayData.colors.length];
+            
+            // Create bounds for the segment
+            const bounds = L.latLngBounds(segment);
+            
+            // Fit map to segment bounds with padding (isolated points not included)
+            map.fitBounds(bounds, { 
+                padding: [50, 50],
+                maxZoom: 18
+            });
+            
+            // Highlight this segment, dim others
+            Object.keys(forkliftPaths).forEach(key => {
+                if (key === `filtered-day${dayIndex}-segment${segmentIndex}`) {
+                    forkliftPaths[key].setStyle({ opacity: 0.8, weight: 6 });
+                } else if (key.startsWith(`filtered-day${dayIndex}-segment`)) {
+                    forkliftPaths[key].setStyle({ opacity: 0.3, weight: 4 });
+                } else if (key.startsWith('filtered-day')) {
+                    forkliftPaths[key].setStyle({ opacity: 0.1, weight: 2 });
+                }
+            });
+            
+            // Show only isolated points for this day, hide others
+            isolatedPointMarkers.forEach(marker => {
+                if (marker.options && marker.options.dayIndex === dayIndex) {
+                    // Show isolated points for this day
+                    if (!map.hasLayer(marker)) {
+                        map.addLayer(marker);
+                    }
+                } else {
+                    // Hide isolated points from other days
+                    if (map.hasLayer(marker)) {
+                        map.removeLayer(marker);
+                    }
+                }
+            });
+            
+            // Update info div
+            const infoDiv = document.getElementById('day-info');
+            if (infoDiv) {
+                const segmentLat = segment.length > 0 ? segment[segment.length - 1][0] : null;
+                const segmentLng = segment.length > 0 ? segment[segment.length - 1][1] : null;
+                const segmentArea = (segmentLat && segmentLng) ? determineAreaForPoint(segmentLat, segmentLng) : 'N/A';
+                const areaColor = segmentArea === 'Unknown' ? '#ef4444' : '#22c55e';
+                
+                infoDiv.innerHTML = `
+                    <strong>📅 Day:</strong> ${dayData.dayLabel}<br>
+                    <strong>Selected Segment:</strong> <span style="color: ${segmentColor}; font-weight: 700;">${segmentIndex + 1}</span><br>
+                    <strong>Points:</strong> ${segment.length}<br>
+                    <strong>Area:</strong> <span style="color: ${areaColor}; font-weight: ${segmentArea === 'Unknown' ? 'bold' : 'normal'};">${segmentArea}</span><br>
+                    <div class="flex items-center mt-2">
+                        <div class="w-4 h-4 rounded mr-2" style="background-color: ${segmentColor}; border: 2px solid white;"></div>
+                        <span class="text-xs">Segment Color</span>
+                    </div>
+                `;
+            }
+            
+            // Open popup for this segment
+            const segmentKey = `filtered-day${dayIndex}-segment${segmentIndex}`;
+            if (forkliftPaths[segmentKey]) {
                 setTimeout(() => {
-                    forkliftPaths[polylineKey].openPopup();
+                    forkliftPaths[segmentKey].openPopup();
                 }, 300);
             }
             
-            console.log(`🎯 Centered on day ${dayLabel} with ${dayData.coordinates.length} points`);
+            console.log(`🎯 Centered on day ${dayData.dayLabel}, segment ${segmentIndex + 1} with ${segment.length} points`);
         };
 
         window.addEventListener('beforeunload', function() {
