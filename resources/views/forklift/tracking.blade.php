@@ -2443,13 +2443,15 @@
             // Determine the correct area name to display
             let displayAreaName;
             if (data.warehouse_filter === 'all') {
-                // When filter is "all", show the actual area from GPS data
+                // When filter is "all", check if multi-day or multiple areas
                 if (data.area_info && data.area_info.length > 0) {
-                    // Get the area with most time spent or first area
-                    const primaryArea = data.area_info.reduce((max, area) => 
-                        (area.time_spent || 0) > (max.time_spent || 0) ? area : max
-                    , data.area_info[0]);
-                    displayAreaName = primaryArea.area_name || 'Unknown';
+                    // If there are multiple areas or multi-day journey, show "Multiple Areas"
+                    if (data.area_info.length > 1 || data.is_multi_day) {
+                        displayAreaName = 'Multiple Areas';
+                    } else {
+                        // Single area - show the area name
+                        displayAreaName = data.area_info[0].area_name || 'Unknown';
+                    }
                 } else {
                     displayAreaName = 'Unknown';
                 }
