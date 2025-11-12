@@ -599,6 +599,23 @@
             color: #9ca3af;
         }
         
+        /* Day separator styling - bold and with background */
+        .segment-selector option[value^="day-"]:not([value*="-segment-"]) {
+            font-weight: bold !important;
+            background-color: #e5e7eb !important;
+            color: #1f2937 !important;
+            padding-top: 12px !important;
+            padding-bottom: 8px !important;
+            border-top: 2px solid #9ca3af;
+        }
+        
+        /* Segment options - indented and lighter */
+        .segment-selector option[value*="-segment-"] {
+            padding-left: 20px !important;
+            color: #4b5563 !important;
+            font-weight: normal !important;
+        }
+        
         /* Segment info text */
         .segment-info {
             padding: 6px 8px;
@@ -4206,9 +4223,11 @@
                 
                 const option = document.createElement('option');
                 option.value = `day-${dayIndex}`;
-                option.textContent = `${dayData.dayLabel} (${segmentCount} segments, ${dayPoints} points${isolatedCount > 0 ? `, ${isolatedCount} isolated` : ''})`;
+                option.textContent = `${dayData.dayLabel}`;
                 option.setAttribute('data-color', color);
                 option.setAttribute('data-day-index', dayIndex);
+                option.style.fontWeight = 'bold';
+                option.style.backgroundColor = '#f3f4f6';
                 selector.appendChild(option);
                 
                 totalPoints += dayPoints;
