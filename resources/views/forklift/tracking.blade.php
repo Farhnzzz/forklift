@@ -1171,7 +1171,7 @@
         </div>
     </nav>
 
-    <div class="p-3 lg:p-6" style="max-height: calc(100vh - 70px); overflow: hidden;">
+    <div class="p-3 lg:p-4" style="max-height: calc(100vh - 95px); overflow: hidden;">
         <!-- Mobile responsiveness styles -->
         <style>
             @media (max-width: 768px) {
@@ -4495,7 +4495,7 @@
     </script>
 
     <!-- Footer -->
-    <footer class="nav-gradient text-white py-4">
+    <footer class="nav-gradient text-white py-3">
         <div class="container mx-auto px-6 text-center">
             <p class="text-sm opacity-90">
                 &copy; {{ date('Y') }} <a href="https://atlasdigitalize.com/" class="hover:text-blue-200 transition-colors duration-200">CV. Atlas Digital Cipta Teknologi</a>. All rights reserved.
