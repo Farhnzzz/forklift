@@ -599,6 +599,23 @@
             color: #9ca3af;
         }
         
+        /* Day separator styling - bold and with background */
+        .segment-selector option[value^="day-"]:not([value*="-segment-"]) {
+            font-weight: bold !important;
+            background-color: #e5e7eb !important;
+            color: #1f2937 !important;
+            padding-top: 12px !important;
+            padding-bottom: 8px !important;
+            border-top: 2px solid #9ca3af;
+        }
+        
+        /* Segment options - indented and lighter */
+        .segment-selector option[value*="-segment-"] {
+            padding-left: 20px !important;
+            color: #4b5563 !important;
+            font-weight: normal !important;
+        }
+        
         /* Segment info text */
         .segment-info {
             padding: 6px 8px;
@@ -1171,7 +1188,7 @@
         </div>
     </nav>
 
-    <div class="p-3 lg:p-6" style="max-height: calc(100vh - 70px); overflow: hidden;">
+    <div class="p-3 lg:p-4" style="max-height: calc(100vh - 95px); overflow: hidden;">
         <!-- Mobile responsiveness styles -->
         <style>
             @media (max-width: 768px) {
@@ -2426,13 +2443,15 @@
             // Determine the correct area name to display
             let displayAreaName;
             if (data.warehouse_filter === 'all') {
-                // When filter is "all", show the actual area from GPS data
+                // When filter is "all", check if multi-day or multiple areas
                 if (data.area_info && data.area_info.length > 0) {
-                    // Get the area with most time spent or first area
-                    const primaryArea = data.area_info.reduce((max, area) => 
-                        (area.time_spent || 0) > (max.time_spent || 0) ? area : max
-                    , data.area_info[0]);
-                    displayAreaName = primaryArea.area_name || 'Unknown';
+                    // If there are multiple areas or multi-day journey, show "Multiple Areas"
+                    if (data.area_info.length > 1 || data.is_multi_day) {
+                        displayAreaName = 'Multiple Areas';
+                    } else {
+                        // Single area - show the area name
+                        displayAreaName = data.area_info[0].area_name || 'Unknown';
+                    }
                 } else {
                     displayAreaName = 'Unknown';
                 }
@@ -4206,9 +4225,11 @@
                 
                 const option = document.createElement('option');
                 option.value = `day-${dayIndex}`;
-                option.textContent = `${dayData.dayLabel} (${segmentCount} segments, ${dayPoints} points${isolatedCount > 0 ? `, ${isolatedCount} isolated` : ''})`;
+                option.textContent = `${dayData.dayLabel}`;
                 option.setAttribute('data-color', color);
                 option.setAttribute('data-day-index', dayIndex);
+                option.style.fontWeight = 'bold';
+                option.style.backgroundColor = '#f3f4f6';
                 selector.appendChild(option);
                 
                 totalPoints += dayPoints;
@@ -4495,7 +4516,7 @@
     </script>
 
     <!-- Footer -->
-    <footer class="nav-gradient text-white py-4">
+    <footer class="nav-gradient text-white py-3">
         <div class="container mx-auto px-6 text-center">
             <p class="text-sm opacity-90">
                 &copy; {{ date('Y') }} <a href="https://atlasdigitalize.com/" class="hover:text-blue-200 transition-colors duration-200">CV. Atlas Digital Cipta Teknologi</a>. All rights reserved.
