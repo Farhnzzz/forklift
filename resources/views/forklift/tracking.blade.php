@@ -539,11 +539,11 @@
             right: 10px;
             background: rgba(255, 255, 255, 0.98);
             backdrop-filter: blur(10px);
-            border-radius: 12px;
+            border-radius: 8px;
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
-            padding: 16px;
-            min-width: 280px;
-            max-width: 350px;
+            padding: 8px;
+            min-width: 180px;
+            max-width: 220px;
             z-index: 1000;
             border: 2px solid rgba(59, 130, 246, 0.3);
             animation: slideInRight 0.3s ease-out;
@@ -563,10 +563,10 @@
         /* Segment Selector (Select Dropdown) Styling */
         .segment-selector {
             width: 100%;
-            padding: 10px 12px;
+            padding: 6px 8px;
             border: 2px solid #e5e7eb;
-            border-radius: 8px;
-            font-size: 14px;
+            border-radius: 6px;
+            font-size: 12px;
             font-weight: 500;
             color: #1f2937;
             background: white;
@@ -576,8 +576,8 @@
             appearance: none;
             background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%233b82f6' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
             background-repeat: no-repeat;
-            background-position: right 12px center;
-            padding-right: 36px;
+            background-position: right 8px center;
+            padding-right: 28px;
         }
         
         .segment-selector:hover {
@@ -601,10 +601,10 @@
         
         /* Segment info text */
         .segment-info {
-            padding: 8px 12px;
+            padding: 6px 8px;
             background: #f3f4f6;
-            border-radius: 6px;
-            border-left: 3px solid #3b82f6;
+            border-radius: 4px;
+            border-left: 2px solid #3b82f6;
         }
         
         /* Mobile responsive for segment selector */
@@ -615,6 +615,7 @@
                 bottom: 10px;
                 max-width: calc(100% - 20px);
                 min-width: auto;
+                padding: 6px;
             }
         }
         
@@ -623,6 +624,7 @@
             .segment-selector-container {
                 right: 10px; /* Closer to right edge */
                 bottom: 20px;
+                padding: 8px;
             }
         }
 
@@ -1438,26 +1440,26 @@
                         
                         <!-- Day Selector for Multi-Day View (Dropdown) -->
                         <div id="day-selector-container" class="segment-selector-container" style="display: none;">
-                            <label for="day-selector" style="font-weight: 600; color: #1f2937; font-size: 14px; margin-bottom: 6px; display: block;">
+                            <label for="day-selector" style="font-weight: 600; color: #1f2937; font-size: 12px; margin-bottom: 4px; display: block;">
                                 📅 Select Day
                             </label>
                             <select id="day-selector" class="segment-selector" onchange="onDayChange(this.value)">
                                 <option value="">-- View All Days --</option>
                             </select>
-                            <div id="day-info" class="segment-info" style="margin-top: 8px; font-size: 12px; color: #6b7280;">
+                            <div id="day-info" class="segment-info" style="margin-top: 6px; font-size: 11px; color: #6b7280;">
                                 <!-- Day info will be displayed here -->
                             </div>
                         </div>
                         
                         <!-- Segment Selector (Dropdown) -->
                         <div id="segment-selector-container" class="segment-selector-container" style="display: none;">
-                            <label for="segment-selector" style="font-weight: 600; color: #1f2937; font-size: 14px; margin-bottom: 6px; display: block;">
+                            <label for="segment-selector" style="font-weight: 600; color: #1f2937; font-size: 12px; margin-bottom: 4px; display: block;">
                                 📍 Journey Segments
                             </label>
                             <select id="segment-selector" class="segment-selector" onchange="onSegmentChange(this.value)">
                                 <option value="">-- Select Segment to View --</option>
                             </select>
-                            <div id="segment-info" class="segment-info" style="margin-top: 8px; font-size: 12px; color: #6b7280;">
+                            <div id="segment-info" class="segment-info" style="margin-top: 6px; font-size: 11px; color: #6b7280;">
                                 <!-- Segment info will be displayed here -->
                             </div>
                         </div>
@@ -4491,5 +4493,14 @@
             }
         });
     </script>
+
+    <!-- Footer -->
+    <footer class="nav-gradient text-white py-4">
+        <div class="container mx-auto px-6 text-center">
+            <p class="text-sm opacity-90">
+                &copy; {{ date('Y') }} <a href="https://atlasdigitalize.com/" class="hover:text-blue-200 transition-colors duration-200">CV. Atlas Digital Cipta Teknologi</a>. All rights reserved.
+            </p>
+        </div>
+    </footer>
 </body>
 </html>
