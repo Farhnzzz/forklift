@@ -515,7 +515,9 @@
         
         .segment-popup .leaflet-popup-content {
             margin: 0;
-            min-width: 300px;
+            min-width: 200px;
+            max-width: 350px;
+            width: auto;
         }
         
         /* Isolated Point Popup Styling */
@@ -527,6 +529,9 @@
         
         .isolated-point-popup .leaflet-popup-content {
             margin: 0;
+            min-width: 180px;
+            max-width: 300px;
+            width: auto;
         }
         
         .isolated-point-popup .leaflet-popup-tip {
@@ -794,6 +799,9 @@
         .leaflet-popup-content {
             margin: 8px 12px;
             line-height: 1.4;
+            min-width: 150px;
+            max-width: 400px;
+            width: auto;
         }
 
         .custom-popup .leaflet-popup-content-wrapper {
@@ -2183,7 +2191,7 @@
                                     
                                     // Add popup with segment-specific journey info
                                     polyline.bindPopup(`
-                                        <div class="p-3">
+                                        <div class="p-3" style="min-width: 150px;">
                                             <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
                                             <h4 class="font-bold text-lg mb-2">${dayLabel}</h4>
                                             <div class="space-y-1 text-sm">
@@ -2201,7 +2209,6 @@
                                             </div>
                                         </div>
                                     `, {
-                                        maxWidth: 380,
                                         className: 'segment-popup'
                                     });
                                     
@@ -2314,7 +2321,7 @@
                             
                             // Add popup with journey info (without segment list)
                             polyline.bindPopup(`
-                                <div class="p-3">
+                                <div class="p-3" style="min-width: 150px;">
                                     <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
                                     <h4 class="font-bold text-lg mb-2">${formattedDate}</h4>
                                     <div class="space-y-1 text-sm">
@@ -2332,7 +2339,6 @@
                                     </div>
                                 </div>
                             `, {
-                                maxWidth: 380,
                                 className: 'segment-popup'
                             });
                             
