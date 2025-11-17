@@ -185,12 +185,16 @@
             overflow: hidden;
             position: relative;
             box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.25);
+            height: 100%;
+            min-height: 200px;
         }
 
         /* Mobile responsiveness for map container */
         @media (max-width: 768px) {
             .map-container {
                 overflow: visible;
+                height: 100% !important;
+                min-height: 350px !important;
             }
         }
 
@@ -470,34 +474,40 @@
 
             .map-stats-item {
                 flex: 1 1 auto;
-                min-width: 120px;
+                min-width: 100px;
             }
         }
 
         @media (max-width: 768px) {
             .map-stats-bar-container {
                 margin-left: 0;
-                margin-top: 10px;
+                margin-top: 8px;
                 width: 100%;
                 overflow-x: auto;
+                overflow-y: hidden;
                 -webkit-overflow-scrolling: touch;
+                padding: 0 4px;
+                box-sizing: border-box;
             }
 
             .map-stats-bar {
                 flex-direction: row;
                 flex-wrap: nowrap;
-                border-radius: 12px;
+                border-radius: 10px;
                 min-width: 100%;
                 gap: 1px;
+                padding: 0;
             }
 
             .map-stats-item {
                 flex: 0 0 auto;
                 border-right: 1px solid rgba(255, 255, 255, 0.2);
-                padding: 10px 12px;
+                padding: 6px 8px;
                 justify-content: center;
-                min-width: 100px;
-                min-height: 50px;
+                min-width: 80px;
+                max-width: 90px;
+                min-height: 45px;
+                box-sizing: border-box;
             }
 
             .map-stats-item:nth-child(1),
@@ -511,18 +521,21 @@
             }
 
             .map-stats-item .stat-icon {
-                width: 26px;
-                height: 26px;
-                margin-right: 8px;
+                width: 20px;
+                height: 20px;
+                margin-right: 4px;
             }
 
             .map-stats-item .stat-value {
-                font-size: 16px;
+                font-size: 12px;
+                font-weight: 700;
+                line-height: 1.2;
             }
 
             .map-stats-item .stat-label {
-                font-size: 8px;
-                letter-spacing: 0.5px;
+                font-size: 6px;
+                letter-spacing: 0.2px;
+                line-height: 1.1;
             }
         }
 
@@ -926,6 +939,23 @@
                 overflow-y: auto !important;
                 height: calc(100vh - 80px) !important;
             }
+            
+            /* Ensure map container has proper height */
+            .xl\\:col-span-4 {
+                height: calc(100vh - 200px) !important;
+                min-height: 400px !important;
+                display: block !important;
+            }
+            
+            .map-container {
+                height: 100% !important;
+                position: relative !important;
+            }
+            
+            /* Raise speed indicator bar position in mobile */
+            .tracking-widget.bg-gradient-to-br.from-green-500 .space-y-1 .bg-green-900 {
+                margin-top: 0.25rem !important;
+            }
         }
 
         @media (max-width: 480px) {
@@ -941,6 +971,13 @@
             /* Reduce padding on small screens */
             body > div.p-3 {
                 padding: 0.5rem !important;
+            }
+            
+            /* Ensure map container has proper height on very small screens */
+            .xl\\:col-span-4 {
+                height: calc(100vh - 180px) !important;
+                min-height: 350px !important;
+                display: block !important;
             }
         }
 
@@ -1176,15 +1213,15 @@
     <!-- Enhanced Navigation Bar -->
     <nav class="nav-gradient text-white shadow-2xl relative">
         <div class="absolute inset-0 bg-black opacity-10"></div>
-        <div class="container mx-auto px-4 lg:px-6 py-3 relative z-10">
+        <div class="container mx-auto px-4 lg:px-6 py-2 lg:py-3 relative z-10">
             <div class="flex justify-between items-center">
                 <div class="flex items-center">
-                    <div class="icon-container p-2 lg:p-3 rounded-xl mr-3 lg:mr-4 floating">
-                        <i class="fas fa-truck-loading text-lg lg:text-2xl"></i>
+                    <div class="icon-container p-1.5 lg:p-3 rounded-xl mr-2 lg:mr-4 floating">
+                        <i class="fas fa-truck-loading text-sm lg:text-2xl"></i>
                     </div>
                     <div>
-                        <h1 class="text-lg lg:text-2xl font-bold bg-gradient-to-r from-white to-blue-100 bg-clip-text text-transparent">FTS</h1>
-                        <p class="text-blue-100 text-xs lg:text-sm font-medium">Forklift Tracking System</p>
+                        <h1 class="text-base lg:text-2xl font-bold bg-gradient-to-r from-white to-blue-100 bg-clip-text text-transparent">FTS</h1>
+                        <p class="text-blue-100 text-xs font-medium hidden lg:block">Forklift Tracking System</p>
                     </div>
                 </div>
                 
@@ -1210,13 +1247,13 @@
                 <!-- Mobile Navigation -->
                 <div class="lg:hidden flex items-center space-x-2">
                     <!-- Hamburger Menu Button -->
-                    <button id="mobile-menu-btn" class="icon-container p-2 rounded-xl hover:bg-white hover:bg-opacity-10 transition-all duration-300">
-                        <i class="fas fa-bars text-xl"></i>
+                    <button id="mobile-menu-btn" class="icon-container p-1.5 rounded-xl hover:bg-white hover:bg-opacity-10 transition-all duration-300">
+                        <i class="fas fa-bars text-sm"></i>
                     </button>
                     
                     <!-- User Menu -->
-                    <div class="icon-container px-3 py-2 rounded-xl">
-                        <i class="fas fa-user-circle text-xl"></i>
+                    <div class="icon-container px-2 py-1.5 rounded-xl">
+                        <i class="fas fa-user-circle text-sm"></i>
                     </div>
                 </div>
                 
@@ -1228,24 +1265,24 @@
             </div>
             
             <!-- Mobile Menu Dropdown -->
-            <div id="mobile-menu" class="lg:hidden hidden mt-4 bg-white bg-opacity-95 backdrop-filter backdrop-blur-lg rounded-xl shadow-xl border border-white border-opacity-20 overflow-hidden">
-                <div class="py-2">
-                    <a href="{{ route('forklift.tracking') }}" class="flex items-center px-4 py-3 text-gray-800 hover:bg-blue-50 transition-colors duration-200">
-                        <i class="fas fa-map-marker-alt mr-3 text-blue-600"></i>
-                        <span class="font-medium">GPS Tracking</span>
+            <div id="mobile-menu" class="lg:hidden hidden mt-2 bg-white bg-opacity-95 backdrop-filter backdrop-blur-lg rounded-xl shadow-xl border border-white border-opacity-20 overflow-hidden">
+                <div class="py-1">
+                    <a href="{{ route('forklift.tracking') }}" class="flex items-center px-3 py-2 text-gray-800 hover:bg-blue-50 transition-colors duration-200">
+                        <i class="fas fa-map-marker-alt mr-2 text-blue-600 text-sm"></i>
+                        <span class="font-medium text-sm">GPS Tracking</span>
                     </a>
-                    <a href="{{ route('warehouse.areas') }}" class="flex items-center px-4 py-3 text-gray-800 hover:bg-blue-50 transition-colors duration-200">
-                        <i class="fas fa-warehouse mr-3 text-blue-600"></i>
-                        <span class="font-medium">Warehouse Areas</span>
+                    <a href="{{ route('warehouse.areas') }}" class="flex items-center px-3 py-2 text-gray-800 hover:bg-blue-50 transition-colors duration-200">
+                        <i class="fas fa-warehouse mr-2 text-blue-600 text-sm"></i>
+                        <span class="font-medium text-sm">Warehouse Areas</span>
                     </a>
-                    <a href="{{ route('fleet.status') }}" class="flex items-center px-4 py-3 text-gray-800 hover:bg-blue-50 transition-colors duration-200">
-                        <i class="fas fa-chart-bar mr-3 text-blue-600"></i>
-                        <span class="font-medium">Fleet Status</span>
+                    <a href="{{ route('fleet.status') }}" class="flex items-center px-3 py-2 text-gray-800 hover:bg-blue-50 transition-colors duration-200">
+                        <i class="fas fa-chart-bar mr-2 text-blue-600 text-sm"></i>
+                        <span class="font-medium text-sm">Fleet Status</span>
                     </a>
-                    <div class="border-t border-gray-200 mt-2 pt-2 px-4">
-                        <div class="flex items-center py-2 text-gray-600">
-                            <i class="fas fa-user-circle mr-3 text-gray-500"></i>
-                            <span class="font-medium">Admin User</span>
+                    <div class="border-t border-gray-200 mt-1 pt-1 px-3">
+                        <div class="flex items-center py-1.5 text-gray-600">
+                            <i class="fas fa-user-circle mr-2 text-gray-500 text-sm"></i>
+                            <span class="font-medium text-sm">Admin User</span>
                         </div>
                     </div>
                 </div>
@@ -1263,65 +1300,85 @@
                     -webkit-overflow-scrolling: touch;
                     height: calc(100vh - 80px) !important;
                 }
+                
+                /* Force map container to be visible on mobile */
+                .xl\:col-span-4 {
+                    display: block !important;
+                    height: calc(100vh - 200px) !important;
+                    min-height: 400px !important;
+                    position: relative !important;
+                }
+                
+                .map-container {
+                    height: 100% !important;
+                    min-height: 400px !important;
+                    position: relative !important;
+                }
+                
+                #map {
+                    height: 100% !important;
+                    min-height: 400px !important;
+                    width: 100% !important;
+                }
             }
         </style>
         <!-- Compact Page Header -->
-        <div class="mb-4 header-gradient rounded-lg lg:rounded-xl p-3 lg:p-4 text-white relative">
+        <div class="mb-2 lg:mb-4 header-gradient rounded-lg lg:rounded-xl p-2 lg:p-4 text-white relative">
             <div class="relative z-10">
-                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
-                    <div>
-                        <h1 class="text-xl lg:text-2xl font-bold mb-1 bg-gradient-to-r from-white to-blue-100 bg-clip-text text-transparent">
-                            Dashboard Monitoring
-                        </h1>
-                        <p class="text-xs lg:text-sm text-blue-100 flex items-center">
-                            CV. Atlas Digital Cipta Teknologi
-                        </p>
-                    </div>
-                    <div class="flex flex-col sm:flex-row lg:flex-row items-start sm:items-center lg:items-center space-y-2 sm:space-y-0 sm:space-x-3 lg:space-x-4 gap-2">
-                        <!-- Warehouse Filter Select -->
-                        <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 rounded-md w-full sm:w-auto">
-                            <div class="flex items-center text-xs sm:text-sm">
-                                <i class="fas fa-warehouse mr-1 sm:mr-2 text-blue-200"></i>
-                                <select id="warehouse-filter" class="bg-transparent text-white font-medium border-none outline-none cursor-pointer text-xs sm:text-sm w-full sm:w-auto">
-                                    <option value="all" class="bg-gray-800 text-white">All Warehouses</option>
-                                    @foreach($warehouseAreas as $area)
-                                        <option value="{{ $area->name }}" class="bg-gray-800 text-white">{{ $area->name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
+                <div class="flex flex-col gap-2 lg:gap-2">
+                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1 lg:gap-2">
+                        <div>
+                            <h1 class="text-sm lg:text-2xl font-bold mb-0.5 lg:mb-1 bg-gradient-to-r from-white to-blue-100 bg-clip-text text-transparent">
+                                Dashboard Monitoring
+                            </h1>
+                            <p class="text-xs text-blue-100 hidden lg:block">CV. Atlas Digital Cipta Teknologi</p>
                         </div>
-
-                        <!-- Date Range Filter -->
-                        <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 rounded-md w-full sm:w-auto">
-                            <div class="flex items-center text-xs sm:text-sm">
-                                <i class="fas fa-calendar-alt mr-1 sm:mr-2 text-blue-200"></i>
-                                <input type="text" id="daterange-picker" class="bg-transparent text-white font-medium border-none outline-none text-xs sm:text-sm cursor-pointer w-full sm:w-auto"
-                                       value="{{ date('m/d/Y') }} - {{ date('m/d/Y') }}" title="Select Date Range" readonly>
+                        <div class="flex flex-col sm:flex-row lg:flex-row items-start sm:items-center lg:items-center space-y-1 sm:space-y-0 sm:space-x-2 lg:space-x-4 gap-1 lg:gap-2">
+                            <!-- Warehouse Filter Select -->
+                            <div class="stats-card px-1.5 py-1 sm:px-2 sm:py-1.5 lg:px-3 lg:py-2 rounded-md w-full sm:w-auto">
+                                <div class="flex items-center text-xs">
+                                    <i class="fas fa-warehouse mr-1 text-blue-200"></i>
+                                    <select id="warehouse-filter" class="bg-transparent text-white font-medium border-none outline-none cursor-pointer text-xs w-full sm:w-auto">
+                                        <option value="all" class="bg-gray-800 text-white">All Warehouses</option>
+                                        @foreach($warehouseAreas as $area)
+                                            <option value="{{ $area->name }}" class="bg-gray-800 text-white">{{ $area->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
                             </div>
-                        </div>
 
-                        <!-- Apply Filter Button -->
-                        <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 rounded-md hover:bg-opacity-80 cursor-pointer transition-all w-full sm:w-auto"
-                             onclick="applyDateFilter()" id="apply-filter-btn">
-                            <div class="flex items-center justify-center text-xs sm:text-sm">
-                                <i class="fas fa-search mr-1 sm:mr-2 text-blue-200"></i>
-                                <span class="font-medium">Apply Filter</span>
+                            <!-- Date Range Filter -->
+                            <div class="stats-card px-1.5 py-1 sm:px-2 sm:py-1.5 lg:px-3 lg:py-2 rounded-md w-full sm:w-auto">
+                                <div class="flex items-center text-xs">
+                                    <i class="fas fa-calendar-alt mr-1 text-blue-200"></i>
+                                    <input type="text" id="daterange-picker" class="bg-transparent text-white font-medium border-none outline-none text-xs cursor-pointer w-full sm:w-auto"
+                                           value="{{ date('m/d/Y') }} - {{ date('m/d/Y') }}" title="Select Date Range" readonly>
+                                </div>
                             </div>
-                        </div>
 
-                        <!-- Reset to Live View Button (hidden by default) -->
-                        <div class="px-2 py-1.5 sm:px-3 sm:py-2 rounded-md hover:bg-opacity-80 cursor-pointer transition-all bg-orange-500 bg-opacity-70 w-full sm:w-auto"
-                             onclick="resetFilter()" id="reset-filter-btn" style="display: none;">
-                            <div class="flex items-center justify-center text-xs sm:text-sm">
-                                <i class="fas fa-undo mr-1 sm:mr-2 text-white"></i>
-                                <span class="font-medium text-white">Live View</span>
+                            <!-- Apply Filter Button -->
+                            <div class="stats-card px-1.5 py-1 sm:px-2 sm:py-1.5 lg:px-3 lg:py-2 rounded-md hover:bg-opacity-80 cursor-pointer transition-all w-full sm:w-auto"
+                                 onclick="applyDateFilter()" id="apply-filter-btn">
+                                <div class="flex items-center justify-center text-xs">
+                                    <i class="fas fa-search mr-1 text-blue-200"></i>
+                                    <span class="font-medium">Apply</span>
+                                </div>
                             </div>
-                        </div>
 
-                        <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 rounded-md w-full sm:w-auto">
-                            <div class="flex items-center justify-center text-xs sm:text-sm">
-                                <i class="fas fa-clock mr-1 sm:mr-2 text-blue-200"></i>
-                                <span id="current-time" class="font-medium">{{ date('H:i:s') }}</span>
+                            <!-- Reset to Live View Button (hidden by default) -->
+                            <div class="px-1.5 py-1 sm:px-2 sm:py-1.5 lg:px-3 lg:py-2 rounded-md hover:bg-opacity-80 cursor-pointer transition-all bg-orange-500 bg-opacity-70 w-full sm:w-auto"
+                                 onclick="resetFilter()" id="reset-filter-btn" style="display: none;">
+                                <div class="flex items-center justify-center text-xs">
+                                    <i class="fas fa-undo mr-1 text-white"></i>
+                                    <span class="font-medium text-white">Live</span>
+                                </div>
+                            </div>
+
+                            <div class="stats-card px-1.5 py-1 sm:px-2 sm:py-1.5 lg:px-3 lg:py-2 rounded-md w-full sm:w-auto">
+                                <div class="flex items-center justify-center text-xs">
+                                    <i class="fas fa-clock mr-1 text-blue-200"></i>
+                                    <span id="current-time" class="font-medium">{{ date('H:i:s') }}</span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1445,17 +1502,17 @@
                                 </div>
                                 <div>
                                     <h3 class="text-base lg:text-lg font-bold text-gray-900">Live Tracking</h3>
-                                    <p class="text-sm lg:text-base text-gray-600">Real-time forklift monitoring</p>
-                                    <div class="flex items-center space-x-2 lg:space-x-3 mt-1">
-                                        <div class="flex items-center stats-card px-1.5 py-0.5 rounded-md">
+                                    <p class="text-sm lg:text-base text-gray-600 hidden sm:block">Real-time forklift monitoring</p>
+                                    <div class="flex items-center space-x-1 lg:space-x-3 mt-1">
+                                        <div class="flex items-center stats-card px-1 py-0.5 rounded-md">
                                             <div class="w-1.5 h-1.5 bg-green-500 rounded-full mr-1 animate-pulse"></div>
                                             <span class="text-xs font-medium text-gray-700">Active</span>
                                         </div>
-                                        <div class="flex items-center stats-card px-1.5 py-0.5 rounded-md">
+                                        <div class="flex items-center stats-card px-1 py-0.5 rounded-md">
                                             <div class="w-1.5 h-1.5 bg-yellow-500 rounded-full mr-1 animate-pulse"></div>
                                             <span class="text-xs font-medium text-gray-700">Idle</span>
                                         </div>
-                                        <div class="flex items-center stats-card px-1.5 py-0.5 rounded-md">
+                                        <div class="flex items-center stats-card px-1 py-0.5 rounded-md">
                                             <div class="w-1.5 h-1.5 bg-red-500 rounded-full mr-1"></div>
                                             <span class="text-xs font-medium text-gray-700">Offline</span>
                                         </div>
@@ -1674,6 +1731,34 @@
                     loadDashboardStats();
                 });
             });
+
+            // Add resize handler for mobile responsiveness
+            window.addEventListener('resize', function() {
+                setTimeout(() => {
+                    if (map) {
+                        map.invalidateSize();
+                        console.log('🗺️ Map resized due to window resize');
+                    }
+                }, 100);
+            });
+
+            // Force resize on orientation change (mobile)
+            window.addEventListener('orientationchange', function() {
+                setTimeout(() => {
+                    if (map) {
+                        map.invalidateSize();
+                        console.log('📱 Map resized due to orientation change');
+                    }
+                }, 500);
+            });
+
+            // Force initial resize for mobile devices
+            setTimeout(() => {
+                if (map) {
+                    map.invalidateSize();
+                    console.log('📱 Initial mobile map resize completed');
+                }
+            }, 500);
         }
 
         async function loadWarehouseAreas() {
@@ -3903,6 +3988,22 @@
                     }
                 });
             }
+            
+            // Force map resize after everything is loaded (important for mobile)
+            setTimeout(() => {
+                if (map) {
+                    map.invalidateSize();
+                    console.log('🗺️ Initial map resize completed');
+                    
+                    // Additional resize for mobile devices
+                    if (window.innerWidth <= 768) {
+                        setTimeout(() => {
+                            map.invalidateSize();
+                            console.log('📱 Additional mobile map resize completed');
+                        }, 1000);
+                    }
+                }
+            }, 1000);
             
             // Start in real-time mode - show current positions with today's paths
             // Historical paths for other dates will be loaded when user applies filters
