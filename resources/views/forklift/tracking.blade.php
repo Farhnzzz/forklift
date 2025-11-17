@@ -23,9 +23,19 @@
     <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.css" />
     
     <style>
-        body {
+        * {
+            box-sizing: border-box;
+        }
+        
+        html {
             overflow-x: hidden;
+        }
+        
+        body {
+            margin: 0;
+            padding: 0;
             height: 100vh;
+            overflow-x: hidden;
             overflow-y: auto;
         }
         
@@ -34,6 +44,7 @@
             min-height: 200px;
             z-index: 1;
             border-radius: 0.75rem;
+            width: 100%;
         }
 
         /* Remove Leaflet attribution */
@@ -253,10 +264,17 @@
 
         /* Enhanced Custom scrollbar for sidebar */
         .sidebar-container {
-            height: calc(100vh - 200px);
+            max-height: calc(100vh - 200px);
+            height: auto;
             overflow-y: auto;
             overflow-x: hidden;
             padding-right: 8px;
+        }
+        
+        @media (max-width: 1279px) {
+            .sidebar-container {
+                max-height: 500px;
+            }
         }
 
         .sidebar-container::-webkit-scrollbar {
@@ -461,23 +479,24 @@
                 margin-left: 0;
                 margin-top: 10px;
                 width: 100%;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
             }
 
             .map-stats-bar {
                 flex-direction: row;
-                flex-wrap: wrap;
+                flex-wrap: nowrap;
                 border-radius: 12px;
-                width: 100%;
+                min-width: 100%;
                 gap: 1px;
             }
 
             .map-stats-item {
-                flex: 1 1 calc(50% - 1px);
-                border-right: none;
-                border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-                padding: 10px 8px;
+                flex: 0 0 auto;
+                border-right: 1px solid rgba(255, 255, 255, 0.2);
+                padding: 10px 12px;
                 justify-content: center;
-                min-width: 120px;
+                min-width: 100px;
                 min-height: 50px;
             }
 
@@ -751,11 +770,26 @@
             height: 100vh !important;
             z-index: 9999 !important;
             border-radius: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow: hidden !important;
         }
 
         .map-fullscreen #map {
             height: 100vh !important;
+            width: 100vw !important;
             border-radius: 0 !important;
+        }
+        
+        /* Hide ALL controls when fullscreen to maximize map area */
+        .map-fullscreen .bg-gradient-to-r {
+            display: none !important;
+        }
+        
+        /* Ensure no elements overflow in fullscreen */
+        .map-fullscreen * {
+            max-width: 100vw;
+            box-sizing: border-box;
         }
 
         /* Location pulse animation */
@@ -845,20 +879,26 @@
         /* Mobile responsiveness */
         @media (max-width: 1279px) {
             #map {
-                height: 50vh;
+                height: 60vh;
                 min-height: 400px;
             }
             
             .sidebar-container {
                 height: auto;
-                max-height: 400px;
+                max-height: 500px;
+            }
+            
+            /* Make grid single column on tablets */
+            .grid.grid-cols-1.xl\\:grid-cols-5 {
+                grid-template-columns: 1fr;
+                gap: 1rem;
             }
         }
 
         @media (max-width: 768px) {
             #map {
-                height: 40vh;
-                min-height: 300px;
+                height: 50vh;
+                min-height: 350px;
             }
             
             .compact-widget {
@@ -872,18 +912,35 @@
             }
             
             .sidebar-container {
-                max-height: 400px;
+                max-height: 450px;
+            }
+            
+            /* Prevent content being cut off */
+            .grid {
+                overflow-x: hidden;
+                overflow-y: visible;
+            }
+            
+            /* Make main container scrollable */
+            body > div.p-3 {
+                overflow-y: auto !important;
+                height: calc(100vh - 80px) !important;
             }
         }
 
         @media (max-width: 480px) {
             #map {
-                height: 35vh;
-                min-height: 250px;
+                height: 45vh;
+                min-height: 300px;
             }
             
             .sidebar-container {
-                max-height: 350px;
+                max-height: 400px;
+            }
+            
+            /* Reduce padding on small screens */
+            body > div.p-3 {
+                padding: 0.5rem !important;
             }
         }
 
@@ -1196,14 +1253,15 @@
         </div>
     </nav>
 
-    <div class="p-3 lg:p-4" style="max-height: calc(100vh - 95px); overflow: hidden;">
+    <div class="p-3 lg:p-4" style="height: calc(100vh - 95px); overflow-y: auto; overflow-x: hidden;">
         <!-- Mobile responsiveness styles -->
         <style>
             @media (max-width: 768px) {
-                .p-3.lg\:p-6 {
+                .p-3.lg\:p-4 {
                     overflow-y: auto !important;
                     overflow-x: hidden;
                     -webkit-overflow-scrolling: touch;
+                    height: calc(100vh - 80px) !important;
                 }
             }
         </style>
@@ -2193,7 +2251,7 @@
                                     polyline.bindPopup(`
                                         <div class="p-3" style="min-width: 150px;">
                                             <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
-                                            <h4 class="font-bold text-lg mb-2">${dayLabel}</h4>
+                                            <h4 class="font-bold text-base mb-2">${dayLabel}</h4>
                                             <div class="space-y-1 text-sm">
                                                 <div><strong>Forklift:</strong> ${activeForkliftId || 'N/A'}</div>
                                                 <div><strong>Area:</strong> <span style="color: ${areaColor}; font-weight: ${areaWeight};">${segmentArea}</span></div>
@@ -2323,7 +2381,7 @@
                             polyline.bindPopup(`
                                 <div class="p-3" style="min-width: 150px;">
                                     <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
-                                    <h4 class="font-bold text-lg mb-2">${formattedDate}</h4>
+                                    <h4 class="font-bold text-base mb-2">${formattedDate}</h4>
                                     <div class="space-y-1 text-sm">
                                         <div><strong>Forklift:</strong> ${activeForkliftId || 'N/A'}</div>
                                         <div><strong>Area:</strong> <span style="color: ${areaColor}; font-weight: ${areaWeight};">${segmentArea}</span></div>
@@ -3375,9 +3433,18 @@
                 displayText = 'Just now';
             } else if (diffInMinutes < 60) {
                 displayText = `${diffInMinutes}m ago`;
-            } else {
+            } else if (diffInMinutes < 1440) {
                 const hours = Math.floor(diffInMinutes / 60);
                 displayText = `${hours}h ago`;
+            } else if (diffInMinutes < 10080) {
+                const days = Math.floor(diffInMinutes / 1440);
+                displayText = `${days}day ago`;
+            } else if (diffInMinutes < 40320) {
+                const weeks = Math.floor(diffInMinutes / 10080);
+                displayText = `${weeks}week ago`;
+            } else {
+                const months = Math.floor(diffInMinutes / 40320);
+                displayText = `${months}month ago`;
             }
             
             if (lastGpsElementHeader) lastGpsElementHeader.textContent = displayText;
