@@ -35,6 +35,9 @@
         /* Enhanced gradient backgrounds */
         .nav-gradient {
             background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            position: relative;
+            overflow: visible;
+            z-index: 100;
         }
 
         .header-gradient {
@@ -178,6 +181,113 @@
             justify-content: flex-end;
             gap: 1rem;
         }
+
+        /* Mobile responsiveness for header */
+        @media (max-width: 768px) {
+            nav .container {
+                padding-left: 1rem !important;
+                padding-right: 1rem !important;
+                padding-top: 0.75rem !important;
+                padding-bottom: 0.75rem !important;
+            }
+            
+            nav .flex-container.items-center .icon-container {
+                padding: 0.5rem !important;
+                margin-right: 0.75rem !important;
+            }
+            
+            nav .flex-container.items-center .icon-container i {
+                font-size: 1rem !important;
+            }
+            
+            nav h1 {
+                font-size: 1.25rem !important;
+            }
+            
+            nav p {
+                font-size: 0.75rem !important;
+            }
+            
+            nav .nav-items {
+                display: none !important;
+            }
+            
+            nav .icon-container.px-4.py-2.rounded-xl {
+                display: flex !important;
+                padding: 0.5rem !important;
+            }
+            
+            nav .icon-container.px-4.py-2.rounded-xl span {
+                display: none !important;
+            }
+            
+            nav .icon-container.px-4.py-2.rounded-xl i {
+                font-size: 1rem !important;
+            }
+            
+            /* Mobile menu button */
+            .mobile-menu-btn {
+                display: block !important;
+                background: rgba(255, 255, 255, 0.2);
+                border: none;
+                border-radius: 0.5rem;
+                padding: 0.5rem;
+                color: white;
+                cursor: pointer;
+                transition: all 0.3s ease;
+            }
+            
+            .mobile-menu-btn:hover {
+                background: rgba(255, 255, 255, 0.3);
+                transform: scale(1.1);
+            }
+            
+            /* Mobile menu dropdown */
+            .mobile-menu {
+                display: none;
+                position: fixed;
+                top: 80px;
+                right: 1rem;
+                background: linear-gradient(135deg, #1e40af 0%, #1d4ed8 100%);
+                border-radius: 0.75rem;
+                padding: 1rem;
+                box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+                z-index: 10001;
+                min-width: 220px;
+                max-width: 280px;
+                border: 2px solid rgba(255, 255, 255, 0.1);
+            }
+            
+            .mobile-menu.show {
+                display: block;
+            }
+            
+            .mobile-menu a {
+                display: block;
+                padding: 0.75rem 1rem;
+                margin-bottom: 0.5rem;
+                border-radius: 0.5rem;
+                transition: all 0.3s ease;
+                text-decoration: none;
+                color: white;
+            }
+            
+            .mobile-menu a:hover {
+                background: rgba(255, 255, 255, 0.1);
+                transform: translateX(4px);
+            }
+            
+            .mobile-menu a.active {
+                background: rgba(59, 130, 246, 0.8);
+                font-weight: 600;
+            }
+        }
+        
+        @media (min-width: 769px) {
+            .mobile-menu-btn {
+                display: none !important;
+            }
+        }
     </style>
 </head>
 <body class="bg-gradient-to-br from-gray-50 via-blue-50 to-indigo-100 min-h-screen">
@@ -211,9 +321,31 @@
                     </a>
                 </div>
                 
-                <div class="icon-container px-4 py-2 rounded-xl">
-                    <span class="mr-3 font-medium">Admin User</span>
-                    <i class="fas fa-user-circle text-2xl"></i>
+                <div class="flex-container items-center space-x-4">
+                    <button class="mobile-menu-btn lg:hidden" onclick="toggleMobileMenu()">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    
+                    <div class="icon-container px-4 py-2 rounded-xl">
+                        <span class="mr-3 font-medium">Admin User</span>
+                        <i class="fas fa-user-circle text-2xl"></i>
+                    </div>
+                    
+                    <!-- Mobile Menu -->
+                    <div id="mobile-menu" class="mobile-menu">
+                        <a href="{{ route('forklift.tracking') }}" class="flex-container items-center">
+                            <i class="fas fa-map-marker-alt mr-3"></i>
+                            <span>GPS Tracking</span>
+                        </a>
+                        <a href="{{ route('warehouse.areas') }}" class="flex-container items-center active">
+                            <i class="fas fa-warehouse mr-3"></i>
+                            <span>Warehouse Areas</span>
+                        </a>
+                        <a href="{{ route('fleet.status') }}" class="flex-container items-center">
+                            <i class="fas fa-chart-bar mr-3"></i>
+                            <span>Forklift Status</span>
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>
@@ -395,6 +527,22 @@
     </div>
 
     <script>
+        // Mobile menu toggle function
+        function toggleMobileMenu() {
+            const mobileMenu = document.getElementById('mobile-menu');
+            mobileMenu.classList.toggle('show');
+            
+            // Close menu when clicking outside
+            setTimeout(() => {
+                document.addEventListener('click', function closeMobileMenu(e) {
+                    if (!mobileMenu.contains(e.target) && !e.target.closest('.mobile-menu-btn')) {
+                        mobileMenu.classList.remove('show');
+                        document.removeEventListener('click', closeMobileMenu);
+                    }
+                });
+            }, 100);
+        }
+        
         document.addEventListener('DOMContentLoaded', function() {
             // Initialize map centered on the warehouse location
             const map = L.map('map', {

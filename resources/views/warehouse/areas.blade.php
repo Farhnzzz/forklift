@@ -52,6 +52,8 @@
         /* Gradient background for navigation */
         .nav-gradient {
             background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            position: relative;
+            overflow: visible;
         }
         
         /* Hover animation for buttons */
@@ -342,11 +344,118 @@
             background-color: #6b7280 !important;
             border-color: #6b7280 !important;
         }
+
+        /* Mobile responsiveness for header */
+        @media (max-width: 768px) {
+            nav .container {
+                padding-left: 1rem !important;
+                padding-right: 1rem !important;
+                padding-top: 0.75rem !important;
+                padding-bottom: 0.75rem !important;
+            }
+            
+            nav .flex.items-center .icon-container {
+                padding: 0.5rem !important;
+                margin-right: 0.75rem !important;
+            }
+            
+            nav .flex.items-center .icon-container i {
+                font-size: 1rem !important;
+            }
+            
+            nav h1 {
+                font-size: 1.25rem !important;
+            }
+            
+            nav p {
+                font-size: 0.75rem !important;
+            }
+            
+            nav .flex.items-center.space-x-8 {
+                display: none !important;
+            }
+            
+            nav .hidden.lg\\:flex.icon-container {
+                display: flex !important;
+                padding: 0.5rem !important;
+            }
+            
+            nav .hidden.lg\\:flex.icon-container span {
+                display: none !important;
+            }
+            
+            nav .hidden.lg\\:flex.icon-container i {
+                font-size: 1rem !important;
+            }
+            
+            /* Mobile menu button */
+            .mobile-menu-btn {
+                display: block !important;
+                background: rgba(255, 255, 255, 0.2);
+                border: none;
+                border-radius: 0.5rem;
+                padding: 0.5rem;
+                color: white;
+                cursor: pointer;
+                transition: all 0.3s ease;
+            }
+            
+            .mobile-menu-btn:hover {
+                background: rgba(255, 255, 255, 0.3);
+                transform: scale(1.1);
+            }
+            
+            /* Mobile menu dropdown */
+            .mobile-menu {
+                display: none;
+                position: absolute;
+                top: 100%;
+                right: 1rem;
+                background: linear-gradient(135deg, #1e40af 0%, #1d4ed8 100%);
+                border-radius: 0.75rem;
+                padding: 1rem;
+                box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+                z-index: 9999;
+                min-width: 220px;
+                max-width: 280px;
+                margin-top: 0.5rem;
+            }
+            
+            .mobile-menu.show {
+                display: block;
+            }
+            
+            .mobile-menu a {
+                display: block;
+                padding: 0.75rem 1rem;
+                margin-bottom: 0.5rem;
+                border-radius: 0.5rem;
+                transition: all 0.3s ease;
+                text-decoration: none;
+                color: white;
+            }
+            
+            .mobile-menu a:hover {
+                background: rgba(255, 255, 255, 0.1);
+                transform: translateX(4px);
+            }
+            
+            .mobile-menu a.active {
+                background: rgba(59, 130, 246, 0.8);
+                font-weight: 600;
+            }
+        }
+        
+        @media (min-width: 769px) {
+            .mobile-menu-btn {
+                display: none !important;
+            }
+        }
     </style>
 </head>
 <body class="bg-gradient-to-br from-gray-50 to-gray-100 min-h-screen">
     <!-- Navigation Bar -->
-    <nav class="nav-gradient text-white shadow-lg">
+    <nav class="nav-gradient text-white shadow-lg relative">
         <div class="container mx-auto px-6 py-4">
             <div class="flex justify-between items-center">
                 <div class="flex items-center">
@@ -374,9 +483,31 @@
                     </a>
                 </div>
                 
-                <div class="hidden lg:flex icon-container px-3 py-2 rounded-xl">
-                    <span class="hidden lg:inline mr-3 font-medium">Admin User</span>
-                    <i class="fas fa-user-circle text-xl lg:text-2xl"></i>
+                <div class="flex items-center space-x-4 relative">
+                    <button class="mobile-menu-btn lg:hidden" onclick="toggleMobileMenu()">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    
+                    <div class="hidden lg:flex icon-container px-3 py-2 rounded-xl">
+                        <span class="hidden lg:inline mr-3 font-medium">Admin User</span>
+                        <i class="fas fa-user-circle text-xl lg:text-2xl"></i>
+                    </div>
+                </div>
+                
+                <!-- Mobile Menu -->
+                <div id="mobile-menu" class="mobile-menu">
+                    <a href="{{ route('forklift.tracking') }}" class="flex items-center">
+                        <i class="fas fa-map-marker-alt mr-3"></i>
+                        <span>GPS Tracking</span>
+                    </a>
+                    <a href="{{ route('warehouse.areas') }}" class="flex items-center active">
+                        <i class="fas fa-warehouse mr-3"></i>
+                        <span>Warehouse Areas</span>
+                    </a>
+                    <a href="{{ route('fleet.status') }}" class="flex items-center">
+                        <i class="fas fa-chart-bar mr-3"></i>
+                        <span>Forklift Status</span>
+                    </a>
                 </div>
             </div>
         </div>
@@ -386,10 +517,10 @@
         <!-- Header Section -->
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
             <div>
-                <h1 class="text-4xl font-bold text-gray-900 mb-2">Warehouse Areas</h1>
-                <p class="text-gray-600">Manage and monitor your warehouse zones and areas</p>
+                <h1 class="text-3xl sm:text-4xl font-bold text-gray-900 mb-2">Warehouse Areas</h1>
+                <p class="text-gray-600 text-sm sm:text-base">Manage and monitor your warehouse zones and areas</p>
             </div>
-            <a href="{{ route('warehouse.areas.create') }}" class="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold py-3 px-6 rounded-lg btn-hover flex items-center">
+            <a href="{{ route('warehouse.areas.create') }}" class="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold py-2 px-4 sm:py-3 sm:px-6 rounded-lg btn-hover flex items-center text-sm sm:text-base">
                 <i class="fas fa-plus mr-2"></i> 
                 <span>Create Area</span>
             </a>
@@ -570,6 +701,22 @@
     <!-- SweetAlert2 JS -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.1/dist/sweetalert2.all.min.js"></script>
         <script>
+        // Mobile menu toggle function
+        function toggleMobileMenu() {
+            const mobileMenu = document.getElementById('mobile-menu');
+            mobileMenu.classList.toggle('show');
+            
+            // Close menu when clicking outside
+            setTimeout(() => {
+                document.addEventListener('click', function closeMobileMenu(e) {
+                    if (!mobileMenu.contains(e.target) && !e.target.closest('.mobile-menu-btn')) {
+                        mobileMenu.classList.remove('show');
+                        document.removeEventListener('click', closeMobileMenu);
+                    }
+                });
+            }, 100);
+        }
+        
         // Global variables
         let map;
         let isFullscreen = false;
