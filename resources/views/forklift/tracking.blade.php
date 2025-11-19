@@ -552,6 +552,27 @@
             width: auto;
         }
         
+        /* Mobile responsive for segment popup */
+        @media (max-width: 768px) {
+            .segment-popup .leaflet-popup-content {
+                margin: 0;
+                min-width: 120px;
+                max-width: 200px;
+                width: auto;
+                font-size: 10px;
+                line-height: 1.2;
+            }
+            
+            .segment-popup .leaflet-popup-content h4 {
+                font-size: 12px;
+                margin-bottom: 4px;
+            }
+            
+            .segment-popup .leaflet-popup-content .space-y-1 > div {
+                margin-bottom: 1px;
+            }
+        }
+        
         /* Isolated Point Popup Styling */
         .isolated-point-popup .leaflet-popup-content-wrapper {
             border-radius: 8px;
@@ -664,12 +685,30 @@
         /* Mobile responsive for segment selector */
         @media (max-width: 768px) {
             .segment-selector-container {
-                left: 10px;
+                left: auto;
                 right: 10px;
                 bottom: 10px;
-                max-width: calc(100% - 20px);
-                min-width: auto;
+                max-width: 180px;
+                min-width: 150px;
+                padding: 4px;
+            }
+            
+            .segment-selector {
+                font-size: 11px;
+                padding: 4px 6px;
+                padding-right: 24px;
+                background-position: right 6px center;
+                background-size: 10px 10px;
+            }
+            
+            .segment-selector option {
                 padding: 6px;
+                font-size: 11px;
+            }
+            
+            .segment-info {
+                padding: 4px 6px;
+                font-size: 10px;
             }
         }
         
@@ -849,6 +888,17 @@
             min-width: 150px;
             max-width: 400px;
             width: auto;
+        }
+        
+        /* Mobile responsive for general popup content */
+        @media (max-width: 768px) {
+            .leaflet-popup-content {
+                margin: 4px 6px;
+                line-height: 1.2;
+                min-width: 100px;
+                max-width: 200px;
+                font-size: 10px;
+            }
         }
 
         .custom-popup .leaflet-popup-content-wrapper {
@@ -1205,8 +1255,8 @@
                 left: 50% !important;
                 transform: translate(-50%, -50%) !important;
                 z-index: 10000 !important;
-                max-width: 90vw !important;
-                max-height: 80vh !important;
+                max-width: 70vw !important;
+                max-height: 60vh !important;
                 overflow-y: auto !important;
             }
             
@@ -1216,11 +1266,14 @@
             
             .daterangepicker .drp-buttons {
                 padding: 8px !important;
+                display: flex !important;
+                justify-content: space-between !important;
             }
             
             .daterangepicker .btn {
                 padding: 4px 12px !important;
                 font-size: 11px !important;
+                margin-left: 0 !important;
             }
         }
     </style>
@@ -1347,7 +1400,7 @@
                             <h1 class="text-sm lg:text-2xl font-bold mb-0.5 lg:mb-1 bg-gradient-to-r from-white to-blue-100 bg-clip-text text-transparent">
                                 Dashboard Monitoring
                             </h1>
-                            <p class="text-xs text-blue-100 hidden lg:block">CV. Atlas Digital Cipta Teknologi</p>
+                            <p class="text-sm text-blue-100 hidden lg:block">CV. Atlas Digital Cipta Teknologi</p>
                         </div>
                         <div class="flex flex-col sm:flex-row lg:flex-row items-start sm:items-center lg:items-center space-y-1 sm:space-y-0 sm:space-x-2 lg:space-x-4 gap-1 lg:gap-2">
                             <!-- Warehouse Filter Select -->
@@ -1377,7 +1430,7 @@
                                  onclick="applyDateFilter()" id="apply-filter-btn">
                                 <div class="flex items-center justify-center text-xs">
                                     <i class="fas fa-search mr-1 text-blue-200"></i>
-                                    <span class="font-medium">Apply</span>
+                                    <span class="font-medium">Apply Filter</span>
                                 </div>
                             </div>
 
