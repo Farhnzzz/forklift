@@ -2586,7 +2586,10 @@
                         showSegmentListPanel(segments, segmentColors, formattedDate);
                     }
                     
-                    // Fit map to all polylines bounds
+                    // Display isolated points as markers
+                    displayIsolatedPoints(data.polyline, segments, formattedDate);
+                    
+                    // Fit map to all polylines bounds AND isolated points
                     if (allPolylines.length > 0) {
                         const bounds = L.latLngBounds();
                         allPolylines.forEach(polyline => {
@@ -2594,26 +2597,19 @@
                                 bounds.extend(polyline.getBounds());
                             }
                         });
+                        
+                        // Include isolated points in bounds calculation
+                        if (isolatedPointMarkers.length > 0) {
+                            isolatedPointMarkers.forEach(marker => {
+                                bounds.extend(marker.getLatLng());
+                            });
+                            console.log(`📍 Including ${isolatedPointMarkers.length} isolated points in single day bounds`);
+                        }
+                        
                         if (bounds.isValid()) {
                             map.fitBounds(bounds, { padding: [50, 50] });
                         }
                     }
-                    
-                    // Log data points analysis
-                    const totalPointsInSegments = segments.filter(s => s.length >= 2).reduce((sum, seg) => sum + seg.length, 0);
-                    const totalRawPoints = data.polyline.length;
-                    const totalDataPoints = data.journey.points_count;
-                    
-                    console.log(`📊 Data Points Analysis:
-                        - Raw polyline points: ${totalRawPoints}
-                        - Points in valid segments: ${totalPointsInSegments}
-                        - Database points count: ${totalDataPoints}
-                        - Difference: ${totalDataPoints - totalPointsInSegments}
-                        - Segments created: ${segments.filter(s => s.length >= 2).length}
-                        - Points not in segments: ${totalRawPoints - totalPointsInSegments} (likely isolated points)`);
-                    
-                    // Display isolated points as markers
-                    displayIsolatedPoints(data.polyline, segments, formattedDate);
                 }
             }
             
@@ -2682,11 +2678,15 @@
             if (data.warehouse_filter === 'all') {
                 // When filter is "all", check if multi-day or multiple areas
                 if (data.area_info && data.area_info.length > 0) {
-                    // If there are multiple areas or multi-day journey, show "Multiple Areas"
-                    if (data.area_info.length > 1 || data.is_multi_day) {
+                    // Check if all area_info entries have the same area_name
+                    const uniqueAreaNames = [...new Set(data.area_info.map(info => info.area_name))];
+                    const hasMultipleDifferentAreas = uniqueAreaNames.length > 1;
+
+                    // If there are multiple different areas or multi-day journey, show "Multiple Areas"
+                    if (hasMultipleDifferentAreas || data.is_multi_day) {
                         displayAreaName = 'Multiple Areas';
                     } else {
-                        // Single area - show the area name
+                        // All entries are for the same area - show the area name
                         displayAreaName = data.area_info[0].area_name || 'Unknown';
                     }
                 } else {
