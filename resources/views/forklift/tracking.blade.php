@@ -25,10 +25,15 @@
     <style>
         * {
             box-sizing: border-box;
+            -webkit-box-sizing: border-box;
+            -moz-box-sizing: border-box;
         }
         
         html {
             overflow-x: hidden;
+            -webkit-text-size-adjust: 100%;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
         }
         
         body {
@@ -37,6 +42,7 @@
             height: 100vh;
             overflow-x: hidden;
             overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
         }
         
         #map {
@@ -71,14 +77,19 @@
 
         /* Enhanced card styles */
         .tracking-widget {
+            -webkit-transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            -webkit-backdrop-filter: blur(10px);
             backdrop-filter: blur(10px);
             border: 1px solid rgba(255, 255, 255, 0.2);
             border-radius: 10px;
+            -webkit-transform: translateZ(0);
+            transform: translateZ(0);
         }
 
         .tracking-widget:hover {
-            transform: translateY(-3px);
+            -webkit-transform: translateY(-3px) translateZ(0);
+            transform: translateY(-3px) translateZ(0);
             box-shadow: 0 12px 28px rgba(0,0,0,0.12);
         }
 
@@ -273,6 +284,9 @@
             overflow-y: auto;
             overflow-x: hidden;
             padding-right: 8px;
+            -webkit-overflow-scrolling: touch;
+            position: relative;
+            will-change: scroll-position;
         }
         
         @media (max-width: 1279px) {
@@ -310,8 +324,18 @@
         .compact-widget {
             height: 120px;
             margin-bottom: 6px;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: -ms-flexbox;
             display: flex;
+            -webkit-box-orient: vertical;
+            -webkit-box-direction: normal;
+            -webkit-flex-direction: column;
+            -ms-flex-direction: column;
             flex-direction: column;
+            -webkit-box-pack: justify;
+            -webkit-justify-content: space-between;
+            -ms-flex-pack: justify;
             justify-content: space-between;
         }
 
@@ -322,10 +346,21 @@
         .widget-icon {
             width: 32px;
             height: 32px;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: -ms-flexbox;
             display: flex;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            -ms-flex-align: center;
             align-items: center;
+            -webkit-box-pack: center;
+            -webkit-justify-content: center;
+            -ms-flex-pack: center;
             justify-content: center;
             border-radius: 8px;
+            -webkit-flex-shrink: 0;
+            -ms-flex-negative: 0;
             flex-shrink: 0;
         }
 
@@ -344,13 +379,23 @@
 
         /* Stats Bar in Header */
         .map-stats-bar-container {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: -ms-flexbox;
             display: flex;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            -ms-flex-align: center;
             align-items: center;
         }
 
         .map-stats-bar {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: -ms-flexbox;
             display: flex;
             background: rgba(255, 255, 255, 0.92);
+            -webkit-backdrop-filter: blur(24px) saturate(200%);
             backdrop-filter: blur(24px) saturate(200%);
             border-radius: 18px;
             box-shadow:
@@ -378,15 +423,29 @@
         }
 
         .map-stats-item {
+            -webkit-box-flex: 1;
+            -webkit-flex: 1;
+            -ms-flex: 1;
             flex: 1;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: -ms-flexbox;
             display: flex;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            -ms-flex-align: center;
             align-items: center;
+            -webkit-box-pack: center;
+            -webkit-justify-content: center;
+            -ms-flex-pack: center;
             justify-content: center;
             padding: 12px 14px;
             background: linear-gradient(135deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0.2) 100%);
             border-right: 1px solid rgba(255, 255, 255, 0.25);
+            -webkit-transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             cursor: default;
+            -webkit-backdrop-filter: blur(8px);
             backdrop-filter: blur(8px);
             box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
             position: relative;
@@ -414,7 +473,8 @@
 
         .map-stats-item:hover {
             background: linear-gradient(135deg, rgba(59, 130, 246, 0.25) 0%, rgba(59, 130, 246, 0.15) 50%, rgba(59, 130, 246, 0.25) 100%);
-            transform: translateY(-3px) scale(1.02);
+            -webkit-transform: translateY(-3px) scale(1.02) translateZ(0);
+            transform: translateY(-3px) scale(1.02) translateZ(0);
             box-shadow:
                 0 12px 30px rgba(59, 130, 246, 0.2),
                 inset 0 1px 0 rgba(255, 255, 255, 0.6);
@@ -424,23 +484,46 @@
             width: 32px;
             height: 32px;
             border-radius: 8px;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: -ms-flexbox;
             display: flex;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            -ms-flex-align: center;
             align-items: center;
+            -webkit-box-pack: center;
+            -webkit-justify-content: center;
+            -ms-flex-pack: center;
             justify-content: center;
             margin-right: 10px;
+            -webkit-flex-shrink: 0;
+            -ms-flex-negative: 0;
             flex-shrink: 0;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            -webkit-transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
         .map-stats-item:hover .stat-icon {
-            transform: scale(1.1) rotate(5deg);
+            -webkit-transform: scale(1.1) rotate(5deg) translateZ(0);
+            transform: scale(1.1) rotate(5deg) translateZ(0);
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
         }
 
         .map-stats-item .stat-content {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: -ms-flexbox;
             display: flex;
+            -webkit-box-orient: vertical;
+            -webkit-box-direction: normal;
+            -webkit-flex-direction: column;
+            -ms-flex-direction: column;
             flex-direction: column;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            -ms-flex-align: center;
             align-items: center;
             gap: 1px;
             text-align: center;
@@ -491,7 +574,13 @@
             }
 
             .map-stats-bar {
+                -webkit-box-orient: horizontal;
+                -webkit-box-direction: normal;
+                -webkit-flex-direction: row;
+                -ms-flex-direction: row;
                 flex-direction: row;
+                -webkit-flex-wrap: nowrap;
+                -ms-flex-wrap: nowrap;
                 flex-wrap: nowrap;
                 border-radius: 10px;
                 min-width: 100%;
@@ -500,9 +589,15 @@
             }
 
             .map-stats-item {
+                -webkit-box-flex: 0;
+                -webkit-flex: 0 0 auto;
+                -ms-flex: 0 0 auto;
                 flex: 0 0 auto;
                 border-right: 1px solid rgba(255, 255, 255, 0.2);
                 padding: 6px 8px;
+                -webkit-box-pack: center;
+                -webkit-justify-content: center;
+                -ms-flex-pack: center;
                 justify-content: center;
                 min-width: 80px;
                 max-width: 90px;
@@ -949,11 +1044,20 @@
             .sidebar-container {
                 height: auto;
                 max-height: 500px;
+                -webkit-overflow-scrolling: touch;
             }
             
             /* Make grid single column on tablets */
             .grid.grid-cols-1.xl\\:grid-cols-5 {
-                grid-template-columns: 1fr;
+                display: -webkit-box;
+                display: -webkit-flex;
+                display: -ms-flexbox;
+                display: flex;
+                -webkit-box-orient: vertical;
+                -webkit-box-direction: normal;
+                -webkit-flex-direction: column;
+                -ms-flex-direction: column;
+                flex-direction: column;
                 gap: 1rem;
             }
         }
@@ -976,6 +1080,7 @@
             
             .sidebar-container {
                 max-height: 450px;
+                -webkit-overflow-scrolling: touch;
             }
             
             /* Prevent content being cut off */
@@ -987,11 +1092,14 @@
             /* Make main container scrollable */
             body > div.p-3 {
                 overflow-y: auto !important;
+                height: -webkit-calc(100vh - 80px) !important;
                 height: calc(100vh - 80px) !important;
+                -webkit-overflow-scrolling: touch !important;
             }
             
             /* Ensure map container has proper height */
             .xl\\:col-span-4 {
+                height: -webkit-calc(100vh - 200px) !important;
                 height: calc(100vh - 200px) !important;
                 min-height: 400px !important;
                 display: block !important;
@@ -1016,6 +1124,7 @@
             
             .sidebar-container {
                 max-height: 400px;
+                -webkit-overflow-scrolling: touch;
             }
             
             /* Reduce padding on small screens */
@@ -1025,6 +1134,7 @@
             
             /* Ensure map container has proper height on very small screens */
             .xl\\:col-span-4 {
+                height: -webkit-calc(100vh - 180px) !important;
                 height: calc(100vh - 180px) !important;
                 min-height: 350px !important;
                 display: block !important;
@@ -1359,7 +1469,7 @@
         </div>
     </nav>
 
-    <div class="p-3 lg:p-4" style="height: calc(100vh - 95px); overflow-y: auto; overflow-x: hidden;">
+    <div class="p-3 lg:p-4" style="height: -webkit-calc(100vh - 95px); height: calc(100vh - 95px); overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;">
         <!-- Mobile responsiveness styles -->
         <style>
             @media (max-width: 768px) {
@@ -1367,12 +1477,14 @@
                     overflow-y: auto !important;
                     overflow-x: hidden;
                     -webkit-overflow-scrolling: touch;
+                    height: -webkit-calc(100vh - 80px) !important;
                     height: calc(100vh - 80px) !important;
                 }
                 
                 /* Force map container to be visible on mobile */
                 .xl\:col-span-4 {
                     display: block !important;
+                    height: -webkit-calc(100vh - 200px) !important;
                     height: calc(100vh - 200px) !important;
                     min-height: 400px !important;
                     position: relative !important;
@@ -1388,6 +1500,14 @@
                     height: 100% !important;
                     min-height: 400px !important;
                     width: 100% !important;
+                }
+            }
+            
+            /* Safari/Mac compatibility fixes */
+            @media (min-width: 769px) and (max-width: 1440px) {
+                .sidebar-container {
+                    max-height: -webkit-calc(100vh - 220px);
+                    max-height: calc(100vh - 220px);
                 }
             }
         </style>
