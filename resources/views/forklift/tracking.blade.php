@@ -1812,7 +1812,7 @@
                                     <div class="w-4 h-4 rounded-full mr-2" style="background-color: ${feature.properties.color || '#9C27B0'}"></div>
                                     <h3 class="font-bold text-lg text-gray-800">${feature.properties.name}</h3>
                                 </div>
-                                <div class="space-y-1 text-sm">
+                                <div class="space-y-1 text-xs">
                                     <div class="flex items-center">
                                         <i class="fas fa-tag w-4 text-gray-500 mr-2"></i>
                                         <span class="text-gray-600">Type: <span class="font-medium">${feature.properties.type}</span></span>
@@ -2337,7 +2337,7 @@
                                         <div class="p-3" style="min-width: 150px;">
                                             <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
                                             <h4 class="font-bold text-base mb-2">${dayLabel}</h4>
-                                            <div class="space-y-1 text-sm">
+                                            <div class="space-y-1 text-xs">
                                                 <div><strong>Forklift:</strong> ${activeForkliftId || 'N/A'}</div>
                                                 <div><strong>Area:</strong> <span style="color: ${areaColor}; font-weight: ${areaWeight};">${segmentArea}</span></div>
                                                 <div><strong>Segment:</strong> ${segmentIndex + 1}</div>
@@ -2467,7 +2467,7 @@
                                 <div class="p-3" style="min-width: 150px;">
                                     <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
                                     <h4 class="font-bold text-base mb-2">${formattedDate}</h4>
-                                    <div class="space-y-1 text-sm">
+                                    <div class="space-y-1 text-xs">
                                         <div><strong>Forklift:</strong> ${activeForkliftId || 'N/A'}</div>
                                         <div><strong>Area:</strong> <span style="color: ${areaColor}; font-weight: ${areaWeight};">${segmentArea}</span></div>
                                         <div><strong>Segment:</strong> ${segmentIndex + 1}</div>
