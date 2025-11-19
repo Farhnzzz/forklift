@@ -1328,9 +1328,9 @@
         /* Input field styling */
         #daterange-picker {
             cursor: pointer !important;
-            min-width: 180px !important;
+            min-width: 200px !important;
             text-align: center !important;
-            font-size: 12px !important;
+            font-size: 14px !important;
             font-weight: 500 !important;
             transition: all 0.2s ease !important;
         }
@@ -1523,11 +1523,21 @@
                             <p class="text-sm text-blue-100 hidden lg:block">CV. Atlas Digital Cipta Teknologi</p>
                         </div>
                         <div class="flex flex-col sm:flex-row lg:flex-row items-start sm:items-center lg:items-center space-y-1 sm:space-y-0 sm:space-x-2 lg:space-x-4 gap-1 lg:gap-2">
+                            <!-- Forklift Unit Selector -->
+                            <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 lg:px-4 lg:py-2.5 rounded-md w-full sm:w-auto">
+                                <div class="flex items-center text-sm">
+                                    <i class="fas fa-truck mr-2 text-blue-200 text-base"></i>
+                                    <select id="forklift-selector" class="bg-transparent text-white font-medium border-none outline-none cursor-pointer text-sm w-full sm:w-auto" onchange="changeForklift(this.value)">
+                                        <option value="" class="bg-gray-800 text-white">Loading...</option>
+                                    </select>
+                                </div>
+                            </div>
+
                             <!-- Warehouse Filter Select -->
-                            <div class="stats-card px-1.5 py-1 sm:px-2 sm:py-1.5 lg:px-3 lg:py-2 rounded-md w-full sm:w-auto">
-                                <div class="flex items-center text-xs">
-                                    <i class="fas fa-warehouse mr-1 text-blue-200"></i>
-                                    <select id="warehouse-filter" class="bg-transparent text-white font-medium border-none outline-none cursor-pointer text-xs w-full sm:w-auto">
+                            <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 lg:px-4 lg:py-2.5 rounded-md w-full sm:w-auto">
+                                <div class="flex items-center text-sm">
+                                    <i class="fas fa-warehouse mr-2 text-blue-200 text-base"></i>
+                                    <select id="warehouse-filter" class="bg-transparent text-white font-medium border-none outline-none cursor-pointer text-sm w-full sm:w-auto">
                                         <option value="all" class="bg-gray-800 text-white">All Warehouses</option>
                                         @foreach($warehouseAreas as $area)
                                             <option value="{{ $area->name }}" class="bg-gray-800 text-white">{{ $area->name }}</option>
@@ -1537,35 +1547,35 @@
                             </div>
 
                             <!-- Date Range Filter -->
-                            <div class="stats-card px-1.5 py-1 sm:px-2 sm:py-1.5 lg:px-3 lg:py-2 rounded-md w-full sm:w-auto">
-                                <div class="flex items-center text-xs">
-                                    <i class="fas fa-calendar-alt mr-1 text-blue-200"></i>
-                                    <input type="text" id="daterange-picker" class="bg-transparent text-white font-medium border-none outline-none text-xs cursor-pointer w-full sm:w-auto"
+                            <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 lg:px-4 lg:py-2.5 rounded-md w-full sm:w-auto">
+                                <div class="flex items-center text-sm">
+                                    <i class="fas fa-calendar-alt mr-2 text-blue-200 text-base"></i>
+                                    <input type="text" id="daterange-picker" class="bg-transparent text-white font-medium border-none outline-none text-sm cursor-pointer w-full sm:w-auto"
                                            value="{{ date('m/d/Y') }} - {{ date('m/d/Y') }}" title="Select Date Range" readonly>
                                 </div>
                             </div>
 
                             <!-- Apply Filter Button -->
-                            <div class="stats-card px-1.5 py-1 sm:px-2 sm:py-1.5 lg:px-3 lg:py-2 rounded-md hover:bg-opacity-80 cursor-pointer transition-all w-full sm:w-auto"
+                            <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 lg:px-4 lg:py-2.5 rounded-md hover:bg-opacity-80 cursor-pointer transition-all w-full sm:w-auto"
                                  onclick="applyDateFilter()" id="apply-filter-btn">
-                                <div class="flex items-center justify-center text-xs">
-                                    <i class="fas fa-search mr-1 text-blue-200"></i>
+                                <div class="flex items-center justify-center text-sm">
+                                    <i class="fas fa-search mr-2 text-blue-200 text-base"></i>
                                     <span class="font-medium">Apply Filter</span>
                                 </div>
                             </div>
 
                             <!-- Reset to Live View Button (hidden by default) -->
-                            <div class="px-1.5 py-1 sm:px-2 sm:py-1.5 lg:px-3 lg:py-2 rounded-md hover:bg-opacity-80 cursor-pointer transition-all bg-orange-500 bg-opacity-70 w-full sm:w-auto"
+                            <div class="px-2 py-1.5 sm:px-3 sm:py-2 lg:px-4 lg:py-2.5 rounded-md hover:bg-opacity-80 cursor-pointer transition-all bg-orange-500 bg-opacity-70 w-full sm:w-auto"
                                  onclick="resetFilter()" id="reset-filter-btn" style="display: none;">
-                                <div class="flex items-center justify-center text-xs">
-                                    <i class="fas fa-undo mr-1 text-white"></i>
+                                <div class="flex items-center justify-center text-sm">
+                                    <i class="fas fa-undo mr-2 text-white text-base"></i>
                                     <span class="font-medium text-white">Live</span>
                                 </div>
                             </div>
 
-                            <div class="stats-card px-1.5 py-1 sm:px-2 sm:py-1.5 lg:px-3 lg:py-2 rounded-md w-full sm:w-auto">
-                                <div class="flex items-center justify-center text-xs">
-                                    <i class="fas fa-clock mr-1 text-blue-200"></i>
+                            <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 lg:px-4 lg:py-2.5 rounded-md w-full sm:w-auto">
+                                <div class="flex items-center justify-center text-sm">
+                                    <i class="fas fa-clock mr-2 text-blue-200 text-base"></i>
                                     <span id="current-time" class="font-medium">{{ date('H:i:s') }}</span>
                                 </div>
                             </div>
@@ -1812,6 +1822,7 @@
         let filteredTrackingData = null; // Store filtered tracking data
         let currentSelectedArea = null; // Store current selected area data
         let isFilterActive = false; // Track if filter is active to stop auto-updates
+        let availableForklifts = []; // Store list of available forklifts
         
         // Request throttling to prevent duplicate API calls
         let pendingRequests = {
@@ -2265,6 +2276,79 @@
             }
         }
 
+        // Function to change active forklift
+        function changeForklift(forkliftId) {
+            if (!forkliftId || forkliftId === activeForkliftId) {
+                return;
+            }
+            
+            console.log(`🔄 Changing forklift from ${activeForkliftId} to ${forkliftId}`);
+            
+            // Remove highlight from previous active forklift
+            if (forkliftMarkers[activeForkliftId]) {
+                updateForkliftMarkerIcon(activeForkliftId, false);
+            }
+            
+            // Set new active forklift
+            activeForkliftId = forkliftId;
+            
+            // Highlight new active forklift
+            if (forkliftMarkers[activeForkliftId]) {
+                updateForkliftMarkerIcon(activeForkliftId, true);
+            }
+            
+            // Update sidebar info immediately
+            const currentForkliftData = forkliftData[forkliftId];
+            if (currentForkliftData) {
+                updateActiveForkliftInfo(currentForkliftData);
+                loadForkliftStats(forkliftId);
+            }
+            
+            // Center map on new active forklift
+            centerOnActiveForklift();
+            
+            // If in live mode, load today's path for new forklift
+            if (!isFilterActive) {
+                loadForkliftPath(forkliftId);
+            }
+            
+            console.log(`✅ Active forklift changed to: ${activeForkliftId}`);
+        }
+        
+        // Function to populate forklift selector dropdown
+        function populateForkliftSelector() {
+            const selector = document.getElementById('forklift-selector');
+            if (!selector) return;
+            
+            // Clear existing options
+            selector.innerHTML = '';
+            
+            // Get list of forklifts from forkliftData
+            const forklifts = Object.keys(forkliftData).sort();
+            
+            if (forklifts.length === 0) {
+                selector.innerHTML = '<option value="" class="bg-gray-800 text-white">No Forklifts Available</option>';
+                return;
+            }
+            
+            // Add forklift options
+            forklifts.forEach(forkliftId => {
+                const option = document.createElement('option');
+                option.value = forkliftId;
+                option.textContent = forkliftId;
+                option.className = 'bg-gray-800 text-white';
+                
+                // Mark active forklift as selected
+                if (forkliftId === activeForkliftId) {
+                    option.selected = true;
+                }
+                
+                selector.appendChild(option);
+            });
+            
+            console.log(`✅ Forklift selector populated with ${forklifts.length} units`);
+        }
+        
         // Function to reset filter and resume real-time updates
         async function resetFilter() {
             console.log('🔄 Resetting filter - resuming real-time updates');
@@ -3014,6 +3098,9 @@
                             loadForkliftStats(forklift.id);
                         }
                     });
+                    
+                    // Populate forklift selector dropdown after loading all forklifts
+                    populateForkliftSelector();
                 } else {
                     console.log('No forklifts returned from API, using sample data');
                     initializeSampleForklifts();
@@ -3041,6 +3128,9 @@
                 addForkliftMarker(forklift);
                 loadForkliftPath(forklift.id); // Load historical path
             });
+            
+            // Populate forklift selector
+            populateForkliftSelector();
         }
 
         function addForkliftMarker(forklift) {
@@ -3500,6 +3590,9 @@
                                 loadForkliftPath(unitId); // Load path for new forklift
                             }
                         });
+                        
+                        // Update forklift selector if new forklifts were added or removed
+                        populateForkliftSelector();
                         
                         console.log(`Active markers after update: ${Object.keys(forkliftMarkers).length}`);
                         
