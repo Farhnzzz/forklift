@@ -1197,15 +1197,31 @@
             transform: scale(1.1) !important;
         }
 
-        /* Month/Year dropdowns */
-        .daterangepicker select.monthselect, 
-        .daterangepicker select.yearselect {
-            background: #4b5563 !important;
-            color: #f9fafb !important;
-            border: 1px solid #6b7280 !important;
-            border-radius: 4px !important;
-            padding: 2px 4px !important;
-            font-size: 12px !important;
+        /* Mobile-specific date picker adjustments */
+        @media (max-width: 768px) {
+            .daterangepicker {
+                position: fixed !important;
+                top: 50% !important;
+                left: 50% !important;
+                transform: translate(-50%, -50%) !important;
+                z-index: 10000 !important;
+                max-width: 90vw !important;
+                max-height: 80vh !important;
+                overflow-y: auto !important;
+            }
+            
+            .daterangepicker .calendar-table {
+                font-size: 14px !important;
+            }
+            
+            .daterangepicker .drp-buttons {
+                padding: 8px !important;
+            }
+            
+            .daterangepicker .btn {
+                padding: 4px 12px !important;
+                font-size: 11px !important;
+            }
         }
     </style>
 </head>
@@ -1925,7 +1941,10 @@
                 timePicker: false,
                 autoApply: false,
                 alwaysShowCalendars: true,
-                opens: 'left'
+                // Mobile-friendly configuration
+                opens: window.innerWidth <= 768 ? 'center' : 'left', // Open center on mobile, left on desktop
+                parentEl: document.body, // Attach to body to avoid clipping
+                drops: 'down' // Always drop down
             });
 
             // Event listener for date range changes with validation
@@ -1965,6 +1984,22 @@
                         }
                     }, 100);
                 });
+            });
+
+            // Handle window resize to update date picker positioning
+            window.addEventListener('resize', function() {
+                const picker = $('#daterange-picker').data('daterangepicker');
+                if (picker) {
+                    // Update the opens direction based on screen width
+                    picker.opens = window.innerWidth <= 768 ? 'center' : 'left';
+                    console.log('📱 Date picker positioning updated for screen width:', window.innerWidth);
+                }
+            });
+
+            // Ensure touch events work properly on mobile
+            $('#daterange-picker').on('touchstart', function(e) {
+                // Prevent default touch behavior that might interfere
+                e.stopPropagation();
             });
         }
 
