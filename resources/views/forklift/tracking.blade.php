@@ -1526,7 +1526,7 @@
                             <!-- Forklift Unit Selector -->
                             <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 lg:px-4 lg:py-2.5 rounded-md w-full sm:w-auto">
                                 <div class="flex items-center text-sm">
-                                    <i class="fas fa-truck mr-2 text-blue-200 text-base"></i>
+                                    <i class="fas fa-truck-loading mr-2 text-blue-200 text-base"></i>
                                     <select id="forklift-selector" class="bg-transparent text-white font-medium border-none outline-none cursor-pointer text-sm w-full sm:w-auto" onchange="changeForklift(this.value)">
                                         <option value="" class="bg-gray-800 text-white">Loading...</option>
                                     </select>
@@ -1569,7 +1569,7 @@
                                  onclick="resetFilter()" id="reset-filter-btn" style="display: none;">
                                 <div class="flex items-center justify-center text-sm">
                                     <i class="fas fa-undo mr-2 text-white text-base"></i>
-                                    <span class="font-medium text-white">Live</span>
+                                    <span class="font-medium text-white">Live View</span>
                                 </div>
                             </div>
 
@@ -1595,7 +1595,7 @@
                         <div class="flex items-center justify-between">
                             <div class="flex items-center">
                                 <div class="widget-icon bg-blue-100 text-blue-600 mr-2">
-                                    <i class="fas fa-truck text-sm"></i>
+                                    <i class="fas fa-truck-loading text-sm"></i>
                                 </div>
                                 <h3 class="text-sm font-bold text-gray-800">Forklift Unit</h3>
                             </div>
@@ -1657,7 +1657,7 @@
                                 <span id="current-area-name" class="text-xs font-semibold">Warehouse A</span>
                             </div>
                             <div class="flex justify-between items-center">
-                                <span class="text-purple-100 text-xs">Time</span>
+                                <span class="text-purple-100 text-xs">Time Journey</span>
                                 <span id="time-in-area" class="text-xs font-bold text-yellow-200">00:12:45</span>
                             </div>
                             <div class="flex justify-between items-center" title="Total GPS location records from database">
@@ -1737,7 +1737,7 @@
                                         <!-- Online Forklifts Card -->
                                         <div class="map-stats-item">
                                             <div class="stat-icon bg-blue-100 text-blue-600">
-                                                <i class="fas fa-truck text-sm"></i>
+                                                <i class="fas fa-truck-loading text-sm"></i>
                                             </div>
                                             <div class="stat-content">
                                                 <div id="active-forklifts" class="stat-value text-blue-600 text-sm">0</div>
@@ -2627,9 +2627,9 @@
                                     // Add popup with segment-specific journey info
                                     polyline.bindPopup(`
                                         <div class="p-3" style="min-width: 150px;">
-                                            <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
-                                            <h4 class="font-bold text-base mb-2">${dayLabel}</h4>
-                                            <div class="space-y-1 text-xs">
+                                            <h4 class="font-bold text-xs mb-2">🚛 Journey Path</h4>
+                                            <h4 class="font-bold text-xs mb-2">${dayLabel}</h4>
+                                            <div class="space-y-1 text-xs" style="font-size: 11px;">
                                                 <div><strong>Forklift:</strong> ${activeForkliftId || 'N/A'}</div>
                                                 <div><strong>Area:</strong> <span style="color: ${areaColor}; font-weight: ${areaWeight};">${segmentArea}</span></div>
                                                 <div><strong>Segment:</strong> ${segmentIndex + 1}</div>
@@ -2639,7 +2639,7 @@
                                                 ${daySegmentData.isolatedPointsCount > 0 ? `<div><strong>⚠️ Isolated Points:</strong> <span class="text-orange-600 font-semibold">${daySegmentData.isolatedPointsCount} point${daySegmentData.isolatedPointsCount > 1 ? 's' : ''}</span></div>` : ''}
                                                 <div class="flex items-center mt-2">
                                                     <div class="w-4 h-4 rounded mr-2" style="background-color: ${segmentColor}; border: 2px solid white;"></div>
-                                                    <span class="text-xs">Segment Color</span>
+                                                    <span class="text-xs" style="font-size: 11px;">Segment Color</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -2757,9 +2757,9 @@
                             // Add popup with journey info (without segment list)
                             polyline.bindPopup(`
                                 <div class="p-3" style="min-width: 150px;">
-                                    <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
-                                    <h4 class="font-bold text-base mb-2">${formattedDate}</h4>
-                                    <div class="space-y-1 text-xs">
+                                    <h4 class="font-bold text-xs mb-2">🚛 Journey Path</h4>
+                                    <h4 class="font-bold text-xs mb-2">${formattedDate}</h4>
+                                    <div class="space-y-1 text-xs" style="font-size: 11px;">
                                         <div><strong>Forklift:</strong> ${activeForkliftId || 'N/A'}</div>
                                         <div><strong>Area:</strong> <span style="color: ${areaColor}; font-weight: ${areaWeight};">${segmentArea}</span></div>
                                         <div><strong>Segment:</strong> ${segmentIndex + 1}</div>
@@ -2769,7 +2769,7 @@
                                         ${isolatedPointMarkers.length > 0 ? `<div><strong>⚠️ Isolated Points:</strong> <span class="text-orange-600 font-semibold">${isolatedPointMarkers.length} point${isolatedPointMarkers.length > 1 ? 's' : ''}</span></div>` : ''}
                                         <div class="flex items-center mt-2">
                                             <div class="w-4 h-4 rounded mr-2" style="background-color: ${segmentColor}; border: 2px solid white;"></div>
-                                            <span class="text-xs">Segment Color</span>
+                                            <span class="text-xs" style="font-size: 11px;">Segment Color</span>
                                         </div>
                                     </div>
                                 </div>
@@ -3153,7 +3153,7 @@
                     html: `
                         <div class="relative">
                             <div class="w-8 h-8 bg-${iconColor}-500 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-lg border-2 border-white ${unitId === activeForkliftId ? `active-forklift-marker-${forklift.status}` : ''}">
-                                <i class="fas fa-truck"></i>
+                                <i class="fas fa-truck-loading"></i>
                             </div>
                             <div class="absolute -bottom-7 left-1/2 transform -translate-x-1/2 bg-white px-2 py-1 rounded text-xs font-bold shadow-md whitespace-nowrap border border-gray-200">
                                 ${unitId}
@@ -3310,7 +3310,7 @@
                 html: `
                     <div class="relative">
                         <div class="w-8 h-8 bg-${iconColor}-500 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-lg border-2 border-white ${isActive ? `active-forklift-marker-${forklift.status}` : ''}">
-                            <i class="fas fa-truck"></i>
+                            <i class="fas fa-truck-loading"></i>
                         </div>
                         <div class="absolute -bottom-7 left-1/2 transform -translate-x-1/2 bg-white px-2 py-1 rounded text-xs font-bold shadow-md whitespace-nowrap border border-gray-200">
                             ${unitId}
@@ -3964,7 +3964,7 @@
                 const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
                 div.innerHTML = `
                     <button class="custom-map-control" onclick="centerOnActiveForklift()" title="Center on Active Forklift">
-                        <i class="fas fa-truck"></i>
+                        <i class="fas fa-truck-loading"></i>
                     </button>
                 `;
                 return div;
