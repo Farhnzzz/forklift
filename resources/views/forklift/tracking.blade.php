@@ -1502,14 +1502,6 @@
                     width: 100% !important;
                 }
             }
-            
-            /* Safari/Mac compatibility fixes */
-            @media (min-width: 769px) and (max-width: 1440px) {
-                .sidebar-container {
-                    max-height: -webkit-calc(100vh - 220px);
-                    max-height: calc(100vh - 220px);
-                }
-            }
         </style>
         <!-- Compact Page Header -->
         <div class="mb-2 lg:mb-4 header-gradient rounded-lg lg:rounded-xl p-2 lg:p-4 text-white relative">
