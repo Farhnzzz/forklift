@@ -450,6 +450,9 @@
             .mobile-menu-btn {
                 display: none !important;
             }
+            .mobile-menu {
+                display: none !important;
+            }
         }
     </style>
 </head>

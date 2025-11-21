@@ -25,10 +25,15 @@
     <style>
         * {
             box-sizing: border-box;
+            -webkit-box-sizing: border-box;
+            -moz-box-sizing: border-box;
         }
         
         html {
             overflow-x: hidden;
+            -webkit-text-size-adjust: 100%;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
         }
         
         body {
@@ -37,6 +42,7 @@
             height: 100vh;
             overflow-x: hidden;
             overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
         }
         
         #map {
@@ -71,14 +77,19 @@
 
         /* Enhanced card styles */
         .tracking-widget {
+            -webkit-transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            -webkit-backdrop-filter: blur(10px);
             backdrop-filter: blur(10px);
             border: 1px solid rgba(255, 255, 255, 0.2);
             border-radius: 10px;
+            -webkit-transform: translateZ(0);
+            transform: translateZ(0);
         }
 
         .tracking-widget:hover {
-            transform: translateY(-3px);
+            -webkit-transform: translateY(-3px) translateZ(0);
+            transform: translateY(-3px) translateZ(0);
             box-shadow: 0 12px 28px rgba(0,0,0,0.12);
         }
 
@@ -273,6 +284,9 @@
             overflow-y: auto;
             overflow-x: hidden;
             padding-right: 8px;
+            -webkit-overflow-scrolling: touch;
+            position: relative;
+            will-change: scroll-position;
         }
         
         @media (max-width: 1279px) {
@@ -310,8 +324,18 @@
         .compact-widget {
             height: 120px;
             margin-bottom: 6px;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: -ms-flexbox;
             display: flex;
+            -webkit-box-orient: vertical;
+            -webkit-box-direction: normal;
+            -webkit-flex-direction: column;
+            -ms-flex-direction: column;
             flex-direction: column;
+            -webkit-box-pack: justify;
+            -webkit-justify-content: space-between;
+            -ms-flex-pack: justify;
             justify-content: space-between;
         }
 
@@ -322,10 +346,21 @@
         .widget-icon {
             width: 32px;
             height: 32px;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: -ms-flexbox;
             display: flex;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            -ms-flex-align: center;
             align-items: center;
+            -webkit-box-pack: center;
+            -webkit-justify-content: center;
+            -ms-flex-pack: center;
             justify-content: center;
             border-radius: 8px;
+            -webkit-flex-shrink: 0;
+            -ms-flex-negative: 0;
             flex-shrink: 0;
         }
 
@@ -344,13 +379,23 @@
 
         /* Stats Bar in Header */
         .map-stats-bar-container {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: -ms-flexbox;
             display: flex;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            -ms-flex-align: center;
             align-items: center;
         }
 
         .map-stats-bar {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: -ms-flexbox;
             display: flex;
             background: rgba(255, 255, 255, 0.92);
+            -webkit-backdrop-filter: blur(24px) saturate(200%);
             backdrop-filter: blur(24px) saturate(200%);
             border-radius: 18px;
             box-shadow:
@@ -378,15 +423,29 @@
         }
 
         .map-stats-item {
+            -webkit-box-flex: 1;
+            -webkit-flex: 1;
+            -ms-flex: 1;
             flex: 1;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: -ms-flexbox;
             display: flex;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            -ms-flex-align: center;
             align-items: center;
+            -webkit-box-pack: center;
+            -webkit-justify-content: center;
+            -ms-flex-pack: center;
             justify-content: center;
             padding: 12px 14px;
             background: linear-gradient(135deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0.2) 100%);
             border-right: 1px solid rgba(255, 255, 255, 0.25);
+            -webkit-transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             cursor: default;
+            -webkit-backdrop-filter: blur(8px);
             backdrop-filter: blur(8px);
             box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
             position: relative;
@@ -414,7 +473,8 @@
 
         .map-stats-item:hover {
             background: linear-gradient(135deg, rgba(59, 130, 246, 0.25) 0%, rgba(59, 130, 246, 0.15) 50%, rgba(59, 130, 246, 0.25) 100%);
-            transform: translateY(-3px) scale(1.02);
+            -webkit-transform: translateY(-3px) scale(1.02) translateZ(0);
+            transform: translateY(-3px) scale(1.02) translateZ(0);
             box-shadow:
                 0 12px 30px rgba(59, 130, 246, 0.2),
                 inset 0 1px 0 rgba(255, 255, 255, 0.6);
@@ -424,23 +484,46 @@
             width: 32px;
             height: 32px;
             border-radius: 8px;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: -ms-flexbox;
             display: flex;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            -ms-flex-align: center;
             align-items: center;
+            -webkit-box-pack: center;
+            -webkit-justify-content: center;
+            -ms-flex-pack: center;
             justify-content: center;
             margin-right: 10px;
+            -webkit-flex-shrink: 0;
+            -ms-flex-negative: 0;
             flex-shrink: 0;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            -webkit-transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
         .map-stats-item:hover .stat-icon {
-            transform: scale(1.1) rotate(5deg);
+            -webkit-transform: scale(1.1) rotate(5deg) translateZ(0);
+            transform: scale(1.1) rotate(5deg) translateZ(0);
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
         }
 
         .map-stats-item .stat-content {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: -ms-flexbox;
             display: flex;
+            -webkit-box-orient: vertical;
+            -webkit-box-direction: normal;
+            -webkit-flex-direction: column;
+            -ms-flex-direction: column;
             flex-direction: column;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            -ms-flex-align: center;
             align-items: center;
             gap: 1px;
             text-align: center;
@@ -491,7 +574,13 @@
             }
 
             .map-stats-bar {
+                -webkit-box-orient: horizontal;
+                -webkit-box-direction: normal;
+                -webkit-flex-direction: row;
+                -ms-flex-direction: row;
                 flex-direction: row;
+                -webkit-flex-wrap: nowrap;
+                -ms-flex-wrap: nowrap;
                 flex-wrap: nowrap;
                 border-radius: 10px;
                 min-width: 100%;
@@ -500,9 +589,15 @@
             }
 
             .map-stats-item {
+                -webkit-box-flex: 0;
+                -webkit-flex: 0 0 auto;
+                -ms-flex: 0 0 auto;
                 flex: 0 0 auto;
                 border-right: 1px solid rgba(255, 255, 255, 0.2);
                 padding: 6px 8px;
+                -webkit-box-pack: center;
+                -webkit-justify-content: center;
+                -ms-flex-pack: center;
                 justify-content: center;
                 min-width: 80px;
                 max-width: 90px;
@@ -949,11 +1044,20 @@
             .sidebar-container {
                 height: auto;
                 max-height: 500px;
+                -webkit-overflow-scrolling: touch;
             }
             
             /* Make grid single column on tablets */
             .grid.grid-cols-1.xl\\:grid-cols-5 {
-                grid-template-columns: 1fr;
+                display: -webkit-box;
+                display: -webkit-flex;
+                display: -ms-flexbox;
+                display: flex;
+                -webkit-box-orient: vertical;
+                -webkit-box-direction: normal;
+                -webkit-flex-direction: column;
+                -ms-flex-direction: column;
+                flex-direction: column;
                 gap: 1rem;
             }
         }
@@ -976,6 +1080,7 @@
             
             .sidebar-container {
                 max-height: 450px;
+                -webkit-overflow-scrolling: touch;
             }
             
             /* Prevent content being cut off */
@@ -987,11 +1092,14 @@
             /* Make main container scrollable */
             body > div.p-3 {
                 overflow-y: auto !important;
+                height: -webkit-calc(100vh - 80px) !important;
                 height: calc(100vh - 80px) !important;
+                -webkit-overflow-scrolling: touch !important;
             }
             
             /* Ensure map container has proper height */
             .xl\\:col-span-4 {
+                height: -webkit-calc(100vh - 200px) !important;
                 height: calc(100vh - 200px) !important;
                 min-height: 400px !important;
                 display: block !important;
@@ -1016,6 +1124,7 @@
             
             .sidebar-container {
                 max-height: 400px;
+                -webkit-overflow-scrolling: touch;
             }
             
             /* Reduce padding on small screens */
@@ -1025,6 +1134,7 @@
             
             /* Ensure map container has proper height on very small screens */
             .xl\\:col-span-4 {
+                height: -webkit-calc(100vh - 180px) !important;
                 height: calc(100vh - 180px) !important;
                 min-height: 350px !important;
                 display: block !important;
@@ -1218,9 +1328,9 @@
         /* Input field styling */
         #daterange-picker {
             cursor: pointer !important;
-            min-width: 180px !important;
+            min-width: 200px !important;
             text-align: center !important;
-            font-size: 12px !important;
+            font-size: 14px !important;
             font-weight: 500 !important;
             transition: all 0.2s ease !important;
         }
@@ -1359,7 +1469,7 @@
         </div>
     </nav>
 
-    <div class="p-3 lg:p-4" style="height: calc(100vh - 95px); overflow-y: auto; overflow-x: hidden;">
+    <div class="p-3 lg:p-4" style="height: -webkit-calc(100vh - 95px); height: calc(100vh - 95px); overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;">
         <!-- Mobile responsiveness styles -->
         <style>
             @media (max-width: 768px) {
@@ -1367,12 +1477,14 @@
                     overflow-y: auto !important;
                     overflow-x: hidden;
                     -webkit-overflow-scrolling: touch;
+                    height: -webkit-calc(100vh - 80px) !important;
                     height: calc(100vh - 80px) !important;
                 }
                 
                 /* Force map container to be visible on mobile */
                 .xl\:col-span-4 {
                     display: block !important;
+                    height: -webkit-calc(100vh - 200px) !important;
                     height: calc(100vh - 200px) !important;
                     min-height: 400px !important;
                     position: relative !important;
@@ -1403,11 +1515,21 @@
                             <p class="text-sm text-blue-100 hidden lg:block">CV. Atlas Digital Cipta Teknologi</p>
                         </div>
                         <div class="flex flex-col sm:flex-row lg:flex-row items-start sm:items-center lg:items-center space-y-1 sm:space-y-0 sm:space-x-2 lg:space-x-4 gap-1 lg:gap-2">
+                            <!-- Forklift Unit Selector -->
+                            <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 lg:px-4 lg:py-2.5 rounded-md w-full sm:w-auto">
+                                <div class="flex items-center text-sm">
+                                    <i class="fas fa-truck-loading mr-2 text-blue-200 text-base"></i>
+                                    <select id="forklift-selector" class="bg-transparent text-white font-medium border-none outline-none cursor-pointer text-sm w-full sm:w-auto" onchange="changeForklift(this.value)">
+                                        <option value="" class="bg-gray-800 text-white">Loading...</option>
+                                    </select>
+                                </div>
+                            </div>
+
                             <!-- Warehouse Filter Select -->
-                            <div class="stats-card px-1.5 py-1 sm:px-2 sm:py-1.5 lg:px-3 lg:py-2 rounded-md w-full sm:w-auto">
-                                <div class="flex items-center text-xs">
-                                    <i class="fas fa-warehouse mr-1 text-blue-200"></i>
-                                    <select id="warehouse-filter" class="bg-transparent text-white font-medium border-none outline-none cursor-pointer text-xs w-full sm:w-auto">
+                            <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 lg:px-4 lg:py-2.5 rounded-md w-full sm:w-auto">
+                                <div class="flex items-center text-sm">
+                                    <i class="fas fa-warehouse mr-2 text-blue-200 text-base"></i>
+                                    <select id="warehouse-filter" class="bg-transparent text-white font-medium border-none outline-none cursor-pointer text-sm w-full sm:w-auto">
                                         <option value="all" class="bg-gray-800 text-white">All Warehouses</option>
                                         @foreach($warehouseAreas as $area)
                                             <option value="{{ $area->name }}" class="bg-gray-800 text-white">{{ $area->name }}</option>
@@ -1417,35 +1539,35 @@
                             </div>
 
                             <!-- Date Range Filter -->
-                            <div class="stats-card px-1.5 py-1 sm:px-2 sm:py-1.5 lg:px-3 lg:py-2 rounded-md w-full sm:w-auto">
-                                <div class="flex items-center text-xs">
-                                    <i class="fas fa-calendar-alt mr-1 text-blue-200"></i>
-                                    <input type="text" id="daterange-picker" class="bg-transparent text-white font-medium border-none outline-none text-xs cursor-pointer w-full sm:w-auto"
+                            <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 lg:px-4 lg:py-2.5 rounded-md w-full sm:w-auto">
+                                <div class="flex items-center text-sm">
+                                    <i class="fas fa-calendar-alt mr-2 text-blue-200 text-base"></i>
+                                    <input type="text" id="daterange-picker" class="bg-transparent text-white font-medium border-none outline-none text-sm cursor-pointer w-full sm:w-auto"
                                            value="{{ date('m/d/Y') }} - {{ date('m/d/Y') }}" title="Select Date Range" readonly>
                                 </div>
                             </div>
 
                             <!-- Apply Filter Button -->
-                            <div class="stats-card px-1.5 py-1 sm:px-2 sm:py-1.5 lg:px-3 lg:py-2 rounded-md hover:bg-opacity-80 cursor-pointer transition-all w-full sm:w-auto"
+                            <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 lg:px-4 lg:py-2.5 rounded-md hover:bg-opacity-80 cursor-pointer transition-all w-full sm:w-auto"
                                  onclick="applyDateFilter()" id="apply-filter-btn">
-                                <div class="flex items-center justify-center text-xs">
-                                    <i class="fas fa-search mr-1 text-blue-200"></i>
+                                <div class="flex items-center justify-center text-sm">
+                                    <i class="fas fa-search mr-2 text-blue-200 text-base"></i>
                                     <span class="font-medium">Apply Filter</span>
                                 </div>
                             </div>
 
                             <!-- Reset to Live View Button (hidden by default) -->
-                            <div class="px-1.5 py-1 sm:px-2 sm:py-1.5 lg:px-3 lg:py-2 rounded-md hover:bg-opacity-80 cursor-pointer transition-all bg-orange-500 bg-opacity-70 w-full sm:w-auto"
+                            <div class="px-2 py-1.5 sm:px-3 sm:py-2 lg:px-4 lg:py-2.5 rounded-md hover:bg-opacity-80 cursor-pointer transition-all bg-orange-500 bg-opacity-70 w-full sm:w-auto"
                                  onclick="resetFilter()" id="reset-filter-btn" style="display: none;">
-                                <div class="flex items-center justify-center text-xs">
-                                    <i class="fas fa-undo mr-1 text-white"></i>
-                                    <span class="font-medium text-white">Live</span>
+                                <div class="flex items-center justify-center text-sm">
+                                    <i class="fas fa-undo mr-2 text-white text-base"></i>
+                                    <span class="font-medium text-white">Live View</span>
                                 </div>
                             </div>
 
-                            <div class="stats-card px-1.5 py-1 sm:px-2 sm:py-1.5 lg:px-3 lg:py-2 rounded-md w-full sm:w-auto">
-                                <div class="flex items-center justify-center text-xs">
-                                    <i class="fas fa-clock mr-1 text-blue-200"></i>
+                            <div class="stats-card px-2 py-1.5 sm:px-3 sm:py-2 lg:px-4 lg:py-2.5 rounded-md w-full sm:w-auto">
+                                <div class="flex items-center justify-center text-sm">
+                                    <i class="fas fa-clock mr-2 text-blue-200 text-base"></i>
                                     <span id="current-time" class="font-medium">{{ date('H:i:s') }}</span>
                                 </div>
                             </div>
@@ -1465,7 +1587,7 @@
                         <div class="flex items-center justify-between">
                             <div class="flex items-center">
                                 <div class="widget-icon bg-blue-100 text-blue-600 mr-2">
-                                    <i class="fas fa-truck text-sm"></i>
+                                    <i class="fas fa-truck-loading text-sm"></i>
                                 </div>
                                 <h3 class="text-sm font-bold text-gray-800">Forklift Unit</h3>
                             </div>
@@ -1527,7 +1649,7 @@
                                 <span id="current-area-name" class="text-xs font-semibold">Warehouse A</span>
                             </div>
                             <div class="flex justify-between items-center">
-                                <span class="text-purple-100 text-xs">Time</span>
+                                <span class="text-purple-100 text-xs">Time Journey</span>
                                 <span id="time-in-area" class="text-xs font-bold text-yellow-200">00:12:45</span>
                             </div>
                             <div class="flex justify-between items-center" title="Total GPS location records from database">
@@ -1607,7 +1729,7 @@
                                         <!-- Online Forklifts Card -->
                                         <div class="map-stats-item">
                                             <div class="stat-icon bg-blue-100 text-blue-600">
-                                                <i class="fas fa-truck text-sm"></i>
+                                                <i class="fas fa-truck-loading text-sm"></i>
                                             </div>
                                             <div class="stat-content">
                                                 <div id="active-forklifts" class="stat-value text-blue-600 text-sm">0</div>
@@ -1692,6 +1814,7 @@
         let filteredTrackingData = null; // Store filtered tracking data
         let currentSelectedArea = null; // Store current selected area data
         let isFilterActive = false; // Track if filter is active to stop auto-updates
+        let availableForklifts = []; // Store list of available forklifts
         
         // Request throttling to prevent duplicate API calls
         let pendingRequests = {
@@ -2145,6 +2268,79 @@
             }
         }
 
+        // Function to change active forklift
+        function changeForklift(forkliftId) {
+            if (!forkliftId || forkliftId === activeForkliftId) {
+                return;
+            }
+            
+            console.log(`🔄 Changing forklift from ${activeForkliftId} to ${forkliftId}`);
+            
+            // Remove highlight from previous active forklift
+            if (forkliftMarkers[activeForkliftId]) {
+                updateForkliftMarkerIcon(activeForkliftId, false);
+            }
+            
+            // Set new active forklift
+            activeForkliftId = forkliftId;
+            
+            // Highlight new active forklift
+            if (forkliftMarkers[activeForkliftId]) {
+                updateForkliftMarkerIcon(activeForkliftId, true);
+            }
+            
+            // Update sidebar info immediately
+            const currentForkliftData = forkliftData[forkliftId];
+            if (currentForkliftData) {
+                updateActiveForkliftInfo(currentForkliftData);
+                loadForkliftStats(forkliftId);
+            }
+            
+            // Center map on new active forklift
+            centerOnActiveForklift();
+            
+            // If in live mode, load today's path for new forklift
+            if (!isFilterActive) {
+                loadForkliftPath(forkliftId);
+            }
+            
+            console.log(`✅ Active forklift changed to: ${activeForkliftId}`);
+        }
+        
+        // Function to populate forklift selector dropdown
+        function populateForkliftSelector() {
+            const selector = document.getElementById('forklift-selector');
+            if (!selector) return;
+            
+            // Clear existing options
+            selector.innerHTML = '';
+            
+            // Get list of forklifts from forkliftData
+            const forklifts = Object.keys(forkliftData).sort();
+            
+            if (forklifts.length === 0) {
+                selector.innerHTML = '<option value="" class="bg-gray-800 text-white">No Forklifts Available</option>';
+                return;
+            }
+            
+            // Add forklift options
+            forklifts.forEach(forkliftId => {
+                const option = document.createElement('option');
+                option.value = forkliftId;
+                option.textContent = forkliftId;
+                option.className = 'bg-gray-800 text-white';
+                
+                // Mark active forklift as selected
+                if (forkliftId === activeForkliftId) {
+                    option.selected = true;
+                }
+                
+                selector.appendChild(option);
+            });
+            
+            console.log(`✅ Forklift selector populated with ${forklifts.length} units`);
+        }
+        
         // Function to reset filter and resume real-time updates
         async function resetFilter() {
             console.log('🔄 Resetting filter - resuming real-time updates');
@@ -2423,9 +2619,9 @@
                                     // Add popup with segment-specific journey info
                                     polyline.bindPopup(`
                                         <div class="p-3" style="min-width: 150px;">
-                                            <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
-                                            <h4 class="font-bold text-base mb-2">${dayLabel}</h4>
-                                            <div class="space-y-1 text-xs">
+                                            <h4 class="font-bold text-xs mb-2">🚛 Journey Path</h4>
+                                            <h4 class="font-bold text-xs mb-2">${dayLabel}</h4>
+                                            <div class="space-y-1 text-xs" style="font-size: 11px;">
                                                 <div><strong>Forklift:</strong> ${activeForkliftId || 'N/A'}</div>
                                                 <div><strong>Area:</strong> <span style="color: ${areaColor}; font-weight: ${areaWeight};">${segmentArea}</span></div>
                                                 <div><strong>Segment:</strong> ${segmentIndex + 1}</div>
@@ -2435,7 +2631,7 @@
                                                 ${daySegmentData.isolatedPointsCount > 0 ? `<div><strong>⚠️ Isolated Points:</strong> <span class="text-orange-600 font-semibold">${daySegmentData.isolatedPointsCount} point${daySegmentData.isolatedPointsCount > 1 ? 's' : ''}</span></div>` : ''}
                                                 <div class="flex items-center mt-2">
                                                     <div class="w-4 h-4 rounded mr-2" style="background-color: ${segmentColor}; border: 2px solid white;"></div>
-                                                    <span class="text-xs">Segment Color</span>
+                                                    <span class="text-xs" style="font-size: 11px;">Segment Color</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -2553,9 +2749,9 @@
                             // Add popup with journey info (without segment list)
                             polyline.bindPopup(`
                                 <div class="p-3" style="min-width: 150px;">
-                                    <h4 class="font-bold text-lg mb-2">🚛 Journey Path</h4>
-                                    <h4 class="font-bold text-base mb-2">${formattedDate}</h4>
-                                    <div class="space-y-1 text-xs">
+                                    <h4 class="font-bold text-xs mb-2">🚛 Journey Path</h4>
+                                    <h4 class="font-bold text-xs mb-2">${formattedDate}</h4>
+                                    <div class="space-y-1 text-xs" style="font-size: 11px;">
                                         <div><strong>Forklift:</strong> ${activeForkliftId || 'N/A'}</div>
                                         <div><strong>Area:</strong> <span style="color: ${areaColor}; font-weight: ${areaWeight};">${segmentArea}</span></div>
                                         <div><strong>Segment:</strong> ${segmentIndex + 1}</div>
@@ -2565,7 +2761,7 @@
                                         ${isolatedPointMarkers.length > 0 ? `<div><strong>⚠️ Isolated Points:</strong> <span class="text-orange-600 font-semibold">${isolatedPointMarkers.length} point${isolatedPointMarkers.length > 1 ? 's' : ''}</span></div>` : ''}
                                         <div class="flex items-center mt-2">
                                             <div class="w-4 h-4 rounded mr-2" style="background-color: ${segmentColor}; border: 2px solid white;"></div>
-                                            <span class="text-xs">Segment Color</span>
+                                            <span class="text-xs" style="font-size: 11px;">Segment Color</span>
                                         </div>
                                     </div>
                                 </div>
@@ -2894,6 +3090,9 @@
                             loadForkliftStats(forklift.id);
                         }
                     });
+                    
+                    // Populate forklift selector dropdown after loading all forklifts
+                    populateForkliftSelector();
                 } else {
                     console.log('No forklifts returned from API, using sample data');
                     initializeSampleForklifts();
@@ -2921,6 +3120,9 @@
                 addForkliftMarker(forklift);
                 loadForkliftPath(forklift.id); // Load historical path
             });
+            
+            // Populate forklift selector
+            populateForkliftSelector();
         }
 
         function addForkliftMarker(forklift) {
@@ -2943,7 +3145,7 @@
                     html: `
                         <div class="relative">
                             <div class="w-8 h-8 bg-${iconColor}-500 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-lg border-2 border-white ${unitId === activeForkliftId ? `active-forklift-marker-${forklift.status}` : ''}">
-                                <i class="fas fa-truck"></i>
+                                <i class="fas fa-truck-loading"></i>
                             </div>
                             <div class="absolute -bottom-7 left-1/2 transform -translate-x-1/2 bg-white px-2 py-1 rounded text-xs font-bold shadow-md whitespace-nowrap border border-gray-200">
                                 ${unitId}
@@ -3100,7 +3302,7 @@
                 html: `
                     <div class="relative">
                         <div class="w-8 h-8 bg-${iconColor}-500 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-lg border-2 border-white ${isActive ? `active-forklift-marker-${forklift.status}` : ''}">
-                            <i class="fas fa-truck"></i>
+                            <i class="fas fa-truck-loading"></i>
                         </div>
                         <div class="absolute -bottom-7 left-1/2 transform -translate-x-1/2 bg-white px-2 py-1 rounded text-xs font-bold shadow-md whitespace-nowrap border border-gray-200">
                             ${unitId}
@@ -3380,6 +3582,9 @@
                                 loadForkliftPath(unitId); // Load path for new forklift
                             }
                         });
+                        
+                        // Update forklift selector if new forklifts were added or removed
+                        populateForkliftSelector();
                         
                         console.log(`Active markers after update: ${Object.keys(forkliftMarkers).length}`);
                         
@@ -3751,7 +3956,7 @@
                 const div = L.DomUtil.create('div', 'leaflet-control leaflet-control-custom');
                 div.innerHTML = `
                     <button class="custom-map-control" onclick="centerOnActiveForklift()" title="Center on Active Forklift">
-                        <i class="fas fa-truck"></i>
+                        <i class="fas fa-truck-loading"></i>
                     </button>
                 `;
                 return div;

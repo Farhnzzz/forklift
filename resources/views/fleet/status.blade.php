@@ -349,6 +349,9 @@
             .mobile-menu-btn {
                 display: none !important;
             }
+            .mobile-menu {
+                display: none !important;
+            }
         }
     </style>
 </head>
@@ -524,7 +527,7 @@
                         <div class="flex items-center justify-between">
                             <div class="flex items-center">
                                 <div class="bg-blue-100 p-3 rounded-xl mr-4">
-                                    <i class="fas fa-truck-moving text-blue-600 text-xl"></i>
+                                    <i class="fas fa-truck-loading text-blue-600 text-xl"></i>
                                 </div>
                                 <div>
                                     <h2 class="text-2xl font-bold text-gray-900">Forklift Overview</h2>
